@@ -142,11 +142,12 @@ To try the public copy on your computer first:
 
 ```powershell
 cd frontend
-npm run build:pages   # the site, in frontend/dist, for the /dotnet-training-course/ folder
+npm run build:pages   # the site, in frontend/dist-pages, for the /dotnet-training-course/ folder
 npx vite preview --mode pages   # open http://localhost:4173/dotnet-training-course/
 ```
 
-`build:pages` builds the site in Vite's `pages` mode: `vite.config.js` sets the sub-folder (`PAGES_BASE` overrides
+`build:pages` builds the site in Vite's `pages` mode, into `frontend/dist-pages` (`frontend/dist` stays the course
+server's copy): `vite.config.js` sets the sub-folder (`PAGES_BASE` overrides
 it) and copies `index.html` to `404.html`, so links like `/dotnet-training-course/learn/csharp-basics` open the
 right page; `services/api.js` then never looks for a course server, and the pages that mention the server say what
 to do instead.

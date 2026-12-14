@@ -50,8 +50,9 @@ function pagesFallback() {
   }
 }
 
-// "npm run build:pages" builds the public copy for GitHub Pages: it lives in a sub-folder named after the
-// repository, and has no course server (see services/api.js). PAGES_BASE overrides the folder name.
+// "npm run build:pages" builds the public copy for GitHub Pages into dist-pages/ (dist/ is the one the course server
+// serves): it lives in a sub-folder named after the repository, and has no course server (see services/api.js).
+// PAGES_BASE overrides the folder name.
 export default defineConfig(({ mode }) => ({
   base: mode === 'pages' ? (process.env.PAGES_BASE ?? '/dotnet-training-course/') : '/',
   plugins: [vue(), watchCourseContent(), ...(mode === 'pages' ? [pagesFallback()] : [])],
@@ -72,6 +73,7 @@ export default defineConfig(({ mode }) => ({
     },
   },
   build: {
+    outDir: mode === 'pages' ? 'dist-pages' : 'dist',
     // The code editor (Monaco, the editor inside VS Code) is one big file of about 3 MB.
     // It only downloads when a page opens an editor, so the warning about it isn't useful.
     chunkSizeWarningLimit: 4000,

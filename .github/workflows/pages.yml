@@ -39,7 +39,7 @@ jobs:
           npm run build:pages
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: frontend/dist
+          path: frontend/dist-pages
 
   deploy:
     needs: build

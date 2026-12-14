@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-pages/
 *.local
 
 # made by the course server: the accounts database, learners' progress and the library cache
