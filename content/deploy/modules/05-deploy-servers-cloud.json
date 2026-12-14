@@ -1,0 +1,302 @@
+{
+  "goals": [
+    "By the end you can compare the main ways to host an API and pick one that fits",
+    "By the end you can run an API on a Linux server as a service behind Nginx",
+    "By the end you can deploy to Azure App Service or Container Apps, with settings and secrets kept outside the code"
+  ],
+  "topics": [
+    {
+      "slug": "hosting-choices",
+      "what": "You can rent a whole **virtual machine** (VM) and look after everything yourself, or let a **platform** (PaaS) run your app while it handles the operating system, updates and HTTPS. Containers fit both. Less to look after usually means less control and a higher price per app, but much less work.",
+      "analogy": "Buying a house and fixing the roof yourself, renting a serviced flat, or staying in a hotel.",
+      "lang": "text",
+      "filename": "Choosing a host",
+      "fragment": true,
+      "code": [
+        "Choice                   You look after               Good for",
+        "───────────────────────  ───────────────────────────  ──────────────────────",
+        "Linux VM + Nginx         everything: OS, updates,     full control, many",
+        "                         HTTPS, restarts, backups     small apps on one box",
+        "Azure App Service        your code and settings       most web APIs; the",
+        "                                                      easiest place to start",
+        "Azure Container Apps     your image and settings      apps in containers,",
+        "                                                      scaling down to zero",
+        "Kubernetes (AKS)         a lot: a whole cluster       big teams, many",
+        "                                                      services"
+      ],
+      "codeNote": "Other clouds have the same three kinds: AWS has EC2, Elastic Beanstalk and App Runner; Google Cloud has Compute Engine, App Engine and Cloud Run. The ideas in this module carry over.",
+      "why": "Choosing the right kind of host early saves a lot of work, and money, later."
+    },
+    {
+      "slug": "linux-server",
+      "what": "On a Linux server you install the **ASP.NET Core runtime**, copy your publish folder to, say, `/var/www/shopapi`, and let **systemd** (Linux's service manager) run it. A small unit file tells systemd how to start the app, which user runs it, and to restart it if it crashes or the server reboots.",
+      "analogy": "A night-shift manager with clear instructions: open the shop at boot, and if it closes unexpectedly, open it again.",
+      "lang": "ini",
+      "filename": "/etc/systemd/system/shopapi.service",
+      "fragment": true,
+      "code": [
+        "[Unit]",
+        "Description=Shop API",
+        "",
+        "[Service]",
+        "WorkingDirectory=/var/www/shopapi",
+        "ExecStart=/usr/bin/dotnet /var/www/shopapi/ShopApi.dll",
+        "Restart=always",
+        "RestartSec=10",
+        "User=www-data",
+        "Environment=ASPNETCORE_ENVIRONMENT=Production",
+        "Environment=ASPNETCORE_URLS=http://localhost:5000",
+        "",
+        "[Install]",
+        "WantedBy=multi-user.target"
+      ],
+      "codeNote": "Then `sudo systemctl enable --now shopapi` starts it now and at every boot, `systemctl status shopapi` shows how it is doing, and `journalctl -u shopapi` shows its logs. The app listens on `localhost` only, because Nginx (next topic) is the one that faces the internet.",
+      "why": "A cheap Linux VM can run several small APIs this way, and you understand every piece."
+    },
+    {
+      "slug": "nginx",
+      "what": "**Nginx** is a fast, free web server that is often used as the reverse proxy from Module 3. Each site gets a small file with a `server` block: which name and port it answers, and where to pass requests (`proxy_pass`). It also adds the forwarded headers your app reads with `UseForwardedHeaders`.",
+      "analogy": "The building's front desk: every visitor comes in through one door, and the desk sends each one to the right office.",
+      "lang": "nginx",
+      "filename": "/etc/nginx/sites-available/shopapi",
+      "fragment": true,
+      "code": [
+        "server {",
+        "    listen 80;",
+        "    server_name api.myshop.com;            # your domain name",
+        "",
+        "    location / {",
+        "        proxy_pass http://localhost:5000;   # the app, on this server",
+        "        proxy_http_version 1.1;",
+        "        proxy_set_header Host $host;",
+        "        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;",
+        "        proxy_set_header X-Forwarded-Proto $scheme;",
+        "        client_max_body_size 10m;           # largest request body",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok",
+        "nginx: configuration file /etc/nginx/nginx.conf test is successful"
+      ],
+      "codeNote": "The output is from `sudo nginx -t`, which checks the files before you reload. Then `sudo systemctl reload nginx`. For HTTPS, `sudo certbot --nginx -d api.myshop.com` gets a free Let's Encrypt certificate, adds the HTTPS lines to this file and renews it by itself.",
+      "why": "Nginx in front gives you HTTPS, size limits and several apps on one server, without changing your code."
+    },
+    {
+      "slug": "azure-app-service",
+      "what": "**Azure App Service** runs web apps for you: no server to look after, HTTPS included, and an address like `https://asha-shopapi.azurewebsites.net`. You create a **resource group** (a folder for related things), an **App Service plan** (the computer size you pay for), and the web app with the .NET runtime. Then you upload a zip of your publish folder.",
+      "analogy": "Renting a serviced office: the building, power and cleaning are handled. You just bring your work.",
+      "lang": "powershell",
+      "fragment": true,
+      "code": [
+        "az login",
+        "az group create -n shop-rg -l westeurope",
+        "az appservice plan create -g shop-rg -n shop-plan --is-linux --sku B1",
+        "az webapp create -g shop-rg -p shop-plan -n asha-shopapi `",
+        "    --runtime \"DOTNETCORE:10.0\"",
+        "dotnet publish",
+        "Compress-Archive bin\\Release\\net10.0\\publish\\* shopapi.zip",
+        "az webapp deploy -g shop-rg -n asha-shopapi --src-path shopapi.zip"
+      ],
+      "codeNote": "You need an Azure account and the Azure CLI (`az`). The app name must be unique across all of Azure. The backtick (`) at the end of a line continues the command in PowerShell. Older guides use `az webapp up`, which Azure has now retired. When you are done practising, `az group delete -n shop-rg` deletes everything in the group, so you stop paying.",
+      "why": "For most APIs, App Service is the quickest way from \"it works on my laptop\" to a real HTTPS address."
+    },
+    {
+      "slug": "azure-settings",
+      "what": "In App Service, **app settings** become environment variables for your app, so `Shop__Name` sets `Shop:Name`, just like in Module 1. **Connection strings** have their own list. ASP.NET Core reads them as `ConnectionStrings:Shop` automatically. Changing either restarts the app with the new values, with no new publish.",
+      "analogy": "A hotel's room card settings: reception changes what your card opens without changing the room.",
+      "lang": "powershell",
+      "fragment": true,
+      "code": [
+        "az webapp config appsettings set -g shop-rg -n asha-shopapi `",
+        "    --settings Shop__Name=\"Asha's Shop\" ASPNETCORE_ENVIRONMENT=Production",
+        "az webapp config connection-string set -g shop-rg -n asha-shopapi `",
+        "    -t SQLAzure --settings Shop=\"<your Azure SQL connection string>\""
+      ],
+      "codeNote": "You can also set these in the Azure portal, under the app's **Settings → Environment variables**. A connection string of type SQLAzure arrives as the variable `SQLAZURECONNSTR_Shop`, which ASP.NET Core turns into `ConnectionStrings:Shop`. Your code doesn't change.",
+      "why": "Each environment keeps its own settings, and nothing secret ends up in your code or your Git history."
+    },
+    {
+      "slug": "azure-key-vault",
+      "what": "**Azure Key Vault** is a safe for secrets, like passwords and keys. Your app reads them at start-up, and they join the normal settings. The app proves who it is with a **managed identity** (an identity Azure gives the app), so no password is needed to open the safe. Locally, `DefaultAzureCredential` uses your own `az login` instead.",
+      "analogy": "A bank safe-deposit box opened by your fingerprint, so there is no key to lose or copy.",
+      "code": [
+        "using Azure.Identity;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "",
+        "// The vault's address comes from settings: \"KeyVault:Url\"",
+        "var vaultUrl = builder.Configuration[\"KeyVault:Url\"];",
+        "if (!string.IsNullOrEmpty(vaultUrl))",
+        "{",
+        "    builder.Configuration.AddAzureKeyVault(",
+        "        new Uri(vaultUrl), new DefaultAzureCredential());",
+        "}",
+        "",
+        "var app = builder.Build();",
+        "app.MapGet(\"/\", (IConfiguration config) =>",
+        "    config.GetConnectionString(\"Shop\") is null ? \"No database\" : \"Ready\");",
+        "app.Run();"
+      ],
+      "fragment": true,
+      "codeNote": "It needs two packages: `Azure.Extensions.AspNetCore.Configuration.Secrets` and `Azure.Identity`. Secret names can't contain `:`, so a secret called `ConnectionStrings--Shop` becomes `ConnectionStrings:Shop`. Give the app access with `az webapp identity assign`, then the **Key Vault Secrets User** role on the vault.",
+      "why": "Secrets live in one guarded place, every read is logged, and you can change a password without touching the app."
+    },
+    {
+      "slug": "azure-container-apps",
+      "what": "**Azure Container Apps** runs your container image from a registry (Module 4), with an HTTPS address and no servers to look after. It adds copies when traffic grows and can scale to **zero** when nobody calls, so a quiet test app costs almost nothing. `az containerapp up` creates everything in one command.",
+      "analogy": "A food truck that can call in more trucks when the queue is long, and parks for free when the street is empty.",
+      "lang": "powershell",
+      "fragment": true,
+      "code": [
+        "az containerapp up -n shopapi -g shop-rg -l westeurope `",
+        "    --image ghcr.io/asha/shopapi:1.0 `",
+        "    --ingress external --target-port 8080 `",
+        "    --env-vars Shop__Name=\"Asha's Shop\""
+      ],
+      "codeNote": "`--target-port 8080` matches the port .NET's images listen on, and `--ingress external` gives it a public HTTPS address. For a private image, add `--registry-server`, `--registry-username` and `--registry-password`. Releasing a new version means pushing a new tag and running `az containerapp update --image ...:1.1`.",
+      "why": "If your app is already an image, this is the shortest path to a cloud address that grows with your traffic."
+    }
+  ],
+  "practice": {
+    "title": "Write the Nginx site file for the booking API",
+    "task": "A hotel's booking API runs on a Linux server with systemd, on `http://localhost:5050`. Write the Nginx site file so that requests for `booking.myhotel.com` on port 80 reach it, with the forwarded headers the app needs. Check it with `nginx -t`.",
+    "steps": [
+      "Open a `server` block that listens on port 80 for the name `booking.myhotel.com`.",
+      "Inside a `location /` block, pass every request to `http://localhost:5050` with HTTP/1.1.",
+      "Pass on the `Host` header, and add `X-Forwarded-For` and `X-Forwarded-Proto`.",
+      "Run `sudo nginx -t`. If it fails, the message gives the line number; a missing `;` is the usual cause."
+    ],
+    "lang": "nginx",
+    "filename": "/etc/nginx/sites-available/booking",
+    "fragment": true,
+    "starter": [
+      "server {",
+      "    # TODO: listen on port 80 for booking.myhotel.com",
+      "",
+      "    location / {",
+      "        # TODO: pass requests to the app on port 5050",
+      "        # TODO: Host, X-Forwarded-For and X-Forwarded-Proto",
+      "    }",
+      "}"
+    ],
+    "hint": "Copy the Nginx topic's file and change the name and the port. Every line inside the braces ends with `;`.",
+    "solution": [
+      "server {",
+      "    listen 80;",
+      "    server_name booking.myhotel.com;",
+      "",
+      "    location / {",
+      "        proxy_pass http://localhost:5050;",
+      "        proxy_http_version 1.1;",
+      "        proxy_set_header Host $host;",
+      "        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;",
+      "        proxy_set_header X-Forwarded-Proto $scheme;",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok",
+      "nginx: configuration file /etc/nginx/nginx.conf test is successful"
+    ],
+    "expected": [
+      "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok",
+      "nginx: configuration file /etc/nginx/nginx.conf test is successful"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "When would you choose Azure App Service over your own Linux VM?",
+      "a": "When you'd rather not look after a server. App Service handles the operating system, updates, HTTPS certificates and restarts, and adds deployment slots and scaling with a click. A VM gives full control and can be cheaper for many small apps, but you do all of that work yourself.",
+      "interview": true
+    },
+    {
+      "q": "Why does the app on the Linux server listen on `http://localhost:5000` and not on the internet?",
+      "a": "Nginx faces the internet and passes requests to the app over the server's own loopback connection. Visitors can't skip Nginx and reach the app directly, so HTTPS, limits and logging all happen in one place. Because Nginx is on the same computer (127.0.0.1), the app trusts its forwarded headers by default."
+    },
+    {
+      "q": "What is a managed identity, and why is it better than putting a Key Vault password in app settings?",
+      "a": "A managed identity is an identity Azure creates for your app and manages for it. The app uses it to get tokens for other Azure services, such as Key Vault, with no password or key stored anywhere. There is nothing to leak or forget to change, and you control access by giving the identity roles.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does systemd's `Restart=always` do for your API?",
+      "options": [
+        "Starts the app again if it stops or crashes",
+        "Restarts the server every day",
+        "Reloads the app when a file changes",
+        "Restarts Nginx after each request"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "systemd watches the process and starts it again after `RestartSec` seconds if it exits for any reason.",
+      "topic": "linux-server"
+    },
+    {
+      "q": "What does `proxy_pass http://localhost:5000;` mean in an Nginx site file?",
+      "options": [
+        "Send matching requests on to the app listening on port 5000",
+        "Only allow visitors from localhost",
+        "Make the site use port 5000 for visitors",
+        "Redirect visitors' browsers to port 5000"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Nginx forwards the request to the app and sends the app's answer back to the visitor. Visitors never see port 5000.",
+      "topic": "nginx"
+    },
+    {
+      "q": "In App Service you add the app setting `Shop__Name` = `Asha's Shop`. How does your code read it?",
+      "options": [
+        "config[\"Shop:Name\"]",
+        "config[\"Shop__Name\"] only",
+        "Environment.GetEnvironmentVariable(\"APPSETTING_Shop\")",
+        "It can't; app settings are only for Azure"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "App settings become environment variables, and ASP.NET Core turns `__` into `:` when it reads them, as in Module 1.",
+      "topic": "azure-settings"
+    },
+    {
+      "q": "A Key Vault secret is named `ConnectionStrings--Shop`. Which setting does it become?",
+      "options": [
+        "ConnectionStrings:Shop",
+        "ConnectionStrings--Shop",
+        "ConnectionStrings_Shop",
+        "Shop"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Secret names can't contain `:`, so the Key Vault provider turns `--` into `:`.",
+      "topic": "azure-key-vault"
+    },
+    {
+      "q": "Why does `az containerapp up` use `--target-port 8080` for a .NET image?",
+      "options": [
+        ".NET's container images listen on port 8080 by default",
+        "Azure only allows port 8080",
+        "Port 8080 is the HTTPS port",
+        "It makes the app scale to zero"
+      ],
+      "answer": 0,
+      "why": "The ingress sends traffic to the port the app listens on inside the container, which is 8080 for .NET 8 and later images.",
+      "topic": "azure-container-apps"
+    },
+    {
+      "q": "You finished practising on Azure. What stops the charges for everything you created?",
+      "options": [
+        "az group delete -n shop-rg",
+        "Stopping the app in the portal",
+        "Deleting the zip file",
+        "Signing out with az logout"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Deleting the resource group deletes every resource in it, including the App Service plan you pay for. A stopped app still keeps its plan.",
+      "topic": "azure-app-service"
+    }
+  ]
+}

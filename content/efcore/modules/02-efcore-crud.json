@@ -1,0 +1,350 @@
+{
+  "goals": [
+    "By the end you can add, read, change and delete rows with EF Core (CRUD)",
+    "By the end you can explain entity states and how SaveChanges() uses them",
+    "By the end you can make read-only queries faster with AsNoTracking()"
+  ],
+  "topics": [
+    {
+      "slug": "adding-data",
+      "what": "To add a row, make a new object, pass it to `Add`, and call `SaveChanges()`. `Add` only plans the insert. `SaveChanges()` sends the `INSERT` to the database, and then EF Core fills in the new row's key for you.",
+      "analogy": "Putting things in a shopping cart (`Add`) and then paying at the till (`SaveChanges`): nothing is yours until you pay.",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "",
+        "var marker = new Product",
+        "{",
+        "    Name = \"Highlighter\", Price = 40m, Stock = 50, CategoryId = 1,",
+        "};",
+        "db.Products.Add(marker);                  // planned, not saved yet",
+        "Console.WriteLine($\"Before: id {marker.ProductId}\");",
+        "db.SaveChanges();                         // the INSERT runs now",
+        "Console.WriteLine($\"After:  id {marker.ProductId}\");",
+        "Console.WriteLine($\"Products: {db.Products.Count()}\");"
+      ],
+      "output": [
+        "Before: id 0",
+        "After:  id 11",
+        "Products: 11"
+      ],
+      "codeNote": "Before saving, the id is `0`, the default for an `int`. The database gives the new row the next number, 11, and EF Core copies it back into the object.",
+      "why": "Every \"Create\" or \"Sign up\" button in an app ends with `Add` and `SaveChanges()`."
+    },
+    {
+      "slug": "reading-data",
+      "what": "To read rows, query a `DbSet` with LINQ. Nothing is sent to the database until you ask for results: `ToList()`, `foreach`, `Count()` and `First()` run the query. `Find(key)` gets one row by its primary key, or `null` if there is none.",
+      "analogy": "Writing a shopping list doesn't buy anything. The shopping happens when you go to the shop with it.",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "",
+        "var mouse = db.Products.Find(4);              // by primary key",
+        "Console.WriteLine(mouse?.Name);",
+        "",
+        "var books = db.Products.Where(p => p.CategoryId == 3)   // a plan",
+        "                       .ToList();                       // runs it",
+        "foreach (var b in books)",
+        "    Console.WriteLine($\"{b.Name} costs {b.Price}\");"
+      ],
+      "output": [
+        "Wireless Mouse",
+        "C# for Beginners costs 450",
+        "SQL Made Simple costs 399"
+      ],
+      "codeNote": "`mouse?.Name` uses `?.` because `Find` returns `null` when no row has that key (from Module 22 of the C# course).",
+      "why": "Every list page, search box and details page in an app reads rows like this."
+    },
+    {
+      "slug": "updating-data",
+      "what": "To change a row, read it, change its properties, and call `SaveChanges()`. EF Core remembered each object as it was when you read it, so it sends an `UPDATE` for only the columns you changed. This memory is called **change tracking**.",
+      "analogy": "Editing a shared document with \"track changes\" on: the app knows exactly which words you changed.",
+      "code": [
+        "using var db = ShopContext.Fresh(showSql: true);",
+        "",
+        "var pen = db.Products.Single(p => p.Name == \"Gel Pen\");  // read",
+        "pen.Price = 30m;                          // change it in memory",
+        "db.SaveChanges();                         // UPDATE only the Price",
+        "Console.WriteLine($\"{pen.Name} now costs {pen.Price}\");"
+      ],
+      "output": [
+        "SELECT \"p\".\"ProductId\", \"p\".\"CategoryId\", \"p\".\"Name\", \"p\".\"Price\", \"p\".\"Stock\"",
+        "FROM \"Products\" AS \"p\"",
+        "WHERE \"p\".\"Name\" = 'Gel Pen'",
+        "LIMIT 2",
+        "",
+        "UPDATE \"Products\" SET \"Price\" = @p0",
+        "WHERE \"ProductId\" = @p1",
+        "RETURNING 1;",
+        "",
+        "Gel Pen now costs 30"
+      ],
+      "codeNote": "`@p0` and `@p1` are **parameters**: the new price and the id are sent separately from the SQL text, which keeps it safe. `Single` takes 2 rows (`LIMIT 2`) to check that there is exactly one match.",
+      "why": "Edit pages (\"change my address\", \"update the price\") read the row, change it and save it like this."
+    },
+    {
+      "slug": "deleting-data",
+      "what": "To delete a row, read it, pass it to `Remove`, and call `SaveChanges()`, which sends a `DELETE`. As in SQL, the database can refuse: the practice shop won't delete a product that has been sold, because orders still point to it.",
+      "analogy": "A library won't remove a book from its records while someone has still borrowed it.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;     // for DbUpdateException",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "var box = db.Products.Single(p => p.Name == \"Pencil Box\");",
+        "db.Products.Remove(box);                 // planned",
+        "db.SaveChanges();                        // the DELETE runs now",
+        "Console.WriteLine($\"Products left: {db.Products.Count()}\");",
+        "",
+        "try",
+        "{",
+        "    db.Products.Remove(db.Products.Find(1)!);  // Notebook: sold",
+        "    db.SaveChanges();",
+        "}",
+        "catch (DbUpdateException e)              // the database said no",
+        "{",
+        "    Console.WriteLine(e.InnerException?.Message);",
+        "}"
+      ],
+      "output": [
+        "Products left: 9",
+        "SQLite Error 19: 'FOREIGN KEY constraint failed'."
+      ],
+      "codeNote": "Nobody has ordered a Pencil Box, so it can go. The Notebook is in two orders, so SQLite's foreign key stops the `DELETE`. EF Core wraps the database's error in a `DbUpdateException`.",
+      "why": "Delete buttons must handle \"you can't delete this, it is still in use\" in a friendly way."
+    },
+    {
+      "slug": "entity-states",
+      "what": "EF Core gives every object it knows a **state**: `Added` (to insert), `Unchanged` (same as the database), `Modified` (to update), `Deleted` (to delete) or `Detached` (not known to EF Core). `SaveChanges()` looks at the states to decide which SQL to send. `db.Entry(obj).State` shows an object's state.",
+      "analogy": "Labels on parcels at a post office: \"send\", \"return\", \"no change\". The clerk (`SaveChanges`) acts on each label.",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "",
+        "var mug = new Product { Name = \"Mug\", Price = 150m, CategoryId = 4 };",
+        "Console.WriteLine(db.Entry(mug).State);  // not known to EF Core",
+        "db.Products.Add(mug);",
+        "Console.WriteLine(db.Entry(mug).State);  // will be inserted",
+        "db.SaveChanges();",
+        "Console.WriteLine(db.Entry(mug).State);  // saved: same as the row",
+        "mug.Price = 175m;",
+        "Console.WriteLine(db.Entry(mug).State);  // will be updated",
+        "db.Products.Remove(mug);",
+        "Console.WriteLine(db.Entry(mug).State);  // will be deleted"
+      ],
+      "output": [
+        "Detached",
+        "Added",
+        "Unchanged",
+        "Modified",
+        "Deleted"
+      ],
+      "codeNote": "After `SaveChanges()`, every saved object goes back to `Unchanged`, and deleted objects become `Detached`.",
+      "why": "Knowing the states explains every \"why didn't my change save?\" question, and they matter a lot for web apps (Module 11)."
+    },
+    {
+      "slug": "no-tracking",
+      "what": "Tracking costs time and memory, because EF Core keeps a copy of every row it reads. When you only show data and won't change it, add `AsNoTracking()`: the query runs faster and EF Core forgets the objects. `db.ChangeTracker.Entries()` lists the objects that EF Core is tracking.",
+      "analogy": "Reading a book in the library's reading room (no tracking) instead of borrowing it, where the library writes down who has it.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "db.Customers.ToList();                          // tracked",
+        "Console.WriteLine(db.ChangeTracker.Entries().Count());",
+        "",
+        "db.ChangeTracker.Clear();                       // forget them all",
+        "var list = db.Customers.AsNoTracking().ToList();  // not tracked",
+        "Console.WriteLine(db.ChangeTracker.Entries().Count());",
+        "list[0].City = \"Goa\";                           // EF won't notice",
+        "Console.WriteLine($\"Rows saved: {db.SaveChanges()}\");"
+      ],
+      "output": [
+        "8",
+        "0",
+        "Rows saved: 0"
+      ],
+      "codeNote": "`SaveChanges()` returns how many rows it changed. Here it is 0, because the change to an untracked object is invisible to EF Core.",
+      "why": "Lists, reports and search results are read-only, so most queries in a real app can use `AsNoTracking()`."
+    }
+  ],
+  "practice": {
+    "title": "A busy day in the shop",
+    "task": "Do a day of shop admin with one `SaveChanges()` at the end. Add a new customer, raise the price of every book by 50, and delete Sameer Khan, who never ordered anything. Before saving, count the planned changes by state. Then print how many rows were saved and check the results.",
+    "steps": [
+      "Start with `ShopContext.Fresh()`. Add a customer: Isha Verma, `isha@example.com`, Kochi, joined on 1 April 2026 (`new DateOnly(2026, 4, 1)`).",
+      "Read the products in category 3 (Books) and add 50 to each price.",
+      "Find the customer named \"Sameer Khan\" and `Remove` him.",
+      "Count the entries in `db.ChangeTracker.Entries()` with each state (`EntityState.Added`, `Modified`, `Deleted`) and print them.",
+      "Call `SaveChanges()` once, print what it returns, then print the new customer's id, the book prices and the number of customers."
+    ],
+    "starter": [
+      "// A busy day in the shop",
+      "using Microsoft.EntityFrameworkCore;   // for EntityState",
+      "",
+      "using var db = ShopContext.Fresh();",
+      "",
+      "// 1. Add the new customer",
+      "// 2. Add 50 to every book's price",
+      "// 3. Remove Sameer Khan",
+      "// 4. Count the planned changes by state",
+      "// 5. Save once and print the results"
+    ],
+    "expected": [
+      "Planned: 1 added, 2 modified, 1 deleted",
+      "Rows saved: 4",
+      "New customer id: 9",
+      "C# for Beginners: 500",
+      "SQL Made Simple: 449",
+      "Customers now: 8"
+    ],
+    "hint": "A small function saves typing: `int Count(EntityState s) => db.ChangeTracker.Entries().Count(e => e.State == s);`. The new customer gets id 9, not 8, even though Sameer (id 8) is deleted in the same save: EF Core makes SQLite tables with AUTOINCREMENT, which never gives out the same id twice.",
+    "solution": [
+      "// A busy day in the shop",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "using var db = ShopContext.Fresh();",
+      "",
+      "var isha = new Customer",
+      "{",
+      "    Name = \"Isha Verma\", Email = \"isha@example.com\", City = \"Kochi\",",
+      "    JoinedOn = new DateOnly(2026, 4, 1),",
+      "};",
+      "db.Customers.Add(isha);",
+      "",
+      "foreach (var book in db.Products.Where(p => p.CategoryId == 3))",
+      "    book.Price += 50;",
+      "",
+      "var sameer = db.Customers.Single(c => c.Name == \"Sameer Khan\");",
+      "db.Customers.Remove(sameer);",
+      "",
+      "int Count(EntityState s) =>",
+      "    db.ChangeTracker.Entries().Count(e => e.State == s);",
+      "Console.WriteLine($\"Planned: {Count(EntityState.Added)} added, \" +",
+      "    $\"{Count(EntityState.Modified)} modified, \" +",
+      "    $\"{Count(EntityState.Deleted)} deleted\");",
+      "",
+      "Console.WriteLine($\"Rows saved: {db.SaveChanges()}\");",
+      "Console.WriteLine($\"New customer id: {isha.CustomerId}\");",
+      "foreach (var book in db.Products.Where(p => p.CategoryId == 3))",
+      "    Console.WriteLine($\"{book.Name}: {book.Price}\");",
+      "Console.WriteLine($\"Customers now: {db.Customers.Count()}\");"
+    ],
+    "output": [
+      "Planned: 1 added, 2 modified, 1 deleted",
+      "Rows saved: 4",
+      "New customer id: 9",
+      "C# for Beginners: 500",
+      "SQL Made Simple: 449",
+      "Customers now: 8"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What does `SaveChanges()` do, and why is nothing saved before you call it?",
+      "a": "It looks at every tracked object's state and sends the matching `INSERT`, `UPDATE` and `DELETE` commands, all together in one transaction. Until then, `Add`, `Remove` and property changes only exist in memory. That lets you plan several changes and save them all at once, or none of them if something fails.",
+      "interview": true
+    },
+    {
+      "q": "Name the five entity states.",
+      "a": "`Added` (will be inserted), `Unchanged` (the same as in the database), `Modified` (will be updated), `Deleted` (will be deleted) and `Detached` (EF Core isn't tracking it).",
+      "interview": true
+    },
+    {
+      "q": "When should you use `AsNoTracking()`?",
+      "a": "For read-only queries, like lists, reports and search results. EF Core then doesn't keep a copy of each row, so the query uses less memory and time. Don't use it when you plan to change the objects and save them.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "var garden = new Category { Name = \"Garden\" };",
+        "db.Categories.Add(garden);",
+        "Console.WriteLine(garden.CategoryId);"
+      ],
+      "options": [
+        "0",
+        "6",
+        "1",
+        "Nothing: it throws an error"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`Add` only plans the insert. The database gives out the id (6) when `SaveChanges()` runs, and this code never calls it.",
+      "topic": "adding-data"
+    },
+    {
+      "q": "Which method sends the planned `INSERT`, `UPDATE` and `DELETE` commands to the database?",
+      "options": [
+        "`SaveChanges()`",
+        "`Add()`",
+        "`Find()`",
+        "`ToList()`"
+      ],
+      "answer": 0,
+      "why": "`Add`, `Remove` and property changes only change the objects in memory. `SaveChanges()` writes them all.",
+      "topic": "adding-data"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "var notebook = db.Products.Find(1)!;",
+        "notebook.Stock = notebook.Stock;   // the same value",
+        "Console.WriteLine(db.Entry(notebook).State);"
+      ],
+      "options": [
+        "Unchanged",
+        "Modified",
+        "Added",
+        "Detached"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "EF Core compares each value with the copy it kept when it read the row. Setting the same value isn't a change, so the state stays `Unchanged`.",
+      "topic": "entity-states"
+    },
+    {
+      "q": "You create `new Product()` but don't add it to the context. What is its state?",
+      "options": [
+        "`Detached`",
+        "`Added`",
+        "`Unchanged`",
+        "`Modified`"
+      ],
+      "answer": 0,
+      "why": "EF Core only knows the objects you read through it or give it with `Add` or `Attach`. Others are `Detached`.",
+      "topic": "entity-states"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "foreach (var p in db.Products.Where(p => p.CategoryId == 1))",
+        "    p.Stock += 5;",
+        "Console.WriteLine(db.SaveChanges());"
+      ],
+      "options": [
+        "3",
+        "1",
+        "10",
+        "0"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Three products are in Stationery (category 1), and `SaveChanges()` returns the number of rows it changed.",
+      "topic": "updating-data"
+    },
+    {
+      "q": "When is `AsNoTracking()` a good idea?",
+      "options": [
+        "When you only read rows to show them, and won't change them",
+        "When you are about to change the rows and save them",
+        "Only when you add new rows",
+        "Never: it makes queries slower"
+      ],
+      "answer": 0,
+      "why": "Without tracking, EF Core skips keeping a copy of each row, so read-only queries are faster. But changes to those objects are not saved.",
+      "topic": "no-tracking"
+    }
+  ]
+}

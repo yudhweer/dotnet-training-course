@@ -1,0 +1,418 @@
+{
+  "goals": [
+    "By the end you can group changes into a transaction, and commit or roll it back.",
+    "By the end you can explain ACID, autocommit, and what really happens with nested transactions.",
+    "By the end you can catch errors with TRY…CATCH, raise your own with THROW, and read older code that uses RAISERROR and @@ERROR."
+  ],
+  "topics": [
+    {
+      "slug": "transactions",
+      "what": "A **transaction** groups several changes so that they all happen, or none of them do. `BEGIN TRANSACTION` starts one; `COMMIT` makes the changes permanent; `ROLLBACK` undoes everything since the BEGIN. Until you commit, other connections don't see your changes.",
+      "analogy": "A bank transfer: money leaves one account and arrives in another. If the second half fails, the first half must be undone too.",
+      "code": [
+        "BEGIN TRANSACTION;                                  -- start",
+        "UPDATE Products SET Stock = Stock - 2 WHERE ProductId = 6;",
+        "INSERT INTO Orders (CustomerId, OrderDate) VALUES (3, '2026-04-02');",
+        "SELECT Stock FROM Products WHERE ProductId = 6;     -- 10, for now",
+        "ROLLBACK;                                           -- undo it all",
+        "SELECT Stock FROM Products WHERE ProductId = 6;     -- back to 12"
+      ],
+      "output": [
+        "(1 row affected)",
+        "(1 row affected)",
+        "",
+        "Stock",
+        "-----",
+        "10",
+        "",
+        "Stock",
+        "-----",
+        "12"
+      ],
+      "codeNote": "`BEGIN TRAN` is a common short form of `BEGIN TRANSACTION`. Always finish what you start: a transaction left open keeps other people waiting (Module 13).",
+      "why": "Orders, payments and transfers always change several tables at once, and a half-saved order is worse than no order at all."
+    },
+    {
+      "slug": "transaction-types",
+      "what": "SQL Server has three ways of running transactions. **Autocommit** (the default): every statement is its own transaction, saved as soon as it finishes. **Explicit**: you write BEGIN TRAN and COMMIT yourself. **Implicit**: after `SET IMPLICIT_TRANSACTIONS ON`, a transaction starts by itself and waits for your COMMIT or ROLLBACK. `@@TRANCOUNT` tells you how many are open.",
+      "analogy": "Autocommit is a shop that bills each item as you pick it up; explicit is filling a basket and paying at the till; implicit is a basket that appears in your hands the moment you touch something.",
+      "code": [
+        "SELECT @@TRANCOUNT AS OpenNow;  -- 0: autocommit, nothing open",
+        "SET IMPLICIT_TRANSACTIONS ON;   -- switch to implicit mode",
+        "UPDATE Products SET Stock = 99",
+        "WHERE ProductId = 3;            -- quietly starts a transaction",
+        "SELECT @@TRANCOUNT AS OpenNow;  -- 1: waiting for COMMIT or ROLLBACK",
+        "ROLLBACK;",
+        "SET IMPLICIT_TRANSACTIONS OFF;  -- back to normal"
+      ],
+      "output": [
+        "OpenNow",
+        "-------",
+        "0",
+        "",
+        "(1 row affected)",
+        "",
+        "OpenNow",
+        "-------",
+        "1"
+      ],
+      "why": "Knowing the mode explains surprises, like changes that vanish because nobody committed, which happens to people who move from Oracle (implicit by default) to SQL Server."
+    },
+    {
+      "slug": "nested-transactions",
+      "what": "You can write BEGIN TRAN inside another transaction, but SQL Server doesn't really nest them. Each BEGIN adds 1 to `@@TRANCOUNT`, and each inner COMMIT only takes 1 away. Only the outermost COMMIT saves anything. A ROLLBACK at any level undoes **everything** and sets the count back to 0.",
+      "analogy": "Russian dolls that are glued shut: closing the small doll doesn't seal anything; only the big outer doll decides.",
+      "code": [
+        "BEGIN TRAN;                         -- @@TRANCOUNT = 1",
+        "UPDATE Products SET Stock = 1 WHERE ProductId = 1;",
+        "    BEGIN TRAN;                     -- @@TRANCOUNT = 2",
+        "    UPDATE Products SET Stock = 2 WHERE ProductId = 2;",
+        "    COMMIT;                         -- only counts down to 1!",
+        "SELECT @@TRANCOUNT AS StillOpen;",
+        "ROLLBACK;                           -- undoes BOTH updates",
+        "SELECT ProductId, Stock FROM Products WHERE ProductId <= 2;"
+      ],
+      "output": [
+        "(1 row affected)",
+        "(1 row affected)",
+        "",
+        "StillOpen",
+        "---------",
+        "1",
+        "",
+        "ProductId  Stock",
+        "---------  -----",
+        "1          120",
+        "2          300"
+      ],
+      "codeNote": "To undo only part of a transaction, mark a point with `SAVE TRANSACTION Step1;` and go back to it with `ROLLBACK TRANSACTION Step1;`.",
+      "why": "When one procedure with a transaction calls another, they nest. Knowing that the inner COMMIT saves nothing avoids nasty surprises, and it's a classic interview question."
+    },
+    {
+      "slug": "acid",
+      "what": "Good transactions have four properties, called **ACID**. **Atomicity**: all or nothing. **Consistency**: the rules (keys, CHECKs) hold before and after. **Isolation**: transactions running at the same time don't see each other's half-finished work. **Durability**: once committed, the change survives even a power cut.",
+      "analogy": "Booking a train seat: you get the seat and pay, or neither (A); a seat is never sold twice (C); two people can't grab the same seat at once (I); and your ticket is still valid after the website crashes (D).",
+      "code": [
+        "SET XACT_ABORT ON;   -- any error cancels the whole transaction",
+        "BEGIN TRAN;",
+        "UPDATE Products SET Stock = Stock + 5 WHERE ProductId = 1;  -- fine",
+        "UPDATE Products SET Stock = Stock - 5 WHERE ProductId = 9;  -- breaks",
+        "COMMIT;",
+        "GO",
+        "SELECT ProductId, Stock FROM Products",
+        "WHERE ProductId IN (1, 9);  -- neither change was kept"
+      ],
+      "output": [
+        "(1 row affected)",
+        "Msg 547, Level 16, State 0, Line 4",
+        "The UPDATE statement conflicted with the CHECK constraint \"CK_Products_Stock\". The conflict occurred in database \"ShopDB\", table \"dbo.Products\", column 'Stock'.",
+        "",
+        "ProductId  Stock",
+        "---------  -----",
+        "1          120",
+        "9          0"
+      ],
+      "codeNote": "The Water Bottle has 0 in stock, and the CHECK rule refuses a negative number (consistency). With `XACT_ABORT ON`, that error rolled back the whole transaction, including the first, harmless UPDATE (atomicity). The GO starts a new batch, so the SELECT still runs.",
+      "why": "ACID is why banks and shops trust databases with money, and \"explain ACID\" is one of the most common database interview questions."
+    },
+    {
+      "slug": "error-handling",
+      "what": "Every error has a **number**, a **level** (how serious: 11 to 16 are mistakes in your SQL or data; 17 and up are problems in the server), a **state** and a **line**. Most errors, like breaking a rule, stop just that one statement, and the script carries on. Some, like a failed conversion, stop the whole batch.",
+      "analogy": "A typo on one line of a form gets that line sent back, but writing your name in the date box makes them reject the whole form.",
+      "code": [
+        "INSERT INTO Categories (Name) VALUES ('Books');  -- already exists",
+        "PRINT 'Still running after the first error.';",
+        "SELECT CAST('abc' AS INT);  -- this error stops the whole batch",
+        "PRINT 'You will never see this.';"
+      ],
+      "output": [
+        "Msg 2627, Level 14, State 1, Line 1",
+        "Violation of UNIQUE KEY constraint 'UQ_Categories_Name'. Cannot insert duplicate key in object 'dbo.Categories'. The duplicate key value is (Books).",
+        "The statement has been terminated.",
+        "Still running after the first error.",
+        "",
+        "(No column name)",
+        "----------------",
+        "",
+        "Msg 245, Level 16, State 1, Line 3",
+        "Conversion failed when converting the varchar value 'abc' to data type int."
+      ],
+      "codeNote": "Because errors behave in different ways, real code doesn't rely on them: it catches them with TRY…CATCH, at the end of this module.",
+      "why": "Reading an error message (number, line and text) is the fastest way to find a bug, and knowing which errors stop what explains half-finished scripts."
+    },
+    {
+      "slug": "raiserror-error",
+      "what": "In older code you'll see two tools. `@@ERROR` holds the number of the error the last statement caused, or 0 if it worked. It's reset by every statement, so it must be read **straight away**. `RAISERROR('message', level, state)` raises your own error, and `%d` or `%s` in the message are replaced by the values that follow.",
+      "analogy": "An answering machine that keeps only the last message: listen straight away, or the next call wipes it.",
+      "code": [
+        "DECLARE @err INT;",
+        "UPDATE Products SET Price = -1 WHERE ProductId = 1;  -- breaks a rule",
+        "SET @err = @@ERROR;          -- read it at once, before it's reset",
+        "IF @err <> 0",
+        "    RAISERROR('Price update failed with error %d.', 16, 1, @err);"
+      ],
+      "output": [
+        "Msg 547, Level 16, State 0, Line 2",
+        "The UPDATE statement conflicted with the CHECK constraint \"CK_Products_Price\". The conflict occurred in database \"ShopDB\", table \"dbo.Products\", column 'Price'.",
+        "The statement has been terminated.",
+        "Msg 50000, Level 16, State 1, Line 5",
+        "Price update failed with error 547."
+      ],
+      "codeNote": "This is the **older way**, from before SQL Server 2005. For new code, use TRY…CATCH and THROW (next topics). Note how RAISERROR's message number is 50000: that's the number for your own messages.",
+      "why": "Lots of company databases are full of @@ERROR checks and RAISERROR calls, so you need to be able to read them, and to replace them."
+    },
+    {
+      "slug": "raise-errors",
+      "what": "`THROW number, 'message', state;` raises your own error. The number must be 50000 or more. THROW always uses level 16 and stops the batch (or jumps to a CATCH block). Use it to refuse bad input with a clear message. The statement before THROW must end with a semicolon.",
+      "analogy": "A shop assistant who says \"Sorry, we can't sell this\" and explains why, instead of letting the till crash.",
+      "code": [
+        "DECLARE @Quantity INT = 0;",
+        "IF @Quantity <= 0",
+        "    THROW 50001, 'Quantity must be at least 1.', 1;  -- your error",
+        "PRINT 'Order saved.';  -- never reached"
+      ],
+      "output": [
+        "Msg 50001, Level 16, State 1, Line 3",
+        "Quantity must be at least 1."
+      ],
+      "why": "Procedures check their inputs and THROW a clear message, so the app can show the user exactly what went wrong."
+    },
+    {
+      "slug": "try-catch",
+      "what": "`BEGIN TRY … END TRY` holds the code that might fail. If any statement in it fails, SQL Server jumps straight to `BEGIN CATCH … END CATCH`. There you can roll back the transaction and read `ERROR_NUMBER()`, `ERROR_MESSAGE()` and `ERROR_LINE()`. A plain `THROW;` inside CATCH passes the error on to the caller.",
+      "analogy": "A trapeze artist with a safety net: if a move goes wrong, the net catches them and the show goes on.",
+      "code": [
+        "BEGIN TRY",
+        "    BEGIN TRAN;",
+        "    UPDATE Products SET Stock = Stock + 5 WHERE ProductId = 1;",
+        "    UPDATE Products SET Stock = Stock - 5 WHERE ProductId = 9;",
+        "    COMMIT;",
+        "END TRY",
+        "BEGIN CATCH",
+        "    IF @@TRANCOUNT > 0 ROLLBACK;   -- undo the half-done work",
+        "    PRINT CONCAT('Error ', ERROR_NUMBER(), ': ', ERROR_MESSAGE());",
+        "END CATCH;"
+      ],
+      "output": [
+        "(1 row affected)",
+        "(0 rows affected)",
+        "Error 547: The UPDATE statement conflicted with the CHECK constraint \"CK_Products_Stock\". The conflict occurred in database \"ShopDB\", table \"dbo.Products\", column 'Stock'."
+      ],
+      "codeNote": "The first UPDATE worked and the second broke the stock rule. CATCH rolled back both, so the stock of product 1 is unchanged. Without the ROLLBACK, the transaction would stay open.",
+      "why": "TRY…CATCH with a transaction is the standard pattern for any procedure that changes data. You'll write it again and again."
+    }
+  ],
+  "practice": {
+    "title": "Place an order safely",
+    "task": "Write a procedure `PlaceOrder` that places a one-product order. Inside a transaction it must: refuse the order if there isn't enough stock, add the order, add its item at the product's current price, and reduce the stock. If anything fails, roll everything back and print why. Try one order that works and one that doesn't.",
+    "steps": [
+      "Create `PlaceOrder` with `@CustomerId`, `@ProductId` and `@Quantity` parameters.",
+      "Inside TRY: BEGIN TRAN, and THROW error 50010 if the product's stock is less than the quantity.",
+      "Insert the order (use the date '2026-04-01'), save its new ID with `SCOPE_IDENTITY()`, insert the order item, reduce the stock, and COMMIT.",
+      "In CATCH: roll back if a transaction is open, and print the error message.",
+      "Run it for 5 Gel Pens (product 2) and for 1 Water Bottle (product 9, out of stock), then check the stock and the number of orders."
+    ],
+    "expected": [
+      "(1 row affected)",
+      "(1 row affected)",
+      "(1 row affected)",
+      "Order 11 placed.",
+      "Order failed: Not enough stock.",
+      "",
+      "ProductId  Stock",
+      "---------  -----",
+      "2          295",
+      "9          0",
+      "",
+      "Orders",
+      "------",
+      "11"
+    ],
+    "hint": "Compare with a subquery: `IF (SELECT Stock FROM Products WHERE ProductId = @ProductId) < @Quantity THROW 50010, 'Not enough stock.', 1;`. For the item, `INSERT INTO OrderItems (…) SELECT @OrderId, ProductId, @Quantity, Price FROM Products WHERE ProductId = @ProductId;` copies the current price.",
+    "solution": [
+      "CREATE PROCEDURE PlaceOrder",
+      "    @CustomerId INT, @ProductId INT, @Quantity INT",
+      "AS",
+      "BEGIN",
+      "    BEGIN TRY",
+      "        BEGIN TRAN;",
+      "        IF (SELECT Stock FROM Products",
+      "            WHERE ProductId = @ProductId) < @Quantity",
+      "            THROW 50010, 'Not enough stock.', 1;",
+      "",
+      "        INSERT INTO Orders (CustomerId, OrderDate)",
+      "        VALUES (@CustomerId, '2026-04-01');",
+      "        DECLARE @OrderId INT = SCOPE_IDENTITY();",
+      "",
+      "        INSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice)",
+      "        SELECT @OrderId, ProductId, @Quantity, Price",
+      "        FROM Products WHERE ProductId = @ProductId;",
+      "",
+      "        UPDATE Products SET Stock = Stock - @Quantity",
+      "        WHERE ProductId = @ProductId;",
+      "        COMMIT;",
+      "        PRINT CONCAT('Order ', @OrderId, ' placed.');",
+      "    END TRY",
+      "    BEGIN CATCH",
+      "        IF @@TRANCOUNT > 0 ROLLBACK;",
+      "        PRINT CONCAT('Order failed: ', ERROR_MESSAGE());",
+      "    END CATCH;",
+      "END;",
+      "GO",
+      "EXEC PlaceOrder @CustomerId = 3, @ProductId = 2, @Quantity = 5;",
+      "EXEC PlaceOrder @CustomerId = 3, @ProductId = 9, @Quantity = 1;",
+      "",
+      "SELECT ProductId, Stock FROM Products WHERE ProductId IN (2, 9);",
+      "SELECT COUNT(*) AS Orders FROM Orders;"
+    ],
+    "output": [
+      "(1 row affected)",
+      "(1 row affected)",
+      "(1 row affected)",
+      "Order 11 placed.",
+      "Order failed: Not enough stock.",
+      "",
+      "ProductId  Stock",
+      "---------  -----",
+      "2          295",
+      "9          0",
+      "",
+      "Orders",
+      "------",
+      "11"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "In nested transactions, what do an inner COMMIT and an inner ROLLBACK do?",
+      "a": "An inner COMMIT only lowers @@TRANCOUNT by 1; nothing is saved until the outermost COMMIT. A ROLLBACK at any level undoes the whole transaction, back to the very first BEGIN, and sets @@TRANCOUNT to 0. A classic interview question."
+    },
+    {
+      "q": "Explain ACID in one line each.",
+      "a": "Atomicity: all the changes happen, or none. Consistency: the database's rules hold before and after. Isolation: transactions running together don't see each other's unfinished work. Durability: once committed, changes survive crashes and power cuts."
+    },
+    {
+      "q": "What's the difference between THROW and RAISERROR?",
+      "a": "THROW is the modern way (SQL Server 2012 and later): simple, always level 16, it stops the batch, and a plain `THROW;` in CATCH re-raises the original error. RAISERROR is older: you choose the level, it can fill in values with %d and %s, and on its own it doesn't stop the batch. Use THROW in new code."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this return?",
+      "code": [
+        "BEGIN TRAN;",
+        "UPDATE Products SET Price = 1 WHERE ProductId = 1;",
+        "ROLLBACK;",
+        "SELECT Price FROM Products WHERE ProductId = 1;"
+      ],
+      "options": [
+        "60.00",
+        "1.00",
+        "NULL",
+        "0.00"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "ROLLBACK undid the UPDATE, so the Notebook still costs 60.00.",
+      "topic": "transactions"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "BEGIN TRAN;",
+        "BEGIN TRAN;",
+        "COMMIT;",
+        "SELECT @@TRANCOUNT;",
+        "ROLLBACK;"
+      ],
+      "options": [
+        "1",
+        "0",
+        "2",
+        "NULL"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Two BEGINs make the count 2; the inner COMMIT only lowers it to 1. The outer transaction is still open until the final ROLLBACK.",
+      "topic": "nested-transactions"
+    },
+    {
+      "q": "In ACID, what does Atomicity mean?",
+      "options": [
+        "All of a transaction's changes happen, or none of them do",
+        "Transactions run automatically",
+        "Data is split into the smallest possible pieces",
+        "Committed changes survive a crash"
+      ],
+      "answer": 0,
+      "why": "\"Atomic\" means it can't be split: the transaction succeeds as one piece or fails as one piece. Surviving a crash is Durability.",
+      "topic": "acid"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "BEGIN TRY",
+        "    SELECT 1 / 0;",
+        "END TRY",
+        "BEGIN CATCH",
+        "    SELECT ERROR_NUMBER();",
+        "END CATCH;"
+      ],
+      "options": [
+        "8134",
+        "0",
+        "1",
+        "NULL"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Dividing by zero is error 8134. The error sends SQL Server into the CATCH block, where ERROR_NUMBER() reports it.",
+      "topic": "try-catch"
+    },
+    {
+      "q": "What is SQL Server's default transaction mode?",
+      "options": [
+        "Autocommit: each statement is saved as soon as it finishes",
+        "Implicit: a transaction starts by itself and waits for COMMIT",
+        "Explicit: nothing is saved without BEGIN TRAN and COMMIT",
+        "None: changes are never saved automatically"
+      ],
+      "answer": 0,
+      "why": "Unless you write BEGIN TRAN (explicit) or switch on implicit mode, every statement is its own transaction and is committed straight away.",
+      "topic": "transaction-types"
+    },
+    {
+      "q": "What happens when you run this on its own?",
+      "code": [
+        "COMMIT;"
+      ],
+      "options": [
+        "It fails: there's no open transaction to commit",
+        "It saves all changes made today",
+        "Nothing: it's quietly ignored",
+        "It starts a new transaction"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "COMMIT needs a matching BEGIN TRAN. Without one, SQL Server reports that the COMMIT has no corresponding BEGIN TRANSACTION.",
+      "topic": "transactions"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "UPDATE Products SET Stock = Stock WHERE ProductId = 1;",
+        "SELECT @@ERROR;"
+      ],
+      "options": [
+        "0",
+        "1",
+        "NULL",
+        "547"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "The UPDATE worked, so @@ERROR is 0, meaning \"no error\". It would hold an error number only if the statement just before had failed.",
+      "topic": "raiserror-error"
+    }
+  ]
+}

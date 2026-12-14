@@ -1,0 +1,496 @@
+{
+  "goals": [
+    "By the end you can use switch expressions and richer patterns, indices and ranges, `??` and `??=`.",
+    "By the end you can explain nullable reference types and avoid null-reference crashes with them.",
+    "By the end you can clean up with using declarations and `await using`, and recognise readonly structs, ref structs, default interface methods and stackalloc."
+  ],
+  "topics": [
+    {
+      "slug": "csharp-8-overview",
+      "what": "C# 8 arrived with .NET Core 3.0. Its biggest gift is **nullable reference types**, which help you catch \"nothing there\" crashes before running. It also brought **switch expressions** and richer patterns, **indices and ranges** (`^1`, `1..3`), **using declarations**, **default interface methods**, `??=`, and the asynchronous streams you met in Module 17.",
+      "analogy": "A car's new safety pack: lane warnings (nullable checks) plus a few comfort extras.",
+      "code": [
+        "string[] days = [\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\"];",
+        "Console.WriteLine(days[^1]);                      // Fri: the last item",
+        "Console.WriteLine(string.Join(\" \", days[1..3]));  // Tue Wed",
+        "string kind = days.Length switch { 5 => \"Work week\", _ => \"Other\" };",
+        "Console.WriteLine(kind);                          // a switch expression"
+      ],
+      "output": [
+        "Fri",
+        "Tue Wed",
+        "Work week"
+      ],
+      "why": "Modern .NET projects turn these features on by default, so you'll meet them in almost every file you read."
+    },
+    {
+      "slug": "readonly-structs",
+      "what": "A **struct** is like a small class, but it's a **value type** (Module 10): copying it copies the data itself. A `readonly struct` can never change after it's created, and the compiler enforces that every field is read-only. (Readonly structs came in C# 7.2; C# 8 added `readonly` on single members.) They suit small values like points, money and dates.",
+      "analogy": "A printed price label: to change the price, you print a new label rather than scribbling on the old one.",
+      "code": [
+        "var p = new Point(3, 4);",
+        "Console.WriteLine(p.DistanceFromStart());   // 5",
+        "// p.X = 10;                 // error: a readonly struct can't change",
+        "",
+        "readonly struct Point",
+        "{",
+        "    public int X { get; }",
+        "    public int Y { get; }",
+        "    public Point(int x, int y) { X = x; Y = y; }",
+        "    public double DistanceFromStart() => Math.Sqrt(X * X + Y * Y);",
+        "}"
+      ],
+      "output": [
+        "5"
+      ],
+      "why": "Values that can't change are safe to share between threads and easy to reason about, and .NET can make them faster."
+    },
+    {
+      "slug": "default-interface-methods",
+      "what": "Since C# 8, an interface method can have a **default body**. Classes that implement the interface get it for free, and can still write their own version. This lets library authors add a new method to an interface without breaking every class that already implements it. Call default methods through the interface type.",
+      "analogy": "A new rule added to a job description with \"here's how to do it unless you have a better way\", so nobody's contract breaks.",
+      "code": [
+        "ILogger log = new ConsoleLogger();",
+        "log.Log(\"Started\");",
+        "log.LogError(\"Disk full\");   // ConsoleLogger never wrote this one",
+        "",
+        "interface ILogger",
+        "{",
+        "    void Log(string message);",
+        "    void LogError(string message) => Log($\"ERROR: {message}\");  // default",
+        "}",
+        "class ConsoleLogger : ILogger",
+        "{",
+        "    public void Log(string message) => Console.WriteLine(message);",
+        "}"
+      ],
+      "output": [
+        "Started",
+        "ERROR: Disk full"
+      ],
+      "why": "It lets interfaces in widely used libraries grow over time without breaking existing code."
+    },
+    {
+      "slug": "pattern-matching-improvements",
+      "what": "C# 8 added the **switch expression**: `value switch { pattern => result, ... }`, which gives back a value, with `_` meaning \"anything else\". It also added **property patterns** like `{ Country: \"IN\" }`, which match on an object's properties. C# 9 then added comparisons like `>= 1000`, and `and`, `or` and `not`.",
+      "analogy": "A delivery price chart: find the row that matches your order, and read off the price.",
+      "code": [
+        "Console.WriteLine(Fee(new Order(\"IN\", 400)));    // 40",
+        "Console.WriteLine(Fee(new Order(\"IN\", 1200)));   // 0",
+        "Console.WriteLine(Fee(new Order(\"US\", 300)));    // 250",
+        "",
+        "decimal Fee(Order o) => o switch",
+        "{",
+        "    { Country: \"IN\", Total: >= 1000 } => 0,     // property patterns",
+        "    { Country: \"IN\" } => 40,",
+        "    _ => 250                                    // anything else",
+        "};",
+        "class Order",
+        "{",
+        "    public string Country { get; }",
+        "    public decimal Total { get; }",
+        "    public Order(string country, decimal total)",
+        "    {",
+        "        Country = country;",
+        "        Total = total;",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "40",
+        "0",
+        "250"
+      ],
+      "why": "Business rules like prices, discounts and permissions read almost like a table when written as switch expressions."
+    },
+    {
+      "slug": "using-declarations",
+      "what": "A **using declaration**, `using var file = ...;`, needs no braces: the object is disposed automatically at the end of the block it's in, usually the end of the method. It does the same job as the `using (...) { }` statement from Module 10, with less nesting.",
+      "analogy": "A hotel key card that stops working when you check out, without you having to return it.",
+      "code": [
+        "WriteLog();",
+        "Console.WriteLine(\"Back in main\");",
+        "",
+        "void WriteLog()",
+        "{",
+        "    using var log = new LogFile();      // no braces needed",
+        "    log.Write(\"Hello\");",
+        "    Console.WriteLine(\"End of method\");",
+        "}                                       // log.Dispose() runs here",
+        "",
+        "class LogFile : IDisposable",
+        "{",
+        "    public void Write(string s) => Console.WriteLine($\"Writing: {s}\");",
+        "    public void Dispose() => Console.WriteLine(\"File closed\");",
+        "}"
+      ],
+      "output": [
+        "Writing: Hello",
+        "End of method",
+        "File closed",
+        "Back in main"
+      ],
+      "why": "It keeps code flat and readable when a method uses several disposable objects, like a connection and a command."
+    },
+    {
+      "slug": "static-local-functions",
+      "what": "A local function (Module 21) can normally use variables from the method around it. Mark it `static` and it **can't**: everything it needs must come in through its parameters. That prevents accidentally depending on outside variables, and makes the function's inputs obvious.",
+      "analogy": "A sealed exam room: the student can only use what's handed in on the paper, not notes from outside.",
+      "code": [
+        "int taxRate = 18;",
+        "Console.WriteLine(AddTax(100, taxRate));       // 118",
+        "",
+        "static decimal AddTax(decimal price, int rate) // static: inputs only",
+        "{",
+        "    // return price * taxRate;   // error: can't use outside variables",
+        "    return price + price * rate / 100;",
+        "}"
+      ],
+      "output": [
+        "118"
+      ],
+      "why": "Small helpers with clear inputs are easier to test and reuse, and they avoid hidden surprises."
+    },
+    {
+      "slug": "disposable-ref-structs",
+      "what": "A `ref struct` is a special struct that can only ever live on the stack (`Span<T>` is one). Because of that, it can't implement interfaces, not even `IDisposable`. C# 8 lets `using` work with a `ref struct` anyway, as long as it has a public `Dispose()` method.",
+      "analogy": "A day pass with no barcode: the exit gate still accepts it, because it has the right shape.",
+      "code": [
+        "using (var buffer = new TempBuffer())",
+        "{",
+        "    buffer.Use();",
+        "}                                       // Dispose() is called here",
+        "",
+        "ref struct TempBuffer                   // lives only on the stack",
+        "{",
+        "    public void Use() => Console.WriteLine(\"Using the buffer\");",
+        "    public void Dispose() => Console.WriteLine(\"Buffer released\");",
+        "}"
+      ],
+      "output": [
+        "Using the buffer",
+        "Buffer released"
+      ],
+      "why": "High-performance code uses ref structs for temporary buffers, and this lets it clean them up with the usual `using` pattern."
+    },
+    {
+      "slug": "nullable-reference-types",
+      "what": "With **nullable reference types** turned on (they are, in every new project), `string` means \"never null\" and `string?` means \"might be null\". The compiler then **warns** you before running whenever you use something that might be null without checking it first. `?.` reads a member only if the value isn't null, and `a ?? b` means \"`a`, or `b` if `a` is null\".",
+      "analogy": "Labelling food containers \"might be empty\": you'll check before you pour, instead of finding out with an empty cup.",
+      "code": [
+        "string firstName = \"Asha\";              // never null",
+        "string? middleName = null;              // ? : null is allowed here",
+        "Console.WriteLine(firstName.Length);    // 4: safe",
+        "// Console.WriteLine(middleName.Length);  // warning: it may be null",
+        "if (middleName != null)",
+        "    Console.WriteLine(middleName.Length);   // safe: checked first",
+        "Console.WriteLine(middleName?.Length ?? 0); // 0 when it's null"
+      ],
+      "output": [
+        "4",
+        "0"
+      ],
+      "codeNote": "This is why `Console.ReadLine()` returns `string?` (Module 4): when there's no more input, it gives back `null`.",
+      "why": "Null-reference errors were the most common crash in C# programs. These warnings catch most of them before you even run the code."
+    },
+    {
+      "slug": "asynchronous-disposable",
+      "what": "Some cleanup involves waiting, like sending final data over the network before closing. Such classes implement `IAsyncDisposable`, with a `DisposeAsync()` method, and you use them with `await using`, which **awaits** the cleanup when the block ends.",
+      "analogy": "Before hanging up a call, you wait for the other person to say goodbye, rather than cutting them off.",
+      "code": [
+        "await using (var conn = new Connection())",
+        "{",
+        "    Console.WriteLine(\"Querying...\");",
+        "}                                         // DisposeAsync is awaited here",
+        "Console.WriteLine(\"Done\");",
+        "",
+        "class Connection : IAsyncDisposable",
+        "{",
+        "    public async ValueTask DisposeAsync()",
+        "    {",
+        "        await Task.Delay(100);              // e.g. send the last data",
+        "        Console.WriteLine(\"Connection closed\");",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Querying...",
+        "Connection closed",
+        "Done"
+      ],
+      "why": "Database connections and network streams in modern .NET support `await using`, so they close without blocking threads."
+    },
+    {
+      "slug": "indices-and-ranges",
+      "what": "`^` counts **from the end**: `^1` is the last item and `^2` the second to last. A **range** `a..b` takes a slice, from index `a` up to (but **not** including) `b`. Leave out either end: `..2` is the first two items, and `2..` is everything from index 2 on. They work on arrays and strings.",
+      "analogy": "\"The last train\" or \"stops 2 to 5\" on a route map: you don't need to count from the beginning every time.",
+      "code": [
+        "int[] n = [10, 20, 30, 40, 50];",
+        "Console.WriteLine(n[^1]);                       // 50: the last",
+        "Console.WriteLine(n[^2]);                       // 40: second from the end",
+        "Console.WriteLine(string.Join(\" \", n[1..3]));   // 20 30: index 1 and 2",
+        "Console.WriteLine(string.Join(\" \", n[..2]));    // 10 20: the first two",
+        "string phrase = \"Hello World\";",
+        "Console.WriteLine(phrase[6..]);                 // World"
+      ],
+      "output": [
+        "50",
+        "40",
+        "20 30",
+        "10 20",
+        "World"
+      ],
+      "why": "Slicing text and arrays is constant work: the last few log lines, a file name's extension, the first page of results."
+    },
+    {
+      "slug": "null-coalescing-assignment",
+      "what": "`x ??= value` means \"if `x` is null, set it to `value`; otherwise leave it alone\". It's short for `if (x == null) x = value;`, using the `??` operator from the nullable topic. It's perfect for giving a default value, or creating something only when it's first needed.",
+      "analogy": "\"If nobody has claimed this seat, put my bag on it\", but if someone's already there, you leave them be.",
+      "code": [
+        "string? nickname = null;",
+        "nickname ??= \"Friend\";            // was null, so it becomes \"Friend\"",
+        "nickname ??= \"Buddy\";             // not null any more: unchanged",
+        "Console.WriteLine(nickname);",
+        "",
+        "List<string>? cart = null;",
+        "cart ??= new List<string>();      // create it only when needed",
+        "cart.Add(\"Pen\");",
+        "Console.WriteLine(cart.Count);"
+      ],
+      "output": [
+        "Friend",
+        "1"
+      ],
+      "why": "Default values and \"create only when first used\" (lazy creation) are everywhere, and `??=` turns each into one clear line."
+    },
+    {
+      "slug": "unmanaged-constructed-types",
+      "what": "An **unmanaged type** holds only plain values (numbers, `bool`, `char`, enums, and structs made of those) with no references inside, so it can be copied as raw memory. The constraint `where T : unmanaged` accepts only such types. Since C# 8, a **generic** struct like `Pair<int>` also counts as unmanaged, if everything inside it is.",
+      "analogy": "Luggage that can go through the fast X-ray lane: only simple items, no locked boxes pointing somewhere else.",
+      "code": [
+        "using System.Runtime.CompilerServices;",
+        "",
+        "Console.WriteLine(BytesOf<int>());           // 4",
+        "Console.WriteLine(BytesOf<Pair<int>>());     // 8: allowed since C# 8",
+        "// Console.WriteLine(BytesOf<string>());  // error: string isn't unmanaged",
+        "",
+        "int BytesOf<T>() where T : unmanaged => Unsafe.SizeOf<T>();",
+        "",
+        "struct Pair<T>",
+        "{",
+        "    public T First { get; set; }",
+        "    public T Second { get; set; }",
+        "}"
+      ],
+      "output": [
+        "4",
+        "8"
+      ],
+      "why": "High-speed code (networking, file formats, games) works with raw memory, and this lets generic structs join in."
+    },
+    {
+      "slug": "stackalloc",
+      "what": "`stackalloc` creates a small array on the **stack** instead of the heap, so it's very fast and needs no garbage collection: it disappears when the method ends. Store it in a `Span<T>` (a safe view of a block of memory), and you can use it like an array. Keep it small, because the stack is small. C# 8 allowed `stackalloc` inside other expressions too.",
+      "analogy": "Jotting a quick sum on a sticky note instead of filing a new page in a cabinet.",
+      "code": [
+        "Span<int> squares = stackalloc int[5];       // 5 ints on the stack",
+        "for (int i = 0; i < squares.Length; i++) squares[i] = i * i;",
+        "int sum = 0;",
+        "foreach (int s in squares) sum += s;",
+        "Console.WriteLine(sum);                      // 0+1+4+9+16 = 30"
+      ],
+      "output": [
+        "30"
+      ],
+      "why": "Parsers and other code that runs millions of times use `stackalloc` to avoid creating garbage. You'll rarely need it in everyday apps."
+    }
+  ],
+  "practice": {
+    "title": "Parking fees with C# 8",
+    "task": "Work out parking fees with a switch expression. Gold members park free, bikes pay 10 per hour, cars pay 30 per hour up to a daily maximum of 500, and anything else pays 100 per hour. Some drivers aren't members, so the membership is a nullable string. Also find the first free ticket with `??=`, and print the last two plates with a range.",
+    "steps": [
+      "Create a `Ticket` class with `Plate`, `Type`, `Hours` and a nullable `string? Member`.",
+      "Write `Fee(Ticket t)` as a switch expression with property patterns, like `{ Member: \"Gold\" } => 0`.",
+      "Loop through the tickets: print each fee, using `t.Member ?? \"no membership\"`, and record the first free ticket with `firstFree ??= t.Plate`.",
+      "Use LINQ `Select` to get the plates as an array, and print the last two with `plates[^2..]`."
+    ],
+    "expected": [
+      "KA01: 90 (no membership)",
+      "KA02: 0 (Gold)",
+      "KA03: 500 (no membership)",
+      "KA04: 0 (Gold)",
+      "First free ticket: KA02",
+      "Last two plates: KA03, KA04"
+    ],
+    "hint": "Order matters in a switch expression: put the Gold rule first, and the car rule with the daily cap (`Hours: > 16`) before the plain car rule.",
+    "solution": [
+      "// Parking fees with C# 8",
+      "Ticket[] tickets =",
+      "[",
+      "    new Ticket(\"KA01\", \"Car\", 3, null),",
+      "    new Ticket(\"KA02\", \"Bike\", 5, \"Gold\"),",
+      "    new Ticket(\"KA03\", \"Car\", 30, null),",
+      "    new Ticket(\"KA04\", \"Truck\", 2, \"Gold\")",
+      "];",
+      "",
+      "string? firstFree = null;",
+      "foreach (Ticket t in tickets)",
+      "{",
+      "    decimal fee = Fee(t);",
+      "    Console.WriteLine($\"{t.Plate}: {fee} ({t.Member ?? \"no membership\"})\");",
+      "    if (fee == 0) firstFree ??= t.Plate;       // only the first one sticks",
+      "}",
+      "Console.WriteLine($\"First free ticket: {firstFree}\");",
+      "",
+      "string[] plates = tickets.Select(t => t.Plate).ToArray();",
+      "Console.WriteLine($\"Last two plates: {string.Join(\", \", plates[^2..])}\");",
+      "",
+      "decimal Fee(Ticket t) => t switch",
+      "{",
+      "    { Member: \"Gold\" } => 0,                    // members park free",
+      "    { Type: \"Bike\" } => 10 * t.Hours,",
+      "    { Type: \"Car\", Hours: > 16 } => 500,        // daily maximum",
+      "    { Type: \"Car\" } => 30 * t.Hours,",
+      "    _ => 100 * t.Hours                          // anything else",
+      "};",
+      "",
+      "class Ticket",
+      "{",
+      "    public string Plate { get; }",
+      "    public string Type { get; }",
+      "    public int Hours { get; }",
+      "    public string? Member { get; }              // null = not a member",
+      "    public Ticket(string plate, string type, int hours, string? member)",
+      "    {",
+      "        Plate = plate;",
+      "        Type = type;",
+      "        Hours = hours;",
+      "        Member = member;",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "KA01: 90 (no membership)",
+      "KA02: 0 (Gold)",
+      "KA03: 500 (no membership)",
+      "KA04: 0 (Gold)",
+      "First free ticket: KA02",
+      "Last two plates: KA03, KA04"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What are nullable reference types, and why are they useful?",
+      "a": "With them turned on, `string` means \"never null\" and `string?` means \"might be null\", and the compiler warns before you run whenever you might use a null value unsafely. They catch most null-reference crashes, once the most common error in C#, while you're still writing the code.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between a switch statement and a switch expression?",
+      "a": "A switch statement runs blocks of code, with `case`, `break` and `default`. A switch expression gives back a value: `x switch { pattern => value, _ => otherValue }`. It's shorter, has no `break`, and the compiler warns you if some possible values aren't handled.",
+      "interview": true
+    },
+    {
+      "q": "In `int[] n = [10, 20, 30, 40];`, what are `n[^1]`, `n[1..3]` and the result of `name ??= \"Guest\"` when `name` already holds `\"Asha\"`?",
+      "a": "`n[^1]` is 40 (the last item). `n[1..3]` is `[20, 30]`, from index 1 up to but not including index 3. `name ??= \"Guest\"` leaves `name` as `\"Asha\"`, because `??=` only assigns when the variable is null."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "string size = \"M\";",
+        "string name = size switch",
+        "{",
+        "    \"S\" => \"Small\",",
+        "    \"M\" => \"Medium\",",
+        "    \"L\" => \"Large\",",
+        "    _ => \"Unknown\"",
+        "};",
+        "Console.WriteLine(name);"
+      ],
+      "options": [
+        "Medium",
+        "M",
+        "Unknown",
+        "Small"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "A switch expression gives back the value of the first pattern that matches. `_` means \"anything else\" and is only used when nothing above matches.",
+      "topic": "pattern-matching-improvements"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "int[] n = [10, 20, 30, 40, 50];",
+        "Console.WriteLine(n[^1]);",
+        "Console.WriteLine(string.Join(\" \", n[1..3]));"
+      ],
+      "options": [
+        "50\n20 30",
+        "10\n20 30 40",
+        "50\n20 30 40",
+        "40\n10 20"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`^1` counts from the end, so it's the last item. A range `1..3` includes the start index but not the end, so you get indexes 1 and 2.",
+      "topic": "indices-and-ranges"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "string? name = null;",
+        "name ??= \"Guest\";",
+        "name ??= \"Someone else\";",
+        "Console.WriteLine(name);"
+      ],
+      "options": [
+        "Guest",
+        "Someone else",
+        "null",
+        "GuestSomeone else"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`??=` only assigns when the variable is `null`. The first one sets \"Guest\"; the second does nothing, because `name` isn't null any more.",
+      "topic": "null-coalescing-assignment"
+    },
+    {
+      "q": "With nullable reference types turned on, what does `string? note` mean?",
+      "options": [
+        "`note` might be null, so the compiler warns you if you use it without checking first",
+        "`note` can never be null",
+        "`note` is optional text that's deleted after use",
+        "`note` holds a single character"
+      ],
+      "answer": 0,
+      "why": "The `?` is a label for the compiler. It helps you catch \"you forgot it could be null\" mistakes while you build, instead of crashing while the program runs.",
+      "topic": "nullable-reference-types"
+    },
+    {
+      "q": "What does a using declaration, like `using var file = ...;`, do?",
+      "options": [
+        "It disposes `file` automatically at the end of the block or method it's in, without extra braces",
+        "It imports a namespace",
+        "It makes `file` read-only",
+        "It closes the file straight away"
+      ],
+      "answer": 0,
+      "why": "It's the shorter form of a `using (...) { }` block: the cleanup happens when the variable goes out of scope.",
+      "topic": "using-declarations"
+    },
+    {
+      "q": "What do default interface methods allow?",
+      "options": [
+        "Adding a new method with a body to an interface, without breaking the classes that already implement it",
+        "Creating objects of an interface with `new`",
+        "Interfaces that store data in instance fields",
+        "A class inheriting from several classes"
+      ],
+      "answer": 0,
+      "why": "Before C# 8, adding a method to an interface broke every class that used it. Now the interface can supply a default body, and classes can override it if they want.",
+      "topic": "default-interface-methods"
+    }
+  ]
+}

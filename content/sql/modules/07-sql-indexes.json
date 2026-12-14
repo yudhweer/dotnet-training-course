@@ -1,0 +1,350 @@
+{
+  "goals": [
+    "By the end you can explain what an index is, and the difference between a clustered and a nonclustered index.",
+    "By the end you can create indexes (including unique ones), and measure how many pages a query reads before and after.",
+    "By the end you can decide which columns deserve an index, knowing that every index slows down writing."
+  ],
+  "topics": [
+    {
+      "slug": "indexes",
+      "what": "An **index** is a sorted list of a column's values, each with a pointer to its row, so SQL Server can jump straight to the rows it needs. Without one, finding a row means a **scan**: reading every page of the table (a page is an 8 KB block of rows). With one, it's a **seek**: straight to the right page. `SET STATISTICS IO ON` makes SQL Server report how many pages each query read (\"logical reads\").",
+      "analogy": "The index at the back of a textbook: to find \"photosynthesis\" you look it up and turn straight to page 212, instead of reading the whole book.",
+      "code": [
+        "SET STATISTICS IO ON;   -- report how many pages each query reads",
+        "SELECT VisitId, Page FROM Visits WHERE SessionId = 7919;  -- 125 pages",
+        "SET STATISTICS IO OFF;",
+        "CREATE INDEX IX_Visits_SessionId ON Visits (SessionId);  -- an index",
+        "SET STATISTICS IO ON;",
+        "SELECT VisitId, Page FROM Visits WHERE SessionId = 7919;  -- 4 pages"
+      ],
+      "output": [
+        "VisitId  Page",
+        "-------  --------",
+        "1        Products",
+        "",
+        "Table 'Visits'. Scan count 1, logical reads 125, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.",
+        "",
+        "VisitId  Page",
+        "-------  --------",
+        "1        Products",
+        "",
+        "Table 'Visits'. Scan count 1, logical reads 4, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0."
+      ],
+      "codeNote": "This uses the big `Visits` table (20,000 rows). Look for **logical reads** in each message: 125 pages without the index, 4 with it. The other numbers in the message are about reading from disk, and are 0 here.",
+      "why": "Indexes are the number one reason one database is fast and another is slow. A missing index can turn a 1-second query into a 10-minute one."
+    },
+    {
+      "slug": "clustered-index",
+      "what": "A **clustered index** decides the order in which the rows themselves are stored: sorted by its key. Rows can only be stored in one order, so a table has at most **one** clustered index. A primary key creates one by default. A table without a clustered index is called a **heap**: its rows sit in no particular order.",
+      "analogy": "A phone book: the entries themselves are printed in surname order, so the book is its own index.",
+      "code": [
+        "CREATE TABLE Scores (Player NVARCHAR(10), Points INT);  -- a heap",
+        "INSERT INTO Scores VALUES ('Ravi', 30), ('Asha', 10), ('Neha', 20);",
+        "CREATE CLUSTERED INDEX CIX_Scores_Points",
+        "    ON Scores (Points);        -- store the rows sorted by Points",
+        "SELECT * FROM Scores;          -- here they come out in Points order",
+        "EXEC sp_helpindex 'Products';  -- the primary key is clustered"
+      ],
+      "output": [
+        "(3 rows affected)",
+        "",
+        "Player  Points",
+        "------  ------",
+        "Asha    10",
+        "Neha    20",
+        "Ravi    30",
+        "",
+        "index_name   index_description                                  index_keys",
+        "-----------  -------------------------------------------------  ----------",
+        "PK_Products  clustered, unique, primary key located on PRIMARY  ProductId"
+      ],
+      "codeNote": "`EXEC sp_helpindex 'TableName'` runs a built-in helper that lists a table's indexes. The rows came out sorted because of how they're stored, but that's not a promise: only ORDER BY guarantees the order.",
+      "why": "Choosing the clustered index (usually the primary key) is one of the most important design decisions for a table's speed."
+    },
+    {
+      "slug": "nonclustered-index",
+      "what": "A **nonclustered index** is a separate, sorted list of one or more columns, with a pointer back to each full row. A table can have many of them. If a query needs a column that isn't in the index, SQL Server follows the pointer to fetch it (a **lookup**). `INCLUDE (…)` stores extra columns in the index, to save that trip.",
+      "analogy": "The index at the back of a book is separate from the chapters, and a book can have several: one for topics, one for names, one for maps.",
+      "code": [
+        "CREATE INDEX IX_Visits_CustomerId",
+        "    ON Visits (CustomerId);       -- one table...",
+        "CREATE INDEX IX_Visits_Page",
+        "    ON Visits (Page)              -- ...many indexes",
+        "    INCLUDE (Seconds);            -- with an extra column stored",
+        "EXEC sp_helpindex 'Visits';"
+      ],
+      "output": [
+        "index_name            index_description                                  index_keys",
+        "--------------------  -------------------------------------------------  ----------",
+        "IX_Visits_CustomerId  nonclustered located on PRIMARY                    CustomerId",
+        "IX_Visits_Page        nonclustered located on PRIMARY                    Page",
+        "PK_Visits             clustered, unique, primary key located on PRIMARY  VisitId"
+      ],
+      "codeNote": "`CREATE INDEX` makes a nonclustered index unless you say `CLUSTERED`. The name is up to you; `IX_Table_Column` is a common habit. sp_helpindex doesn't list INCLUDE columns, only the keys.",
+      "why": "Most indexes you'll ever create are nonclustered, on the columns your app searches by: email, order date, status."
+    },
+    {
+      "slug": "index-and-dml",
+      "what": "Indexes make reading faster but writing slower. Every INSERT and DELETE must change the table **and** every index on it. An UPDATE only has to change the indexes that contain the changed column. So index the columns you really search on, not every column.",
+      "analogy": "A library with three card catalogues (by title, by author, by subject): finding a book is quick, but every new book means writing three cards.",
+      "code": [
+        "CREATE INDEX IX_Visits_Page ON Visits (Page);  -- an index on Page",
+        "SET STATISTICS IO ON;",
+        "UPDATE Visits SET Seconds = 60",
+        "WHERE VisitId = 500;     -- Seconds isn't in the index: 2 pages",
+        "UPDATE Visits SET Page = 'Home'",
+        "WHERE VisitId = 500;     -- Page is: the table AND the index change"
+      ],
+      "output": [
+        "Table 'Visits'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.",
+        "(1 row affected)",
+        "Table 'Visits'. Scan count 0, logical reads 12, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.",
+        "(1 row affected)"
+      ],
+      "codeNote": "Changing `Page` read 12 pages instead of 2: SQL Server had to take the row out of its old place in the index and put it in the new one.",
+      "why": "A table that's written to all the time (like an orders table at a busy shop) needs a few well-chosen indexes, not dozens."
+    },
+    {
+      "slug": "unique-index",
+      "what": "A **unique index** is an index that also refuses repeated values. Every PRIMARY KEY and UNIQUE constraint quietly creates one behind the scenes. You can make one yourself with `CREATE UNIQUE INDEX`.",
+      "analogy": "A car registration office: its list is sorted for quick look-ups, and it refuses to register a second car with the same number plate.",
+      "code": [
+        "CREATE UNIQUE INDEX UX_Products_Name",
+        "    ON Products (Name);              -- no two products with one name",
+        "INSERT INTO Products (Name, CategoryId, Price)",
+        "VALUES ('Notebook', 1, 70.00);       -- refused: the name is taken",
+        "EXEC sp_helpindex 'Customers';       -- UNIQUE made an index for Email"
+      ],
+      "output": [
+        "Msg 2601, Level 14, State 1, Line 3",
+        "Cannot insert duplicate key row in object 'dbo.Products' with unique index 'UX_Products_Name'. The duplicate key value is (Notebook).",
+        "The statement has been terminated.",
+        "",
+        "index_name          index_description                                    index_keys",
+        "------------------  ---------------------------------------------------  ----------",
+        "PK_Customers        clustered, unique, primary key located on PRIMARY    CustomerId",
+        "UQ_Customers_Email  nonclustered, unique, unique key located on PRIMARY  Email"
+      ],
+      "codeNote": "A UNIQUE constraint and a unique index protect data in the same way. Use the constraint when the rule is part of the table's design (it shows your intent); use the index when you also want extras like INCLUDE.",
+      "why": "Unique indexes guard things like emails, usernames and invoice numbers, and make looking them up fast at the same time."
+    },
+    {
+      "slug": "index-group-by",
+      "what": "GROUP BY needs rows with the same value side by side. Without a helpful index, SQL Server first sorts or \"hashes\" (bucket-sorts) all the rows in a temporary work table. An index on the grouped column already holds the values in order, so SQL Server can read it straight through. A narrow index also has fewer pages to read than the whole table.",
+      "analogy": "Counting votes is quick if the ballot papers already come sorted by candidate; otherwise you first have to sort a mountain of paper.",
+      "code": [
+        "SET STATISTICS IO ON;",
+        "SELECT Page, COUNT(*) AS Visits FROM Visits",
+        "GROUP BY Page ORDER BY Page;  -- 125 pages, plus work tables",
+        "SET STATISTICS IO OFF;",
+        "CREATE INDEX IX_Visits_Page ON Visits (Page);",
+        "SET STATISTICS IO ON;",
+        "SELECT Page, COUNT(*) AS Visits FROM Visits",
+        "GROUP BY Page ORDER BY Page;  -- 73 pages, no work tables"
+      ],
+      "output": [
+        "Page             Visits",
+        "---------------  ------",
+        "Cart             3333",
+        "Checkout         3333",
+        "Help             3333",
+        "Home             3333",
+        "Product details  3334",
+        "Products         3334",
+        "",
+        "Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.",
+        "Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.",
+        "Table 'Visits'. Scan count 1, logical reads 125, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.",
+        "",
+        "Page             Visits",
+        "---------------  ------",
+        "Cart             3333",
+        "Checkout         3333",
+        "Help             3333",
+        "Home             3333",
+        "Product details  3334",
+        "Products         3334",
+        "",
+        "Table 'Visits'. Scan count 1, logical reads 73, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0."
+      ],
+      "codeNote": "\"Worktable\" and \"Workfile\" are the temporary tables SQL Server used to group the rows. With the index, the rows arrive already grouped, so they're not needed.",
+      "why": "Reports group big tables all the time (sales per day, visits per page), and the right index can make them many times faster."
+    },
+    {
+      "slug": "index-pros-cons",
+      "what": "**Pros:** indexes make searching, joining, sorting and grouping much faster, and unique indexes protect data. **Cons:** they take disk space, they slow down INSERT, UPDATE and DELETE, and unused ones are pure cost. A good habit: keep the primary key, add indexes on foreign keys and on columns you often search by, and don't index columns you rarely search.",
+      "analogy": "Signposts in a city: a few on the main roads help everyone; a signpost on every corner costs money and makes the streets cluttered.",
+      "code": [
+        "SELECT t.name AS TableName, i.name AS IndexName,",
+        "       i.type_desc AS Kind              -- clustered or not",
+        "FROM sys.indexes AS i                    -- every index...",
+        "JOIN sys.tables AS t ON t.object_id = i.object_id  -- ...and its table",
+        "WHERE i.name IS NOT NULL                 -- (heaps have no name)",
+        "ORDER BY t.name, i.name;"
+      ],
+      "output": [
+        "TableName   IndexName           Kind",
+        "----------  ------------------  ------------",
+        "Categories  PK_Categories       CLUSTERED",
+        "Categories  UQ_Categories_Name  NONCLUSTERED",
+        "Customers   PK_Customers        CLUSTERED",
+        "Customers   UQ_Customers_Email  NONCLUSTERED",
+        "Employees   PK_Employees        CLUSTERED",
+        "OrderItems  PK_OrderItems       CLUSTERED",
+        "Orders      PK_Orders           CLUSTERED",
+        "Products    PK_Products         CLUSTERED",
+        "Visits      PK_Visits           CLUSTERED"
+      ],
+      "codeNote": "Every index in ShopDB came from a PRIMARY KEY or UNIQUE constraint. Foreign keys don't make an index by themselves, so `Orders.CustomerId`, for example, has none. On a big table, that's usually the first index to add.",
+      "why": "Knowing the costs as well as the benefits is what separates a careful database developer from one who adds an index for every problem."
+    }
+  ],
+  "practice": {
+    "title": "Speed up a look-up",
+    "task": "The support team often looks up one website visit by its session number. Measure how many pages that look-up reads, then add an index that lets it read as few pages as possible, and measure again.",
+    "steps": [
+      "Turn on `SET STATISTICS IO`.",
+      "Run `SELECT VisitedAt, Page, Seconds FROM Visits WHERE SessionId = 71755;` and note the logical reads.",
+      "Create a nonclustered index on `SessionId` that also INCLUDEs the three columns the query shows.",
+      "Run the same query again and compare the logical reads."
+    ],
+    "expected": [
+      "VisitedAt            Page      Seconds",
+      "-------------------  --------  -------",
+      "2025-04-23 06:44:00  Checkout  63",
+      "",
+      "Table 'Visits'. Scan count 1, logical reads 125, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.",
+      "",
+      "VisitedAt            Page      Seconds",
+      "-------------------  --------  -------",
+      "2025-04-23 06:44:00  Checkout  63",
+      "",
+      "Table 'Visits'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0."
+    ],
+    "hint": "Turn the statistics off while you create the index, so its message doesn't mix in. With `INCLUDE (VisitedAt, Page, Seconds)`, everything the query needs is inside the index, so there's no lookup: just 2 pages.",
+    "solution": [
+      "SET STATISTICS IO ON;",
+      "SELECT VisitedAt, Page, Seconds FROM Visits WHERE SessionId = 71755;",
+      "SET STATISTICS IO OFF;",
+      "",
+      "CREATE INDEX IX_Visits_SessionId",
+      "    ON Visits (SessionId)",
+      "    INCLUDE (VisitedAt, Page, Seconds);",
+      "",
+      "SET STATISTICS IO ON;",
+      "SELECT VisitedAt, Page, Seconds FROM Visits WHERE SessionId = 71755;"
+    ],
+    "output": [
+      "VisitedAt            Page      Seconds",
+      "-------------------  --------  -------",
+      "2025-04-23 06:44:00  Checkout  63",
+      "",
+      "Table 'Visits'. Scan count 1, logical reads 125, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.",
+      "",
+      "VisitedAt            Page      Seconds",
+      "-------------------  --------  -------",
+      "2025-04-23 06:44:00  Checkout  63",
+      "",
+      "Table 'Visits'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0."
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between a clustered and a nonclustered index?",
+      "a": "A clustered index is the table itself, stored sorted by the key, so a table can have only one. A nonclustered index is a separate sorted list of some columns with pointers back to the rows, and a table can have many. One of the most asked SQL interview questions."
+    },
+    {
+      "q": "Why not put an index on every column?",
+      "a": "Every index takes space, and every INSERT, UPDATE and DELETE has to keep each affected index up to date, so writing gets slower. Indexes nobody searches by are cost without benefit."
+    },
+    {
+      "q": "Does a primary key create an index? Does a foreign key?",
+      "a": "A primary key creates a unique index, clustered by default. A foreign key creates no index at all, so on big tables you usually add one yourself, because joins and deletes check that column."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "How many clustered indexes can one table have?",
+      "options": [
+        "One",
+        "As many as it has columns",
+        "Up to 999",
+        "None: only views have clustered indexes"
+      ],
+      "answer": 0,
+      "why": "The clustered index is the order the rows are stored in, and rows can only be stored in one order.",
+      "topic": "clustered-index"
+    },
+    {
+      "q": "What does a nonclustered index hold?",
+      "options": [
+        "A sorted copy of some columns, with a pointer back to each row",
+        "A complete second copy of the table, in another order",
+        "Only the primary key values",
+        "A backup of the table"
+      ],
+      "answer": 0,
+      "why": "It holds just its key columns (plus any INCLUDE columns), sorted, and a pointer to the full row.",
+      "topic": "nonclustered-index"
+    },
+    {
+      "q": "What happens when you run this?",
+      "code": [
+        "CREATE TABLE Codes (Code CHAR(3));",
+        "CREATE UNIQUE INDEX UX_Codes_Code ON Codes (Code);",
+        "INSERT INTO Codes VALUES ('ABC'), ('ABC');"
+      ],
+      "options": [
+        "The INSERT fails: the unique index refuses the repeated value",
+        "Both rows are added",
+        "Only one 'ABC' is added",
+        "The index is dropped to make room"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "A unique index refuses duplicates. Because the two rows come in one INSERT, the whole statement fails and neither row is added.",
+      "topic": "unique-index"
+    },
+    {
+      "q": "Which statements get slower as you add more indexes to a table?",
+      "options": [
+        "INSERT, UPDATE and DELETE",
+        "Only SELECT",
+        "None: indexes only make things faster",
+        "Only CREATE TABLE"
+      ],
+      "answer": 0,
+      "why": "Every change to the data must also be made in each affected index. Reading gets faster; writing gets slower.",
+      "topic": "index-and-dml"
+    },
+    {
+      "q": "Customers has a primary key and a UNIQUE constraint on Email. What does this return?",
+      "code": [
+        "SELECT COUNT(*) FROM sys.indexes",
+        "WHERE object_id = OBJECT_ID('Customers');"
+      ],
+      "options": [
+        "2",
+        "1",
+        "0",
+        "5"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "The primary key created a clustered index, and the UNIQUE constraint created a nonclustered one: 2 indexes.",
+      "topic": "unique-index"
+    },
+    {
+      "q": "With `SET STATISTICS IO ON`, what does \"logical reads 125\" count?",
+      "options": [
+        "The 8 KB pages the query read",
+        "The rows the query returned",
+        "The milliseconds the query took",
+        "The indexes the query used"
+      ],
+      "answer": 0,
+      "why": "Logical reads count pages (8 KB blocks of rows) read from memory. Fewer pages means less work, which is how you measure an index's effect.",
+      "topic": "indexes"
+    }
+  ]
+}

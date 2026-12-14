@@ -1,0 +1,417 @@
+{
+  "goals": [
+    "By the end you can normalise a messy table into well-designed tables, and explain when to bend those rules on purpose.",
+    "By the end you can describe how SQL Server stores rows, and how star schemas, CDC, temporal tables and SQL Server Agent are used in real systems.",
+    "By the end you can turn rows into columns with PIVOT, and back again with UNPIVOT."
+  ],
+  "topics": [
+    {
+      "slug": "normalization",
+      "what": "**Normalization** means designing tables so that each fact is stored in exactly **one** place. The first three \"normal forms\" are the everyday rules. **1NF:** one value per cell, so no lists like \"Pen, Book\" in a single column. **2NF:** every column depends on the **whole** key. **3NF:** columns depend on the key only, not on other columns, so a customer's city belongs in Customers, not in every order. If you break these rules, data starts to disagree with itself.",
+      "analogy": "Your phone's contacts: a friend's number is saved once, and every chat uses that one entry. Change it once and every chat knows.",
+      "code": [
+        "CREATE TABLE OrdersFlat (OrderId INT,      -- not normalised:",
+        "    Customer NVARCHAR(30), City NVARCHAR(30));  -- city on every order",
+        "INSERT INTO OrdersFlat VALUES",
+        "    (1, 'Asha', 'Pune'), (2, 'Asha', 'Pune'), (3, 'Ravi', 'Delhi');",
+        "UPDATE OrdersFlat SET City = 'Mumbai' WHERE OrderId = 1;  -- Asha moved",
+        "SELECT DISTINCT Customer, City FROM OrdersFlat",
+        "WHERE Customer = 'Asha';                  -- which city is right?"
+      ],
+      "output": [
+        "(3 rows affected)",
+        "(1 row affected)",
+        "",
+        "Customer  City",
+        "--------  ------",
+        "Asha      Mumbai",
+        "Asha      Pune"
+      ],
+      "codeNote": "This is called an **update anomaly**: the city was copied onto every order, and one copy was missed. In ShopDB, City lives only in Customers, so this can't happen.",
+      "why": "Good design prevents whole families of bugs, and \"explain 1NF, 2NF and 3NF\" is one of the most common database interview questions."
+    },
+    {
+      "slug": "denormalization",
+      "what": "**Denormalization** means breaking the rules on purpose, to make reading faster: you store a copy of data, or a worked-out value, so busy queries don't have to join or add up every time. The price is that you must keep the copy correct (with a trigger, a procedure or a nightly job). Normalise first, then denormalise only where a real speed problem shows up.",
+      "analogy": "Writing your bank balance on a sticky note on the fridge: quick to check, but it's wrong the moment you forget to update it.",
+      "code": [
+        "ALTER TABLE Orders ADD Total DECIMAL(10,2);      -- a stored copy",
+        "GO",
+        "UPDATE Orders SET Total =                        -- worked out once",
+        "    (SELECT SUM(Quantity * UnitPrice) FROM OrderItems AS i",
+        "     WHERE i.OrderId = Orders.OrderId);",
+        "SELECT TOP (3) OrderId, Total FROM Orders        -- no join needed now",
+        "ORDER BY Total DESC;"
+      ],
+      "output": [
+        "(10 rows affected)",
+        "",
+        "OrderId  Total",
+        "-------  -------",
+        "9        2149.00",
+        "4        1499.00",
+        "10       900.00"
+      ],
+      "why": "Reports, dashboards and data warehouses are often denormalised on purpose, because they're read far more often than they're changed."
+    },
+    {
+      "slug": "star-snowflake",
+      "what": "Reporting databases (**data warehouses**) are usually designed as a **star**: one big **fact table** of things that happened (sales, visits) with numbers to add up, surrounded by **dimension tables** that describe them (product, customer, date). When a dimension is split further (product → category), the picture branches out and is called a **snowflake**. A star needs fewer joins; a snowflake repeats less data.",
+      "analogy": "A sales receipt in the middle of the table, with the product catalogue, the customer list and the calendar laid out around it.",
+      "code": [
+        "SELECT c.City, cat.Name AS Category,           -- two dimensions",
+        "       SUM(i.Quantity * i.UnitPrice) AS Sales   -- the measured fact",
+        "FROM OrderItems AS i                            -- the fact table",
+        "JOIN Orders AS o ON o.OrderId = i.OrderId",
+        "JOIN Customers AS c ON c.CustomerId = o.CustomerId",
+        "JOIN Products AS p ON p.ProductId = i.ProductId",
+        "JOIN Categories AS cat ON cat.CategoryId = p.CategoryId  -- snowflake",
+        "GROUP BY c.City, cat.Name",
+        "ORDER BY Sales DESC;"
+      ],
+      "output": [
+        "City     Category     Sales",
+        "-------  -----------  -------",
+        "Mumbai   Electronics  2348.00",
+        "Mumbai   Books        1749.00",
+        "Pune     Electronics  1499.00",
+        "Delhi    Electronics  1048.00",
+        "Chennai  Kitchen      598.00",
+        "Mumbai   Stationery   555.00",
+        "Delhi    Stationery   240.00"
+      ],
+      "codeNote": "In our shop, OrderItems plays the fact table, and Customers and Products are dimensions. Categories hangs off Products instead of off the fact table, which makes this corner a snowflake: one extra join.",
+      "why": "Power BI, data warehouses and most business reporting tools are built around star schemas, so you'll meet them as soon as you work on reports."
+    },
+    {
+      "slug": "sql-agent-jobs",
+      "what": "**SQL Server Agent** is SQL Server's built-in scheduler. A **job** has one or more **steps** (usually T-SQL), a **schedule** (say, every night at 2 a.m.) and optional alerts when it fails. Typical jobs are backups, clean-ups and nightly reports. Agent comes with the Developer, Standard and Enterprise editions, but **not** with Express or LocalDB.",
+      "analogy": "A dishwasher's delay timer: you load it and set it once, and it runs at 2 a.m. every night without you.",
+      "code": [
+        "EXEC msdb.dbo.sp_add_job @job_name = N'Nightly clean-up';",
+        "EXEC msdb.dbo.sp_add_jobstep @job_name = N'Nightly clean-up',",
+        "     @step_name = N'Delete old visits', @database_name = N'ShopDB',",
+        "     @command = N'DELETE FROM Visits WHERE VisitedAt < ''2025-01-01'';';",
+        "EXEC msdb.dbo.sp_add_schedule @schedule_name = N'Every night',",
+        "     @freq_type = 4, @freq_interval = 1,      -- daily",
+        "     @active_start_time = 020000;             -- at 02:00:00",
+        "EXEC msdb.dbo.sp_attach_schedule @job_name = N'Nightly clean-up',",
+        "     @schedule_name = N'Every night';",
+        "EXEC msdb.dbo.sp_add_jobserver @job_name = N'Nightly clean-up';"
+      ],
+      "fragment": true,
+      "codeNote": "This isn't run here: the course's LocalDB has no Agent. Most people create jobs in SSMS instead, under SQL Server Agent → Jobs → New Job, which writes these same calls for you. Without Agent, you can schedule `sqlcmd` with Windows Task Scheduler, or run the work from a .NET background service.",
+      "why": "Backups, clean-ups and overnight imports must happen on time, every time, and Agent jobs are how most companies do that."
+    },
+    {
+      "slug": "how-data-is-stored",
+      "what": "SQL Server stores rows on **pages** of 8 KB, and groups 8 pages into an **extent**. A table with a clustered index is a **B-tree** (a tree of pages): the **leaf** pages hold the rows in key order, and the pages above them hold one entry per page below, like a table of contents. A table without a clustered index is a **heap**: its rows are in no particular order. Reading means reading pages, which is why the speed lessons counted \"logical reads\".",
+      "analogy": "A filing cabinet: each page is a folder, and the index card at the front tells you which drawer and folder to open.",
+      "code": [
+        "SELECT index_level  AS Level,     -- 0 = the leaf pages with the rows",
+        "       page_count   AS Pages,",
+        "       record_count AS Entries",
+        "FROM sys.dm_db_index_physical_stats(DB_ID(), OBJECT_ID('Visits'),",
+        "     1, NULL, 'DETAILED');         -- index 1 = the clustered index"
+      ],
+      "output": [
+        "Level  Pages  Entries",
+        "-----  -----  -------",
+        "0      123    20000",
+        "1      1      123"
+      ],
+      "codeNote": "The 20,000 visits fill 123 leaf pages, about 160 rows per page. One page above them (level 1, the **root**) has 123 entries, one per leaf page. Finding VisitId 1234 means reading the root, then one leaf page: 2 reads.",
+      "why": "Knowing about pages explains why narrow rows, good keys and indexes make queries fast: fewer pages to read."
+    },
+    {
+      "slug": "change-data-capture",
+      "what": "**Change Data Capture (CDC)** watches chosen tables and records every insert, update and delete in matching **change tables**. It reads the transaction log in the background, so the original changes aren't slowed down (unlike a trigger). Other systems, like a data warehouse or a search index, then copy just the changes instead of whole tables. CDC needs SQL Server Agent, so it doesn't work on Express or LocalDB.",
+      "analogy": "A CCTV camera over the stockroom door: it records everything that comes and goes without stopping anyone, and the night guard reviews the footage later.",
+      "code": [
+        "EXEC sys.sp_cdc_enable_db;              -- once per database",
+        "EXEC sys.sp_cdc_enable_table",
+        "     @source_schema = N'dbo',",
+        "     @source_name   = N'Products',      -- watch this table",
+        "     @role_name     = NULL;",
+        "UPDATE Products SET Price = 70.00 WHERE ProductId = 1;",
+        "SELECT __$operation, ProductId, Price   -- 3 = old row, 4 = new row",
+        "FROM cdc.dbo_Products_CT;"
+      ],
+      "fragment": true,
+      "codeNote": "This isn't run here, because CDC needs Agent and administrator rights. On a Developer edition server, the last SELECT would show two rows for the update: the old price (operation 3) and the new price (operation 4).",
+      "why": "CDC is the standard way to feed changes from a busy shop database into reports and other systems without slowing the shop down."
+    },
+    {
+      "slug": "temporal-tables",
+      "what": "A **system-versioned temporal table** keeps its own history. Two columns record when each version of a row was valid, and SQL Server copies the old version into a **history table** every time a row is updated or deleted, by itself. `FOR SYSTEM_TIME ALL` shows every version, and `FOR SYSTEM_TIME AS OF '2026-03-01'` shows the table as it was on that date. It works in every edition, including LocalDB.",
+      "analogy": "A shared online document's version history: every edit is kept, and you can look at any day in the past.",
+      "code": [
+        "CREATE TABLE Prices (",
+        "    ProductId INT PRIMARY KEY, Price DECIMAL(10,2) NOT NULL,",
+        "    ValidFrom DATETIME2 GENERATED ALWAYS AS ROW START,  -- set by SQL",
+        "    ValidTo   DATETIME2 GENERATED ALWAYS AS ROW END,",
+        "    PERIOD FOR SYSTEM_TIME (ValidFrom, ValidTo))",
+        "WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.PricesHistory));",
+        "INSERT INTO Prices (ProductId, Price) VALUES (1, 60.00);",
+        "UPDATE Prices SET Price = 65.00 WHERE ProductId = 1;",
+        "UPDATE Prices SET Price = 70.00 WHERE ProductId = 1;",
+        "SELECT Price FROM PricesHistory ORDER BY Price;   -- the old versions",
+        "SELECT Price FROM Prices;                         -- only the current one"
+      ],
+      "output": [
+        "(1 row affected)",
+        "(1 row affected)",
+        "(1 row affected)",
+        "",
+        "Price",
+        "-----",
+        "60.00",
+        "65.00",
+        "",
+        "Price",
+        "-----",
+        "70.00"
+      ],
+      "codeNote": "The ValidFrom and ValidTo times aren't shown here because they change every time you run it. Try `SELECT * FROM Prices FOR SYSTEM_TIME ALL;` to see all three versions with their times.",
+      "why": "\"What was the price last Tuesday?\" and \"who changed this, and when?\" are everyday business questions that temporal tables answer with no extra code."
+    },
+    {
+      "slug": "pivot-unpivot",
+      "what": "`PIVOT` turns rows into columns: values from one column (like month numbers) become column headings, and an aggregate fills each cell. `UNPIVOT` does the opposite, turning columns back into rows (the next topic). You must list the new columns yourself, inside `IN ( … )`.",
+      "analogy": "Rearranging a long shopping receipt into a monthly budget sheet: one row per category, one column per month.",
+      "code": [
+        "WITH Sales AS (                            -- one row per item sold",
+        "    SELECT c.Name AS Category, MONTH(o.OrderDate) AS Mon,",
+        "           i.Quantity * i.UnitPrice AS Amount",
+        "    FROM OrderItems AS i",
+        "    JOIN Orders AS o ON o.OrderId = i.OrderId",
+        "    JOIN Products AS p ON p.ProductId = i.ProductId",
+        "    JOIN Categories AS c ON c.CategoryId = p.CategoryId)",
+        "SELECT Category, [1] AS Jan, [2] AS Feb, [3] AS Mar",
+        "FROM Sales",
+        "PIVOT (SUM(Amount) FOR Mon IN ([1], [2], [3])) AS pv  -- months → columns",
+        "ORDER BY Category;"
+      ],
+      "output": [
+        "Category     Jan     Feb      Mar",
+        "-----------  ------  -------  -------",
+        "Books        849.00  NULL     900.00",
+        "Electronics  650.00  1698.00  2547.00",
+        "Kitchen      NULL    598.00   NULL",
+        "Stationery   305.00  250.00   240.00"
+      ],
+      "codeNote": "The square brackets in `[1]` let a number be used as a column name. A NULL means there were no sales in that category that month. Wrap the cell in ISNULL(…, 0) if you'd rather see 0.",
+      "why": "Managers think in grids (months across, categories down), and PIVOT builds those reports directly in SQL."
+    },
+    {
+      "slug": "reverse-pivot",
+      "what": "A **reverse pivot** turns a pivoted grid back into rows, using `UNPIVOT`. You get one row per filled cell; empty (NULL) cells are skipped. But it can't bring back detail that the pivot's SUM merged: if two sales were added into one cell, you get one row back, not two.",
+      "analogy": "Un-mixing a smoothie: you can say how much fruit is in it, but not which strawberry was which.",
+      "code": [
+        "CREATE TABLE MonthlySales (Category NVARCHAR(30),",
+        "    Jan DECIMAL(10,2), Feb DECIMAL(10,2), Mar DECIMAL(10,2));",
+        "INSERT INTO MonthlySales VALUES ('Books', 849, NULL, 900),",
+        "                                ('Kitchen', NULL, 598, NULL);",
+        "SELECT Category, Mon, Amount",
+        "FROM MonthlySales",
+        "UNPIVOT (Amount FOR Mon IN (Jan, Feb, Mar)) AS u;  -- columns → rows"
+      ],
+      "output": [
+        "(2 rows affected)",
+        "",
+        "Category  Mon  Amount",
+        "--------  ---  ------",
+        "Books     Jan  849.00",
+        "Books     Mar  900.00",
+        "Kitchen   Feb  598.00"
+      ],
+      "codeNote": "These are figures from the PIVOT in the last topic. Books in January (849) was really two sales, 450 + 399, and nothing can split them again. The Kitchen row had two empty months, so it came back as just one row.",
+      "why": "Spreadsheets often arrive as grids; UNPIVOT turns them into proper rows that you can store, join and filter."
+    }
+  ],
+  "practice": {
+    "title": "From spreadsheet to tables",
+    "task": "A teacher kept enrolments in one sheet, with the student's email and the teacher's name repeated on every row. The starter code creates it as `ClassSheet`. Normalise it into `Students`, `Courses` and `Enrolments` (one fact in one place), fill them from the sheet, and prove nothing was lost by joining them back into the original rows.",
+    "starter": [
+      "CREATE TABLE ClassSheet (Student NVARCHAR(30), Email NVARCHAR(50),",
+      "    Course NVARCHAR(30), Teacher NVARCHAR(30));",
+      "INSERT INTO ClassSheet VALUES",
+      "    ('Asha', 'asha@mail.com', 'SQL', 'Mr Rao'),",
+      "    ('Asha', 'asha@mail.com', 'C#',  'Ms Iyer'),",
+      "    ('Ravi', 'ravi@mail.com', 'SQL', 'Mr Rao');",
+      "GO",
+      "-- Your tables and queries go here"
+    ],
+    "steps": [
+      "Create `Students` (identity StudentId, Name, unique Email) and `Courses` (identity CourseId, Name, Teacher).",
+      "Create `Enrolments` with StudentId and CourseId, both foreign keys, together making the primary key.",
+      "Fill Students and Courses with `INSERT INTO … SELECT DISTINCT …` from the sheet.",
+      "Fill Enrolments by joining the sheet to the new tables to find each ID.",
+      "Join the three tables to rebuild the sheet, sorted by student and course."
+    ],
+    "expected": [
+      "(3 rows affected)",
+      "(2 rows affected)",
+      "(2 rows affected)",
+      "(3 rows affected)",
+      "",
+      "Student  Email          Course  Teacher",
+      "-------  -------------  ------  -------",
+      "Asha     asha@mail.com  C#      Ms Iyer",
+      "Asha     asha@mail.com  SQL     Mr Rao",
+      "Ravi     ravi@mail.com  SQL     Mr Rao"
+    ],
+    "hint": "`SELECT DISTINCT Student, Email FROM ClassSheet` gives each student once. For Enrolments, join ClassSheet to Students on the email and to Courses on the course name.",
+    "solution": [
+      "CREATE TABLE ClassSheet (Student NVARCHAR(30), Email NVARCHAR(50),",
+      "    Course NVARCHAR(30), Teacher NVARCHAR(30));",
+      "INSERT INTO ClassSheet VALUES",
+      "    ('Asha', 'asha@mail.com', 'SQL', 'Mr Rao'),",
+      "    ('Asha', 'asha@mail.com', 'C#',  'Ms Iyer'),",
+      "    ('Ravi', 'ravi@mail.com', 'SQL', 'Mr Rao');",
+      "GO",
+      "CREATE TABLE Students (",
+      "    StudentId INT IDENTITY(1, 1) PRIMARY KEY,",
+      "    Name      NVARCHAR(30) NOT NULL,",
+      "    Email     NVARCHAR(50) NOT NULL UNIQUE);",
+      "CREATE TABLE Courses (",
+      "    CourseId INT IDENTITY(1, 1) PRIMARY KEY,",
+      "    Name     NVARCHAR(30) NOT NULL,",
+      "    Teacher  NVARCHAR(30) NOT NULL);",
+      "CREATE TABLE Enrolments (",
+      "    StudentId INT REFERENCES Students (StudentId),",
+      "    CourseId  INT REFERENCES Courses (CourseId),",
+      "    PRIMARY KEY (StudentId, CourseId));",
+      "",
+      "INSERT INTO Students (Name, Email)",
+      "SELECT DISTINCT Student, Email FROM ClassSheet;",
+      "INSERT INTO Courses (Name, Teacher)",
+      "SELECT DISTINCT Course, Teacher FROM ClassSheet;",
+      "INSERT INTO Enrolments (StudentId, CourseId)",
+      "SELECT s.StudentId, c.CourseId",
+      "FROM ClassSheet AS cs",
+      "JOIN Students AS s ON s.Email = cs.Email",
+      "JOIN Courses  AS c ON c.Name  = cs.Course;",
+      "",
+      "SELECT s.Name AS Student, s.Email, c.Name AS Course, c.Teacher",
+      "FROM Enrolments AS e",
+      "JOIN Students AS s ON s.StudentId = e.StudentId",
+      "JOIN Courses  AS c ON c.CourseId  = e.CourseId",
+      "ORDER BY Student, Course;"
+    ],
+    "output": [
+      "(3 rows affected)",
+      "(2 rows affected)",
+      "(2 rows affected)",
+      "(3 rows affected)",
+      "",
+      "Student  Email          Course  Teacher",
+      "-------  -------------  ------  -------",
+      "Asha     asha@mail.com  C#      Ms Iyer",
+      "Asha     asha@mail.com  SQL     Mr Rao",
+      "Ravi     ravi@mail.com  SQL     Mr Rao"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "Explain 1NF, 2NF and 3NF in one line each.",
+      "a": "1NF: every cell holds one value (no lists or repeating columns). 2NF: 1NF, and every column depends on the whole primary key, not just part of it. 3NF: 2NF, and no column depends on another non-key column (store a customer's city with the customer, not on each order). A classic interview question."
+    },
+    {
+      "q": "When would you denormalise on purpose?",
+      "a": "When a frequent, important read is too slow because of joins or calculations, and the data changes rarely, for example a stored order total or a reporting table. You then need a reliable way (trigger, procedure or job) to keep the copy correct."
+    },
+    {
+      "q": "What's the difference between a fact table and a dimension table?",
+      "a": "A fact table records events with numbers to add up (each sale: quantity, amount). Dimension tables describe the who, what, where and when of those events (customer, product, store, date). Facts are long and narrow; dimensions are shorter and wider."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "A column `Phones` holds \"98200 11111, 98200 22222\" for one customer. Which normal form does this break?",
+      "options": [
+        "1NF: one value per cell",
+        "2NF: depending on the whole key",
+        "3NF: no depending on other columns",
+        "None: it's fine"
+      ],
+      "answer": 0,
+      "why": "Two phone numbers in one cell is a list, which breaks first normal form. Store phones in their own table, one row per number.",
+      "topic": "normalization"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "SELECT TOP (1) record_count",
+        "FROM sys.dm_db_index_physical_stats(DB_ID(), OBJECT_ID('Visits'),",
+        "     1, NULL, 'DETAILED')",
+        "WHERE index_level = 0;"
+      ],
+      "options": [
+        "20000",
+        "123",
+        "1",
+        "8"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Level 0 is the leaf level of the clustered index, where the actual rows live: all 20,000 visits. The level above has 123 entries, one per leaf page.",
+      "topic": "how-data-is-stored"
+    },
+    {
+      "q": "In a star schema, where are the numbers that reports add up, like quantity and amount?",
+      "options": [
+        "In the fact table",
+        "In the dimension tables",
+        "In the history table",
+        "In the system_health session"
+      ],
+      "answer": 0,
+      "why": "Facts are the measured events; dimensions describe them (who, what, when).",
+      "topic": "star-snowflake"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "CREATE TABLE Grid (Item NVARCHAR(10), A INT, B INT);",
+        "INSERT INTO Grid VALUES ('x', 1, NULL), ('y', 2, 3);",
+        "SELECT COUNT(*) FROM Grid",
+        "UNPIVOT (Val FOR Col IN (A, B)) AS u;"
+      ],
+      "options": [
+        "3",
+        "4",
+        "2",
+        "6"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "UNPIVOT makes one row per filled cell and skips NULLs: x-A, y-A and y-B. The empty x-B cell gives no row.",
+      "topic": "reverse-pivot"
+    },
+    {
+      "q": "Which feature keeps every old version of a row automatically, and works even on LocalDB?",
+      "options": [
+        "A system-versioned temporal table",
+        "Change Data Capture",
+        "SQL Server Agent",
+        "A clustered index"
+      ],
+      "answer": 0,
+      "why": "Temporal tables copy old versions into a history table by themselves, in every edition. CDC also records changes, but needs SQL Server Agent, which LocalDB and Express don't have.",
+      "topic": "temporal-tables"
+    },
+    {
+      "q": "In `PIVOT (SUM(Amount) FOR Mon IN ([1], [2], [3]))`, what becomes the new column headings?",
+      "options": [
+        "The values 1, 2 and 3 from the `Mon` column",
+        "The `Amount` values",
+        "Every column of the table",
+        "The row numbers"
+      ],
+      "answer": 0,
+      "why": "The values listed in IN ( … ) become columns, and SUM(Amount) fills each cell.",
+      "topic": "pivot-unpivot"
+    }
+  ]
+}

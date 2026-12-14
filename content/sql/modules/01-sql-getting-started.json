@@ -1,0 +1,252 @@
+{
+  "goals": [
+    "By the end you can explain what a database, a table, SQL and SQL Server are, in plain words.",
+    "By the end you can install SQL Server and SSMS, connect, and run your first query.",
+    "By the end you can create, rename and delete a database with SQL."
+  ],
+  "topics": [
+    {
+      "slug": "what-is-a-database",
+      "what": "A **database** is an organised store of data that a program can search and change quickly. The data sits in **tables** made of rows and columns, like a spreadsheet. **SQL** (Structured Query Language, said \"sequel\" or \"S-Q-L\") is the language you use to ask a database questions. **SQL Server** is Microsoft's database program: it keeps the data safe and answers your SQL.",
+      "analogy": "A library: the books are the data, the shelves are the tables, and SQL is how you ask the librarian, \"Show me all the cookbooks.\"",
+      "code": [
+        "-- Ask the database a question in SQL",
+        "SELECT Name, City       -- the columns you want to see",
+        "FROM Customers          -- the table to look in",
+        "WHERE City = 'Mumbai';  -- only the customers in Mumbai"
+      ],
+      "output": [
+        "Name         City",
+        "-----------  ------",
+        "Asha Rao     Mumbai",
+        "Arjun Singh  Mumbai"
+      ],
+      "why": "Almost every app you use (banking, shopping, school results) keeps its data in a database and reads it with SQL."
+    },
+    {
+      "slug": "installing-sql-server",
+      "what": "To practise on your own computer you need two free things. **SQL Server Developer edition** is the database itself: it runs quietly in the background. **SQL Server Management Studio (SSMS)** is the app where you type SQL and see the results. Download both from Microsoft's website and click through the installers, keeping the default choices.",
+      "analogy": "SQL Server is the kitchen where the cooking happens. SSMS is the counter where you hand in your order and get your plate.",
+      "code": [
+        "-- After installing, run this to check that it works",
+        "SELECT SERVERPROPERTY('Edition') AS Edition,         -- which edition",
+        "       SERVERPROPERTY('ProductVersion') AS Version;  -- which version"
+      ],
+      "codeNote": "Your result shows your own edition and version, for example `Developer Edition (64-bit)` and `16.0…` for SQL Server 2022. Choose **Developer** edition for learning: it's free and has every feature. **Express** is the free edition for small real apps; it's fine for this course too.",
+      "why": "Every SQL Server developer uses these two tools every day, and the free Developer edition has every feature this course teaches."
+    },
+    {
+      "slug": "connecting-with-ssms",
+      "what": "Open SSMS and the **Connect to Server** box appears. For **Server name** type `localhost` (or `localhost\\SQLEXPRESS` if you installed Express), choose **Windows Authentication** (it logs you in as your Windows user, so there's no password), and click **Connect**. The **Object Explorer** on the left lists your databases. Click **New Query**, type some SQL and press **F5** to run it. The results appear below.",
+      "analogy": "Like opening your email: you pick the server, prove who you are, and then you can read and write.",
+      "code": [
+        "-- In a New Query window, type this and press F5",
+        "SELECT 'Hello, SQL Server!' AS Greeting;  -- shows one value",
+        "SELECT 2 + 3 AS Answer;                   -- SQL can do maths too"
+      ],
+      "output": [
+        "Greeting",
+        "------------------",
+        "Hello, SQL Server!",
+        "",
+        "Answer",
+        "------",
+        "5"
+      ],
+      "codeNote": "Two SELECTs give two result grids, one under the other. Tip: in SSMS you can select just one line with the mouse and press F5 to run only that line.",
+      "why": "Connecting and running a query is the first thing you do every working day with SQL Server."
+    },
+    {
+      "slug": "practice-database",
+      "what": "This course uses one small practice database called **ShopDB**: an online shop with tables for Categories, Products, Customers, Orders, OrderItems (what is in each order) and Employees, plus a big Visits table (20,000 website visits) for the lessons on speed. Every example runs on it, so you get to know the data well. Press **Run** on any example: it runs on a fresh copy, so you can't break anything. To practise in SSMS, download the ShopDB script from the course overview, open it in SSMS and press F5.",
+      "analogy": "A driving-school car: everyone learns on the same car, and it's put back exactly as it was after every lesson.",
+      "code": [
+        "-- Look at one ShopDB table: every row and column",
+        "SELECT *              -- * means every column",
+        "FROM Categories       -- the shop's product categories",
+        "ORDER BY CategoryId;  -- in number order (more on this in Module 4)"
+      ],
+      "output": [
+        "CategoryId  Name",
+        "----------  -----------",
+        "1           Stationery",
+        "2           Electronics",
+        "3           Books",
+        "4           Kitchen",
+        "5           Toys"
+      ],
+      "why": "Realistic shop data (customers, orders, prices) makes real company databases feel familiar when you meet them, because they look very similar."
+    },
+    {
+      "slug": "create-alter-drop-database",
+      "what": "`CREATE DATABASE` makes a new, empty database. `ALTER DATABASE … MODIFY NAME` renames it. `DROP DATABASE` deletes it with all its tables and data, for ever: there's no undo. `USE SchoolDB;` switches your query window to that database, so the next statements work there.",
+      "analogy": "A folder on your computer: you create it, rename it, and when you delete it, everything inside goes too.",
+      "code": [
+        "CREATE DATABASE SchoolDB;                         -- a new, empty database",
+        "ALTER DATABASE SchoolDB MODIFY NAME = CollegeDB;  -- rename it",
+        "SELECT name FROM sys.databases                    -- list the databases",
+        "WHERE name = 'CollegeDB';                         -- (just this one)",
+        "DROP DATABASE CollegeDB;                          -- delete it for ever"
+      ],
+      "output": [
+        "The database name 'CollegeDB' has been set.",
+        "",
+        "name",
+        "---------",
+        "CollegeDB"
+      ],
+      "codeNote": "`sys.databases` is a built-in list of every database on the server. If SSMS says a database can't be dropped because it's **in use**, a query window is still using it: run `USE master;` in that window first.",
+      "why": "Each app usually gets its own database. You create one at the start of a project and drop test databases when you're done with them."
+    }
+  ],
+  "practice": {
+    "title": "Your own database",
+    "task": "Create a database of your own, check that it's there, rename it, and then delete it again, checking each step with a query.",
+    "steps": [
+      "Create a database called `MyFirstDB`.",
+      "Check that it exists by selecting its `name` from `sys.databases`.",
+      "Rename it to `MyPracticeDB` and check again.",
+      "Delete it, and check that the list no longer finds it."
+    ],
+    "expected": [
+      "name",
+      "---------",
+      "MyFirstDB",
+      "",
+      "The database name 'MyPracticeDB' has been set.",
+      "",
+      "name",
+      "------------",
+      "MyPracticeDB",
+      "",
+      "name",
+      "----"
+    ],
+    "hint": "To find one database, use `SELECT name FROM sys.databases WHERE name = 'MyFirstDB';`. When it's gone, the same query shows the column heading with no rows under it.",
+    "solution": [
+      "-- 1. Create a database",
+      "CREATE DATABASE MyFirstDB;",
+      "SELECT name FROM sys.databases WHERE name = 'MyFirstDB';",
+      "",
+      "-- 2. Rename it",
+      "ALTER DATABASE MyFirstDB MODIFY NAME = MyPracticeDB;",
+      "SELECT name FROM sys.databases WHERE name = 'MyPracticeDB';",
+      "",
+      "-- 3. Delete it",
+      "DROP DATABASE MyPracticeDB;",
+      "SELECT name FROM sys.databases WHERE name = 'MyPracticeDB';"
+    ],
+    "output": [
+      "name",
+      "---------",
+      "MyFirstDB",
+      "",
+      "The database name 'MyPracticeDB' has been set.",
+      "",
+      "name",
+      "------------",
+      "MyPracticeDB",
+      "",
+      "name",
+      "----"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between SQL and SQL Server?",
+      "a": "SQL is a **language** for asking a database questions and changing its data. SQL Server is a **program** made by Microsoft that stores data and understands SQL. Other database programs (MySQL, PostgreSQL, Oracle) understand SQL too, each with small differences."
+    },
+    {
+      "q": "Do you need SSMS for SQL Server to work?",
+      "a": "No. SQL Server runs by itself in the background. SSMS is only a window into it, where you write queries and look at your databases. You could use VS Code (with the SQL Server extension) instead, and apps connect to SQL Server directly from their code."
+    },
+    {
+      "q": "What happens when you run DROP DATABASE?",
+      "a": "The database is deleted with every table and all its data. There's no recycle bin and no undo: only a backup can bring it back. Always double-check the name first."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Where does a database keep its data?",
+      "options": [
+        "In tables made of rows and columns",
+        "In one long text file",
+        "Inside the SQL language",
+        "In SSMS"
+      ],
+      "answer": 0,
+      "why": "Data lives in tables: each row is one thing (like one customer) and each column is one detail about it (like the city).",
+      "topic": "what-is-a-database"
+    },
+    {
+      "q": "Which sentence is true?",
+      "options": [
+        "SQL is a language; SQL Server is a database program that understands it",
+        "SQL Server is a language; SQL is a program",
+        "SQL and SQL Server are two names for the same thing",
+        "SQL only works with Microsoft SQL Server"
+      ],
+      "answer": 0,
+      "why": "SQL is the language. SQL Server is one of many database programs (with MySQL, PostgreSQL, Oracle and others) that understand it.",
+      "topic": "what-is-a-database"
+    },
+    {
+      "q": "What does this query return?",
+      "code": [
+        "SELECT 'Hi' AS Greeting, 2 + 3 AS Total;"
+      ],
+      "options": [
+        "Hi, 5",
+        "Greeting, Total",
+        "Hi, 2 + 3",
+        "'Hi', 5"
+      ],
+      "answer": 0,
+      "runs": true,
+      "mono": true,
+      "why": "One row with two columns: the text `Hi` (the quotes only mark where the text starts and ends) and the sum 5. `Greeting` and `Total` are the column headings.",
+      "topic": "connecting-with-ssms"
+    },
+    {
+      "q": "In SSMS, which key runs the query you typed?",
+      "options": [
+        "F5",
+        "F1",
+        "Ctrl + S",
+        "Enter"
+      ],
+      "answer": 0,
+      "why": "F5 (or the Execute button) runs the query. Enter only starts a new line, and Ctrl + S saves the query to a file.",
+      "topic": "connecting-with-ssms"
+    },
+    {
+      "q": "What does `DROP DATABASE SchoolDB;` do?",
+      "options": [
+        "Deletes SchoolDB and all its data, with no undo",
+        "Empties the tables but keeps the database",
+        "Hides SchoolDB from Object Explorer",
+        "Moves SchoolDB to the recycle bin"
+      ],
+      "answer": 0,
+      "why": "DROP deletes the whole database for ever. Only a backup can bring it back.",
+      "topic": "create-alter-drop-database"
+    },
+    {
+      "q": "What happens when you run this?",
+      "code": [
+        "CREATE DATABASE TestDB;",
+        "CREATE DATABASE TestDB;"
+      ],
+      "options": [
+        "The second line fails: TestDB already exists",
+        "You get two databases called TestDB",
+        "The second line replaces the first database",
+        "Nothing: SQL Server skips the repeat"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "Every database on a server needs its own name. The first line creates TestDB; the second stops with an error saying the database already exists.",
+      "topic": "create-alter-drop-database"
+    }
+  ]
+}

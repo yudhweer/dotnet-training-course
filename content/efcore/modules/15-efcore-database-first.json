@@ -1,0 +1,336 @@
+{
+  "goals": [
+    "By the end you can generate classes and a DbContext from an existing database (Database First)",
+    "By the end you can move an app from SQLite to SQL Server, and register a DbContext with dependency injection the way ASP.NET Core does",
+    "By the end you can list the main ways to make EF Core apps fast, and check them"
+  ],
+  "topics": [
+    {
+      "slug": "database-first",
+      "what": "So far we wrote classes first (Code First). With **Database First**, the database already exists, and `dotnet ef dbcontext scaffold` reads its tables and writes the entity classes and the DbContext for you. You give it a connection string and the provider package. Options choose the tables (`--table`), the folder (`-o`) and whether to use attributes (`--data-annotations`).",
+      "analogy": "Moving into a house that's already built: instead of drawing plans first, you measure the rooms and draw the plan from the house.",
+      "lang": "shellscript",
+      "code": [
+        "# In a project with the Sqlite and Design packages, and dotnet-ef",
+        "# (Module 4). Point it at the practice shop's database file:",
+        "dotnet ef dbcontext scaffold \"Data Source=shop.db\" Microsoft.EntityFrameworkCore.Sqlite -o Models",
+        "",
+        "# Build started...",
+        "# Build succeeded.",
+        "# To protect potentially sensitive information in your connection",
+        "# string, you should move it out of source code. ...",
+        "",
+        "# Models/ now holds: Category.cs  Customer.cs  Employee.cs  Order.cs",
+        "#                    OrderItem.cs  Product.cs  ShopContext.cs",
+        "",
+        "# For the SQL course's ShopDB on SQL Server LocalDB:",
+        "dotnet ef dbcontext scaffold \"Server=(localdb)\\MSSQLLocalDB;Database=ShopDB;Trusted_Connection=True\" Microsoft.EntityFrameworkCore.SqlServer -o Models"
+      ],
+      "codeNote": "The generated classes are a starting point, so read them. Here `Product.Price` came out as `double` (the file stores it as REAL), and the employee's team list is called `InverseManager`, which you would rename to `Team`. Classes are `partial`, so put your own code in a second file: running scaffold again with `--force` overwrites the generated files.",
+      "why": "Most companies already have a database, so joining a project often starts with scaffolding it.",
+      "longLinesOk": true
+    },
+    {
+      "slug": "switching-to-sql-server",
+      "what": "Moving from SQLite to SQL Server needs three changes: add the `Microsoft.EntityFrameworkCore.SqlServer` package (10.0.16), change `UseSqlite(...)` to `UseSqlServer(...)` with a SQL Server connection string, and create new migrations, because migrations are written for one database. Your classes and LINQ queries stay the same. SQL Server stores `decimal` natively, so Shop.cs's decimal-to-double line can go.",
+      "analogy": "Moving your shop from a market stall to a proper store: the products and prices stay the same, only the building and the address change.",
+      "lang": "csharp",
+      "fragment": true,
+      "code": [
+        "// dotnet add package Microsoft.EntityFrameworkCore.SqlServer@10.0.16",
+        "// In Shop.cs, OnConfiguring changes to:",
+        "//   options.UseSqlServer(@\"Server=(localdb)\\MSSQLLocalDB;\" +",
+        "//                        \"Database=EfShop;Trusted_Connection=True\");",
+        "",
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();    // creates EfShop on SQL Server",
+        "var dearest = db.Products.OrderByDescending(p => p.Price).Take(3);",
+        "Console.WriteLine(dearest.ToQueryString());",
+        "foreach (var p in dearest)",
+        "    Console.WriteLine($\"{p.Name}: {p.Price}\");"
+      ],
+      "output": [
+        "DECLARE @__p_0 int = 3;",
+        "",
+        "SELECT TOP(@__p_0) [p].[ProductId], [p].[CategoryId], [p].[Name], [p].[Price], [p].[Stock]",
+        "FROM [Products] AS [p]",
+        "ORDER BY [p].[Price] DESC",
+        "Headphones: 1499.00",
+        "Wireless Mouse: 650.00",
+        "Gift Card: 500.00"
+      ],
+      "codeNote": "This output was recorded on SQL Server LocalDB. The same LINQ now becomes SQL Server's `TOP` instead of SQLite's `LIMIT`. Be careful: `ShopContext.Fresh()` deletes the database first, so never point it at a database you care about.",
+      "why": "SQLite is great for learning and small apps, but most business apps run on SQL Server, and EF Core makes the move small."
+    },
+    {
+      "slug": "dependency-injection",
+      "what": "**Dependency injection (DI)** means a class asks for what it needs in its constructor, and a **container** creates it and hands it over. ASP.NET Core registers the context once with `AddDbContext`, and gives each web request its own context (a **scoped** lifetime). The context then takes its settings through a constructor instead of `OnConfiguring`.",
+      "analogy": "A hotel room comes with towels already there: you don't bring your own, you just use what housekeeping put in the room, and the next guest gets fresh ones.",
+      "shared": false,
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "var services = new ServiceCollection();   // builder.Services in a web app",
+        "services.AddDbContext<BookContext>(",
+        "    o => o.UseSqlite(\"Data Source=books.db\"));",
+        "services.AddScoped<BookService>();",
+        "using var container = services.BuildServiceProvider();",
+        "",
+        "using (var request1 = container.CreateScope())        // one web request",
+        "{",
+        "    var books = request1.ServiceProvider.GetRequiredService<BookService>();",
+        "    Console.WriteLine($\"Books: {books.Setup()}\");",
+        "    var db = request1.ServiceProvider.GetRequiredService<BookContext>();",
+        "    Console.WriteLine($\"Same context in one request: {books.Uses(db)}\");",
+        "}",
+        "using (var request2 = container.CreateScope())        // the next request",
+        "{",
+        "    var db = request2.ServiceProvider.GetRequiredService<BookContext>();",
+        "    Console.WriteLine($\"Books seen by request 2: {db.Books.Count()}\");",
+        "}",
+        "",
+        "public class Book",
+        "{",
+        "    public int BookId { get; set; }",
+        "    public string Title { get; set; } = \"\";",
+        "}",
+        "",
+        "public class BookContext : DbContext",
+        "{",
+        "    public BookContext(DbContextOptions<BookContext> options)",
+        "        : base(options) { }                  // settings come from DI",
+        "    public DbSet<Book> Books => Set<Book>();",
+        "}",
+        "",
+        "public class BookService",
+        "{",
+        "    private readonly BookContext db;",
+        "    public BookService(BookContext db) => this.db = db;   // handed in",
+        "",
+        "    public int Setup()",
+        "    {",
+        "        db.Database.EnsureDeleted();",
+        "        db.Database.EnsureCreated();",
+        "        db.Books.AddRange(new Book { Title = \"Wings of Fire\" },",
+        "                          new Book { Title = \"Malgudi Days\" });",
+        "        return db.SaveChanges();",
+        "    }",
+        "",
+        "    public bool Uses(BookContext other) => ReferenceEquals(db, other);",
+        "}"
+      ],
+      "output": [
+        "Books: 2",
+        "Same context in one request: True",
+        "Books seen by request 2: 2"
+      ],
+      "codeNote": "In ASP.NET Core you only write the `AddDbContext` line (with the connection string read from `appsettings.json`); the framework makes a scope for each request and disposes the context at the end. Never keep one context for the whole app's life: it would grow forever and isn't safe to share.",
+      "why": "Every ASP.NET Core Web API and website gets its DbContext this way, so it is the first thing you will meet in a real project."
+    },
+    {
+      "slug": "performance-tips",
+      "what": "The main ways to keep EF Core fast, all from this course: use `AsNoTracking` for read-only queries, `Select` only the columns you need, avoid N+1 with `Include` or projection, page big lists with `Skip`/`Take`, add indexes for common filters, use `ExecuteUpdate`/`ExecuteDelete` for many rows, and use async in web apps. Above all, look at the SQL and **measure**.",
+      "analogy": "A delivery driver who carries only what was ordered, takes the short route, and checks the map before guessing.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "var all = db.Products.ToList();",
+        "Console.WriteLine($\"Tracked: {db.ChangeTracker.Entries().Count()}\");",
+        "db.ChangeTracker.Clear();",
+        "var fast = db.Products.AsNoTracking().ToList();     // read-only",
+        "Console.WriteLine($\"AsNoTracking: {db.ChangeTracker.Entries().Count()}\");",
+        "",
+        "var lowStock = db.Products",
+        "    .Where(p => p.Stock < 25)",
+        "    .Select(p => new { p.Name, p.Stock });            // 2 columns only",
+        "Console.WriteLine(lowStock.ToQueryString());"
+      ],
+      "output": [
+        "Tracked: 10",
+        "AsNoTracking: 0",
+        "SELECT \"p\".\"Name\", \"p\".\"Stock\"",
+        "FROM \"Products\" AS \"p\"",
+        "WHERE \"p\".\"Stock\" < 25"
+      ],
+      "codeNote": "Two more tools for busy apps: `AddDbContextPool` (instead of `AddDbContext`) reuses context objects between requests, and `EF.CompileQuery` translates a query that runs very often only once. Like bulk libraries, use them when measuring shows a need.",
+      "why": "A slow page is usually a slow query. These habits prevent most problems before they reach users."
+    }
+  ],
+  "practice": {
+    "title": "A catalogue service, wired like a web app",
+    "task": "Set up the practice shop the way an ASP.NET Core app would: register `ShopContext` and a `CatalogService` with dependency injection, then handle two \"requests\", each in its own scope. The service uses async methods and the performance tips from this module.",
+    "steps": [
+      "Reset the database with `using (ShopContext.Fresh()) { }`.",
+      "Make a `ServiceCollection`, call `AddDbContext<ShopContext>()` (Shop.cs configures itself) and `AddScoped<CatalogService>()`, and build the container.",
+      "Write `CatalogService` with a constructor that takes a `ShopContext`, and two methods: `CheapestAsync(int count)` (read-only, names only, cheapest first) and `RestockAsync(int below, int amount)` (one `ExecuteUpdateAsync`).",
+      "Request 1: print the 3 cheapest product names. Request 2: restock everything below 25 by 50 and print how many changed."
+    ],
+    "starter": [
+      "// A catalogue service, wired like a web app",
+      "using Microsoft.EntityFrameworkCore;",
+      "using Microsoft.Extensions.DependencyInjection;",
+      "",
+      "// 1. Reset the database",
+      "// 2. Register ShopContext and CatalogService",
+      "// 3. Request 1: the 3 cheapest products",
+      "// 4. Request 2: restock everything below 25",
+      "",
+      "// Write the CatalogService class here"
+    ],
+    "expected": [
+      "Cheapest: Gel Pen, Notebook, Pencil Box",
+      "Restocked: 3"
+    ],
+    "hint": "`CheapestAsync` can be `db.Products.AsNoTracking().OrderBy(p => p.Price).Take(count).Select(p => p.Name).ToListAsync()`. Each request is a `using (var scope = container.CreateScope())` block that gets the service with `scope.ServiceProvider.GetRequiredService<CatalogService>()`.",
+    "solution": [
+      "// A catalogue service, wired like a web app",
+      "using Microsoft.EntityFrameworkCore;",
+      "using Microsoft.Extensions.DependencyInjection;",
+      "",
+      "using (ShopContext.Fresh()) { }",
+      "",
+      "var services = new ServiceCollection();",
+      "services.AddDbContext<ShopContext>();",
+      "services.AddScoped<CatalogService>();",
+      "using var container = services.BuildServiceProvider();",
+      "",
+      "using (var request1 = container.CreateScope())",
+      "{",
+      "    var catalog = request1.ServiceProvider",
+      "        .GetRequiredService<CatalogService>();",
+      "    var names = await catalog.CheapestAsync(3);",
+      "    Console.WriteLine($\"Cheapest: {string.Join(\", \", names)}\");",
+      "}",
+      "using (var request2 = container.CreateScope())",
+      "{",
+      "    var catalog = request2.ServiceProvider",
+      "        .GetRequiredService<CatalogService>();",
+      "    Console.WriteLine($\"Restocked: {await catalog.RestockAsync(25, 50)}\");",
+      "}",
+      "",
+      "public class CatalogService",
+      "{",
+      "    private readonly ShopContext db;",
+      "    public CatalogService(ShopContext db) => this.db = db;",
+      "",
+      "    public Task<List<string>> CheapestAsync(int count) =>",
+      "        db.Products.AsNoTracking()",
+      "            .OrderBy(p => p.Price)",
+      "            .Take(count)",
+      "            .Select(p => p.Name)",
+      "            .ToListAsync();",
+      "",
+      "    public Task<int> RestockAsync(int below, int amount) =>",
+      "        db.Products.Where(p => p.Stock < below)",
+      "            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock,",
+      "                                                   p => p.Stock + amount));",
+      "}"
+    ],
+    "output": [
+      "Cheapest: Gel Pen, Notebook, Pencil Box",
+      "Restocked: 3"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between Code First and Database First?",
+      "a": "In Code First you write the C# classes and DbContext, and migrations create and change the database. In Database First the database already exists, and `dotnet ef dbcontext scaffold` generates the classes and DbContext from it. When the database changes, you scaffold again (with `--force`) instead of adding a migration.",
+      "interview": true
+    },
+    {
+      "q": "How do you register a DbContext in ASP.NET Core, and what lifetime does it get?",
+      "a": "With `builder.Services.AddDbContext<ShopContext>(o => o.UseSqlServer(connectionString));`, where the connection string usually comes from `appsettings.json`. The context gets a scoped lifetime: one instance per web request, disposed at the end. The context class needs a constructor that takes `DbContextOptions<ShopContext>`.",
+      "interview": true
+    },
+    {
+      "q": "Name four ways to make EF Core queries faster.",
+      "a": "Any four of: `AsNoTracking` for read-only data; `Select` only the columns you need; avoid N+1 with `Include` or projection; page with `Skip`/`Take`; add indexes for common filters; `ExecuteUpdate`/`ExecuteDelete` for many rows; split queries for big `Include` chains; context pooling and compiled queries for very busy apps. Always check the SQL and measure.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Which command generates classes and a DbContext from an existing database?",
+      "options": [
+        "`dotnet ef dbcontext scaffold`",
+        "`dotnet ef migrations add`",
+        "`dotnet ef database update`",
+        "`dotnet new efcore`"
+      ],
+      "answer": 0,
+      "why": "`scaffold` reads the tables and writes the code. Migrations go the other way, from code to database.",
+      "topic": "database-first"
+    },
+    {
+      "q": "You scaffolded a database, added your own methods to `Product.cs`, then scaffolded again with `--force`. What happens?",
+      "options": [
+        "Your methods are lost, because the file was regenerated: keep them in a separate partial class file",
+        "Your methods are kept automatically",
+        "The scaffold refuses to run",
+        "Only the new tables are generated"
+      ],
+      "answer": 0,
+      "why": "Generated classes are `partial`, so put your own code in another file that adds to the same class.",
+      "topic": "database-first"
+    },
+    {
+      "q": "What do you need to change to move from SQLite to SQL Server?",
+      "options": [
+        "The provider package, `UseSqlite` to `UseSqlServer` with a new connection string, and new migrations",
+        "Every entity class and every LINQ query",
+        "Nothing at all",
+        "Only the connection string"
+      ],
+      "answer": 0,
+      "why": "Classes and LINQ stay the same, but the provider, the connection and the provider-specific migrations change.",
+      "topic": "switching-to-sql-server"
+    },
+    {
+      "q": "In ASP.NET Core, how long does a DbContext registered with `AddDbContext` live?",
+      "options": [
+        "One web request (scoped)",
+        "The whole life of the app (singleton)",
+        "One line of code",
+        "Until the database is deleted"
+      ],
+      "answer": 0,
+      "why": "Each request gets its own context, which keeps tracking small and avoids sharing one context between threads.",
+      "topic": "dependency-injection"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "var list = db.Products.AsNoTracking().ToList();",
+        "Console.WriteLine(db.ChangeTracker.Entries().Count());"
+      ],
+      "options": [
+        "0",
+        "10",
+        "1",
+        "An error"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "With `AsNoTracking` the 10 products are loaded, but the context doesn't track any of them.",
+      "topic": "performance-tips"
+    },
+    {
+      "q": "A page shows product names only. Which query sends the least data?",
+      "options": [
+        "`db.Products.Select(p => p.Name).ToList()`",
+        "`db.Products.ToList()`",
+        "`db.Products.Include(p => p.Category).ToList()`",
+        "`db.Products.AsEnumerable().Select(p => p.Name).ToList()`"
+      ],
+      "answer": 0,
+      "why": "Projecting with `Select` in the query makes the SQL read only the `Name` column. `AsEnumerable` would load every column first.",
+      "topic": "performance-tips"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.local
+
+# made by the course server: the accounts database, learners' progress and the library cache
+/data/
+backend/bin/
+backend/obj/
+
+# editor and Windows files
+.vs/
+*.user
+Thumbs.db

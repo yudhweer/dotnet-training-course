@@ -1,0 +1,386 @@
+{
+  "goals": [
+    "By the end you can combine two or more tables in one query with a join.",
+    "By the end you can choose between INNER, LEFT, RIGHT and FULL joins by what should happen to rows without a match.",
+    "By the end you can join a table to itself, and make every combination of two lists with CROSS JOIN."
+  ],
+  "topics": [
+    {
+      "slug": "joins-overview",
+      "what": "A **join** puts rows from two tables side by side, matching them on a column they share (usually a foreign key). You name the second table after `JOIN` and give the match rule after `ON`. Short nicknames like `o` and `c` (made with `AS`) tell SQL Server which table each column comes from. The kinds of join differ only in what they do with rows that have **no match**.",
+      "analogy": "Matching a class list with the exam results sheet by roll number, so each name sits next to its marks.",
+      "code": [
+        "SELECT o.OrderId, o.OrderDate, c.Name  -- columns from both tables",
+        "FROM Orders AS o                       -- o: short name for Orders",
+        "JOIN Customers AS c                    -- the table to match with",
+        "  ON o.CustomerId = c.CustomerId       -- the match rule",
+        "ORDER BY o.OrderId;"
+      ],
+      "output": [
+        "OrderId  OrderDate   Name",
+        "-------  ----------  -----------",
+        "1        2026-01-05  Asha Rao",
+        "2        2026-01-12  Ravi Kumar",
+        "3        2026-01-20  Asha Rao",
+        "4        2026-02-02  Meera Shah",
+        "5        2026-02-14  Arjun Singh",
+        "6        2026-02-20  Priya Nair",
+        "7        2026-03-03  Ravi Kumar",
+        "8        2026-03-08  Neha Gupta",
+        "9        2026-03-15  Asha Rao",
+        "10       2026-03-21  Arjun Singh"
+      ],
+      "why": "Data is split across tables to avoid repeating it, so almost every real report joins tables back together."
+    },
+    {
+      "slug": "inner-join",
+      "what": "`INNER JOIN` (or just `JOIN`) keeps only the rows that find a partner in **both** tables. A product with no category, or a category with no products, is left out. You can join a third table by adding another `JOIN … ON …`.",
+      "analogy": "A dance where only couples go on the floor: anyone without a partner waits at the side.",
+      "code": [
+        "SELECT p.Name AS Product, c.Name AS Category",
+        "FROM Products AS p",
+        "INNER JOIN Categories AS c         -- only products WITH a category",
+        "  ON p.CategoryId = c.CategoryId",
+        "ORDER BY p.ProductId;"
+      ],
+      "output": [
+        "Product           Category",
+        "----------------  -----------",
+        "Notebook          Stationery",
+        "Gel Pen           Stationery",
+        "Pencil Box        Stationery",
+        "Wireless Mouse    Electronics",
+        "USB Cable         Electronics",
+        "Headphones        Electronics",
+        "C# for Beginners  Books",
+        "SQL Made Simple   Books",
+        "Water Bottle      Kitchen"
+      ],
+      "codeNote": "There are 10 products but only 9 rows: the Gift Card has no category, so it has no partner. The Toys category has no products, so it doesn't appear either.",
+      "why": "INNER JOIN is the join you'll use most, whenever you only care about rows that are properly linked."
+    },
+    {
+      "slug": "left-join",
+      "what": "`LEFT JOIN` keeps **every** row from the left table (the one named first), whether it has a match or not. Where there's no match, the right table's columns are NULL. Add `WHERE o.OrderId IS NULL` to find only the rows that found no partner.",
+      "analogy": "A class register with a \"homework\" column: every student is listed, and the box stays empty for those who didn't hand it in.",
+      "code": [
+        "SELECT c.Name, o.OrderId",
+        "FROM Customers AS c          -- keep EVERY customer...",
+        "LEFT JOIN Orders AS o        -- ...with their orders, if any",
+        "  ON o.CustomerId = c.CustomerId",
+        "WHERE c.CustomerId >= 5      -- (just 4 customers, to keep it short)",
+        "ORDER BY c.Name;"
+      ],
+      "output": [
+        "Name         OrderId",
+        "-----------  -------",
+        "Kabir Das    NULL",
+        "Neha Gupta   8",
+        "Priya Nair   6",
+        "Sameer Khan  NULL"
+      ],
+      "codeNote": "Kabir and Sameer have no orders, so their OrderId is NULL. With an INNER JOIN they would have disappeared.",
+      "why": "\"Show every customer, with their orders if they have any\" is a LEFT JOIN, and so is \"find the customers who never ordered\"."
+    },
+    {
+      "slug": "right-join",
+      "what": "`RIGHT JOIN` is the mirror image of LEFT JOIN: it keeps every row from the **right** table (the one named second). `A RIGHT JOIN B` gives the same rows as `B LEFT JOIN A`, so most developers simply swap the tables and stick to LEFT JOIN.",
+      "analogy": "The same class register, read from the homework pile's side: every homework sheet is listed, with its student if the name is readable.",
+      "code": [
+        "SELECT c.Name AS Category, p.Name AS Product",
+        "FROM Products AS p",
+        "RIGHT JOIN Categories AS c  -- keep EVERY category",
+        "  ON p.CategoryId = c.CategoryId",
+        "WHERE c.CategoryId >= 3     -- (just 3 categories, to keep it short)",
+        "ORDER BY c.Name, p.Name;"
+      ],
+      "output": [
+        "Category  Product",
+        "--------  ----------------",
+        "Books     C# for Beginners",
+        "Books     SQL Made Simple",
+        "Kitchen   Water Bottle",
+        "Toys      NULL"
+      ],
+      "codeNote": "Toys is kept even though no product belongs to it, so its Product is NULL.",
+      "why": "You'll meet RIGHT JOIN in other people's code. Knowing it's just a LEFT JOIN backwards makes it easy to read."
+    },
+    {
+      "slug": "full-join",
+      "what": "`FULL JOIN` (or FULL OUTER JOIN) keeps every row from **both** tables. Rows that match sit together; a row without a partner gets NULLs on the other side. It's how you find what's unmatched on either side in one query.",
+      "analogy": "Comparing two guest lists for a wedding: you see the guests on both lists, and also the ones only one family invited.",
+      "code": [
+        "SELECT p.Name AS Product, c.Name AS Category",
+        "FROM Products AS p",
+        "FULL JOIN Categories AS c       -- keep everything from both sides",
+        "  ON p.CategoryId = c.CategoryId",
+        "WHERE p.ProductId IS NULL       -- show only the rows that",
+        "   OR c.CategoryId IS NULL;     -- found no partner"
+      ],
+      "output": [
+        "Product    Category",
+        "---------  --------",
+        "Gift Card  NULL",
+        "NULL       Toys"
+      ],
+      "codeNote": "Remove the WHERE to see all 11 rows: the 9 matched pairs, plus these two loners.",
+      "why": "FULL JOIN is the tool for comparing two lists, like checking a bank statement against your own records."
+    },
+    {
+      "slug": "self-join",
+      "what": "A **self join** joins a table to itself, using two different nicknames. It's how you follow a link that points back into the same table. In ShopDB, `Employees.ManagerId` holds the `EmployeeId` of another employee: that employee's manager.",
+      "analogy": "A family tree drawn in one list of people, where each person's entry names their parent, who is also in the list.",
+      "code": [
+        "SELECT e.Name AS Employee,",
+        "       m.Name AS Manager",
+        "FROM Employees AS e           -- e: the employee",
+        "LEFT JOIN Employees AS m      -- m: the same table, as the manager",
+        "  ON e.ManagerId = m.EmployeeId",
+        "ORDER BY e.EmployeeId;"
+      ],
+      "output": [
+        "Employee      Manager",
+        "------------  ------------",
+        "Vikram Mehta  NULL",
+        "Sunita Iyer   Vikram Mehta",
+        "Rahul Verma   Vikram Mehta",
+        "Anita Desai   Sunita Iyer",
+        "Farhan Ali    Sunita Iyer",
+        "Divya Pillai  Rahul Verma",
+        "Karan Joshi   Rahul Verma",
+        "Pooja Reddy   Vikram Mehta"
+      ],
+      "codeNote": "It's a LEFT JOIN so that Vikram, the store manager, stays in the list even though he has no manager above him.",
+      "why": "Org charts, folder trees and \"reply to\" message threads are all stored this way, and the classic interview question \"show each employee with their manager\" is a self join."
+    },
+    {
+      "slug": "cross-join",
+      "what": "`CROSS JOIN` pairs **every** row of one table with every row of the other, with no ON rule. 2 rows × 3 rows = 6 rows. It's useful for making all the combinations; done by accident on big tables, it makes millions of rows.",
+      "analogy": "A T-shirt shop: every colour comes in every size, so 2 colours and 3 sizes make 6 different shirts.",
+      "code": [
+        "CREATE TABLE Colours (Colour NVARCHAR(10));",
+        "CREATE TABLE Sizes (Size NVARCHAR(5));",
+        "INSERT INTO Colours VALUES ('Red'), ('Blue');",
+        "INSERT INTO Sizes VALUES ('S'), ('M'), ('L');",
+        "SELECT Colour, Size",
+        "FROM Colours CROSS JOIN Sizes  -- every colour with every size",
+        "ORDER BY Colour, Size;"
+      ],
+      "output": [
+        "(2 rows affected)",
+        "(3 rows affected)",
+        "",
+        "Colour  Size",
+        "------  ----",
+        "Blue    L",
+        "Blue    M",
+        "Blue    S",
+        "Red     L",
+        "Red     M",
+        "Red     S"
+      ],
+      "why": "CROSS JOIN builds things like a calendar of every day for every shop, or a price list of every size and colour."
+    }
+  ],
+  "practice": {
+    "title": "Delivered order slips",
+    "task": "Show every item of every **delivered** order: the order ID, the customer's name, the product's name, the quantity and the line total (quantity × unit price). Sort by order, then product. Then, as a bonus, list every category with how many products it has, including the empty ones.",
+    "steps": [
+      "Start from `OrderItems` and join `Orders` (on OrderId), `Customers` (on CustomerId) and `Products` (on ProductId).",
+      "Keep only orders whose status is 'Delivered'.",
+      "Show the five columns, working out `LineTotal` as `oi.Quantity * oi.UnitPrice`.",
+      "Sort by order ID, then product name.",
+      "Bonus: `Categories` LEFT JOIN `Products`, grouped by category, counting `p.ProductId`."
+    ],
+    "expected": [
+      "OrderId  Customer     Product           Quantity  LineTotal",
+      "-------  -----------  ----------------  --------  ---------",
+      "1        Asha Rao     Gel Pen           5         125.00",
+      "1        Asha Rao     Notebook          3         180.00",
+      "2        Ravi Kumar   Wireless Mouse    1         650.00",
+      "3        Asha Rao     C# for Beginners  1         450.00",
+      "3        Asha Rao     SQL Made Simple   1         399.00",
+      "4        Meera Shah   Headphones        1         1499.00",
+      "5        Arjun Singh  Gel Pen           10        250.00",
+      "5        Arjun Singh  USB Cable         1         199.00",
+      "",
+      "Category     Products",
+      "-----------  --------",
+      "Books        2",
+      "Electronics  3",
+      "Kitchen      1",
+      "Stationery   3",
+      "Toys         0"
+    ],
+    "hint": "Each join needs its own `ON`. For the bonus, `COUNT(p.ProductId)` counts only real products, so Toys gets 0; `COUNT(*)` would count Toys' one empty row as 1.",
+    "solution": [
+      "SELECT o.OrderId, c.Name AS Customer, p.Name AS Product,",
+      "       oi.Quantity, oi.Quantity * oi.UnitPrice AS LineTotal",
+      "FROM OrderItems AS oi",
+      "JOIN Orders AS o    ON o.OrderId = oi.OrderId",
+      "JOIN Customers AS c ON c.CustomerId = o.CustomerId",
+      "JOIN Products AS p  ON p.ProductId = oi.ProductId",
+      "WHERE o.Status = 'Delivered'",
+      "ORDER BY o.OrderId, p.Name;",
+      "",
+      "-- Bonus: every category, with its number of products",
+      "SELECT c.Name AS Category, COUNT(p.ProductId) AS Products",
+      "FROM Categories AS c",
+      "LEFT JOIN Products AS p ON p.CategoryId = c.CategoryId",
+      "GROUP BY c.Name",
+      "ORDER BY c.Name;"
+    ],
+    "output": [
+      "OrderId  Customer     Product           Quantity  LineTotal",
+      "-------  -----------  ----------------  --------  ---------",
+      "1        Asha Rao     Gel Pen           5         125.00",
+      "1        Asha Rao     Notebook          3         180.00",
+      "2        Ravi Kumar   Wireless Mouse    1         650.00",
+      "3        Asha Rao     C# for Beginners  1         450.00",
+      "3        Asha Rao     SQL Made Simple   1         399.00",
+      "4        Meera Shah   Headphones        1         1499.00",
+      "5        Arjun Singh  Gel Pen           10        250.00",
+      "5        Arjun Singh  USB Cable         1         199.00",
+      "",
+      "Category     Products",
+      "-----------  --------",
+      "Books        2",
+      "Electronics  3",
+      "Kitchen      1",
+      "Stationery   3",
+      "Toys         0"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between INNER JOIN and LEFT JOIN?",
+      "a": "INNER JOIN keeps only rows that have a match in both tables. LEFT JOIN keeps every row of the left table, and fills the right table's columns with NULL where there's no match. Probably the most asked join question in interviews."
+    },
+    {
+      "q": "How do you find the customers who have never placed an order, using a join?",
+      "a": "LEFT JOIN Orders to Customers, then keep only the rows where the order side is empty: `SELECT c.Name FROM Customers AS c LEFT JOIN Orders AS o ON o.CustomerId = c.CustomerId WHERE o.OrderId IS NULL;`"
+    },
+    {
+      "q": "Why do you need nicknames (aliases) in a self join?",
+      "a": "Because the same table appears twice in one query. The nicknames (like `e` for the employee and `m` for the manager) tell SQL Server which copy each column comes from."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "There are 10 products; one has no category. What does this return?",
+      "code": [
+        "SELECT COUNT(*)",
+        "FROM Products AS p",
+        "JOIN Categories AS c ON p.CategoryId = c.CategoryId;"
+      ],
+      "options": [
+        "9",
+        "10",
+        "11",
+        "5"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "An INNER JOIN keeps only products that found a category. The Gift Card has none, so 9 rows are left.",
+      "topic": "inner-join"
+    },
+    {
+      "q": "There are 8 customers and 10 orders; two customers have no orders. What does this return?",
+      "code": [
+        "SELECT COUNT(*)",
+        "FROM Customers AS c",
+        "LEFT JOIN Orders AS o ON o.CustomerId = c.CustomerId;"
+      ],
+      "options": [
+        "12",
+        "10",
+        "8",
+        "80"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "The 10 orders each give one row with their customer, and the 2 customers with no orders are kept too, with NULLs: 10 + 2 = 12.",
+      "topic": "left-join"
+    },
+    {
+      "q": "There are 5 categories and 8 customers. What does this return?",
+      "code": [
+        "SELECT COUNT(*)",
+        "FROM Categories CROSS JOIN Customers;"
+      ],
+      "options": [
+        "40",
+        "13",
+        "8",
+        "5"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "CROSS JOIN pairs every row with every row: 5 × 8 = 40.",
+      "topic": "cross-join"
+    },
+    {
+      "q": "What does this query return?",
+      "code": [
+        "SELECT m.Name",
+        "FROM Employees AS e",
+        "JOIN Employees AS m ON e.ManagerId = m.EmployeeId",
+        "WHERE e.Name = 'Karan Joshi';"
+      ],
+      "options": [
+        "Rahul Verma",
+        "Karan Joshi",
+        "Vikram Mehta",
+        "NULL"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`e` is Karan; his ManagerId points to employee 3, and `m` is that row: Rahul Verma, the IT lead.",
+      "topic": "self-join"
+    },
+    {
+      "q": "Which join keeps every row from both tables?",
+      "options": [
+        "FULL JOIN",
+        "INNER JOIN",
+        "LEFT JOIN",
+        "CROSS JOIN"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "FULL JOIN keeps matched pairs plus the unmatched rows of both sides. CROSS JOIN also uses every row, but it pairs each one with every row, which is a different thing.",
+      "topic": "full-join"
+    },
+    {
+      "q": "`A RIGHT JOIN B` gives the same rows as…",
+      "options": [
+        "B LEFT JOIN A",
+        "A LEFT JOIN B",
+        "A INNER JOIN B",
+        "B CROSS JOIN A"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "RIGHT JOIN keeps every row of the table on the right (B). Swapping the tables and using LEFT JOIN keeps every row of B too.",
+      "topic": "right-join"
+    },
+    {
+      "q": "What happens when you run this?",
+      "code": [
+        "SELECT Name",
+        "FROM Products AS p",
+        "JOIN Categories AS c ON p.CategoryId = c.CategoryId;"
+      ],
+      "options": [
+        "It fails: both tables have a Name column, so SQL Server can't tell which one you mean",
+        "It shows the product names",
+        "It shows the category names",
+        "It shows both names in one column"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "Products and Categories both have a column called Name. Write `p.Name` or `c.Name` to say which one you want. That's why joins always use nicknames.",
+      "topic": "joins-overview"
+    }
+  ]
+}

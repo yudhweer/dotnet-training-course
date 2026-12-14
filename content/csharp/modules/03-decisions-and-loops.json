@@ -1,0 +1,395 @@
+{
+  "goals": [
+    "By the end you can make a program choose what to do, with `if`, `else if`, `else` and `switch`.",
+    "By the end you can repeat work with `while`, `do-while` and `for` loops, and pick the right loop for the job.",
+    "By the end you can control a loop with `break` and `continue`, and explain why `goto` is best avoided."
+  ],
+  "topics": [
+    {
+      "slug": "control-flow",
+      "what": "Normally C# runs your code one line at a time, from top to bottom. **Control flow statements** change that order: **decisions** (`if`, `switch`) choose which lines run, **loops** (`while`, `do-while`, `for`) repeat lines, and **jumps** (`break`, `continue`, `goto`) skip ahead or leave early.",
+      "analogy": "Like following directions: go straight, turn left at the bank (a decision), and go round the roundabout until you see your exit (a loop).",
+      "code": [
+        "int marks = 72;",
+        "Console.WriteLine(\"Checking result...\");  // always runs",
+        "if (marks >= 40)                          // a decision",
+        "{",
+        "    Console.WriteLine(\"Passed!\");         // runs only when marks >= 40",
+        "}",
+        "Console.WriteLine(\"Done.\");               // always runs"
+      ],
+      "output": [
+        "Checking result...",
+        "Passed!",
+        "Done."
+      ],
+      "why": "Without control flow, a program would do exactly the same thing every time. Decisions and loops are what make programs smart."
+    },
+    {
+      "slug": "if-else",
+      "what": "`if` runs a block of code only when its condition (a true/false question) is true. Add `else` for what to do when it's false, and `else if` to check more conditions in order. C# runs the **first** block whose condition is true and skips all the rest.",
+      "analogy": "If it's raining, take an umbrella; else if it's sunny, take sunglasses; else just go out.",
+      "code": [
+        "int temperature = 31;                        // try other numbers too",
+        "if (temperature > 35)",
+        "    Console.WriteLine(\"Very hot! Stay inside.\");",
+        "else if (temperature > 25)",
+        "    Console.WriteLine(\"Warm. Drink water.\");   // this one runs",
+        "else",
+        "    Console.WriteLine(\"Nice weather.\");"
+      ],
+      "output": [
+        "Warm. Drink water."
+      ],
+      "codeNote": "When a branch has only one line, you can leave out the curly braces `{ }`. With two or more lines, braces are required.",
+      "why": "Almost every feature has an `if` inside: checking a password, giving a discount, showing an error when a box is empty."
+    },
+    {
+      "slug": "switch",
+      "what": "`switch` compares one value against a list of exact matches, called `case`s, and runs the one that matches. Each case ends with `break`, and `default` runs when nothing matches. It's tidier than a long chain of `else if` when one value has many possible options.",
+      "analogy": "A lift's buttons: press 3 and you go to floor 3. Press a button for a floor that doesn't exist, and the default happens.",
+      "code": [
+        "int day = 3;",
+        "switch (day)",
+        "{",
+        "    case 1: Console.WriteLine(\"Monday\"); break;",
+        "    case 2: Console.WriteLine(\"Tuesday\"); break;",
+        "    case 3: Console.WriteLine(\"Wednesday\"); break;   // this one runs",
+        "    default: Console.WriteLine(\"Another day\"); break;",
+        "}"
+      ],
+      "output": [
+        "Wednesday"
+      ],
+      "codeNote": "C# also has a shorter **switch expression**. You'll meet it in Module 22.",
+      "why": "Great for menus and fixed options, like turning menu choice 1, 2 or 3 into the right action."
+    },
+    {
+      "slug": "loops-overview",
+      "what": "A **loop** repeats a block of code, so you write it once instead of copying it. `while` repeats as long as a condition is true, `do-while` runs once first and checks afterwards, and `for` is best when you know how many times to repeat. A fourth loop, `foreach`, goes through a list of items; you'll meet it in Module 5. Every loop needs a way to stop, or it runs forever.",
+      "analogy": "Like a washing machine: it keeps spinning until the timer says stop.",
+      "code": [
+        "// Without a loop: the same line, copied again and again",
+        "Console.WriteLine(\"Hooray!\");",
+        "Console.WriteLine(\"Hooray!\");",
+        "Console.WriteLine(\"Hooray!\");",
+        "",
+        "// With a loop: written once, repeated 3 times",
+        "for (int i = 1; i <= 3; i++) Console.WriteLine(\"Hooray!\");"
+      ],
+      "output": [
+        "Hooray!",
+        "Hooray!",
+        "Hooray!",
+        "Hooray!",
+        "Hooray!",
+        "Hooray!"
+      ],
+      "codeNote": "Don't worry about how the `for` line works yet. The next few topics explain each loop.",
+      "why": "Real programs repeat work all the time: printing every line of a bill, emailing every customer, checking every row of data."
+    },
+    {
+      "slug": "while-loop",
+      "what": "A `while` loop checks its condition **first**, and keeps running its block as long as the condition is true. Something inside the loop must change so the condition eventually becomes false, otherwise the loop never ends. `count++` is a short way to write `count = count + 1`.",
+      "analogy": "While the kettle isn't boiling, keep waiting. You check first, so if it's already boiling, you don't wait at all.",
+      "code": [
+        "int count = 1;                            // start at 1",
+        "while (count <= 5)                        // check first: count 5 or less?",
+        "{",
+        "    Console.WriteLine($\"Count: {count}\");",
+        "    count++;                              // add 1, so the loop can end",
+        "}",
+        "Console.WriteLine(\"Loop finished!\");"
+      ],
+      "output": [
+        "Count: 1",
+        "Count: 2",
+        "Count: 3",
+        "Count: 4",
+        "Count: 5",
+        "Loop finished!"
+      ],
+      "why": "Use `while` when you don't know in advance how many times to repeat, like \"keep asking until the password is right\"."
+    },
+    {
+      "slug": "do-while-loop",
+      "what": "A `do-while` loop runs its block **first** and checks the condition **afterwards**. So the block always runs at least once, even when the condition is false from the very start. Don't forget the semicolon after `while (...)` at the end.",
+      "analogy": "Tasting food while you cook: you always take one taste first, then decide whether it needs more salt.",
+      "code": [
+        "int number = 100;",
+        "do",
+        "{",
+        "    Console.WriteLine($\"Number is {number}\");  // runs before any check",
+        "    number++;",
+        "} while (number < 5);                          // checked now: 101 < 5? No",
+        "Console.WriteLine(\"Done.\");"
+      ],
+      "output": [
+        "Number is 100",
+        "Done."
+      ],
+      "codeNote": "A `while` loop with the same condition wouldn't print anything, because `100 < 5` is false before it even starts.",
+      "why": "Perfect for menus: show the menu at least once, then repeat until the user chooses Exit."
+    },
+    {
+      "slug": "for-loop",
+      "what": "A `for` loop packs three parts into one line: a **start** (`int i = 1`), a **condition** to keep going (`i <= 5`), and a **step** that runs after each round (`i++`). It's the best choice when you know how many times to repeat. `i` is the usual short name for a counter.",
+      "analogy": "Climbing stairs: start on step 1, keep going while you're not at the top, and go up one step each time.",
+      "code": [
+        "for (int i = 1; i <= 5; i++)       // start 1; repeat while i <= 5; add 1",
+        "{",
+        "    Console.WriteLine($\"5 x {i} = {5 * i}\");   // the 5 times table",
+        "}"
+      ],
+      "output": [
+        "5 x 1 = 5",
+        "5 x 2 = 10",
+        "5 x 3 = 15",
+        "5 x 4 = 20",
+        "5 x 5 = 25"
+      ],
+      "why": "Use `for` for anything you can count: 10 questions in a quiz, 12 months in a year, 100 rows in a report."
+    },
+    {
+      "slug": "break",
+      "what": "`break` stops a loop straight away and jumps to the first line after it, even if the loop's condition is still true. Use it when you've found what you were looking for and there's no point carrying on. You've already seen `break` end each `case` in a `switch`.",
+      "analogy": "Searching your bag for your keys: once you find them, you stop searching, even if there are pockets left.",
+      "code": [
+        "for (int i = 1; i <= 100; i++)",
+        "{",
+        "    Console.WriteLine($\"Checking {i}\");",
+        "    if (i % 4 == 0)              // the first number that divides by 4",
+        "        break;                   // leave the loop right now",
+        "}",
+        "Console.WriteLine(\"Stopped early, long before 100!\");"
+      ],
+      "output": [
+        "Checking 1",
+        "Checking 2",
+        "Checking 3",
+        "Checking 4",
+        "Stopped early, long before 100!"
+      ],
+      "why": "Searching is the classic case: stop as soon as you find the right customer or product, instead of checking all the rest."
+    },
+    {
+      "slug": "continue",
+      "what": "`continue` skips the rest of the current round and jumps straight to the next round. Unlike `break`, the loop itself keeps going. Use it to skip the items you don't want to handle.",
+      "analogy": "Sorting the post: when a letter is junk mail, you skip it and pick up the next one, but you keep sorting.",
+      "code": [
+        "for (int i = 1; i <= 6; i++)",
+        "{",
+        "    if (i % 2 == 0)              // is i an even number?",
+        "        continue;                // skip the rest, go to the next i",
+        "    Console.WriteLine($\"Odd: {i}\");",
+        "}"
+      ],
+      "output": [
+        "Odd: 1",
+        "Odd: 3",
+        "Odd: 5"
+      ],
+      "why": "Handy for skipping things like empty lines in a file or cancelled orders, while still handling everything else."
+    },
+    {
+      "slug": "goto",
+      "what": "`goto` jumps straight to a named **label** somewhere else in the code. It works, but code full of jumps is hard to follow (people call it \"spaghetti code\"), so modern C# developers almost never use it. A loop or `break` nearly always does the same job more clearly.",
+      "analogy": "Like a book that says \"now jump to page 87\": fine once, but a story full of jumps is hard to follow.",
+      "code": [
+        "int tries = 1;",
+        "retry:                                // a label: a named spot in the code",
+        "Console.WriteLine($\"Attempt {tries}\");",
+        "tries++;",
+        "if (tries <= 3)",
+        "    goto retry;                       // jump back to the label",
+        "Console.WriteLine(\"Same as a loop, but harder to read.\");"
+      ],
+      "output": [
+        "Attempt 1",
+        "Attempt 2",
+        "Attempt 3",
+        "Same as a loop, but harder to read."
+      ],
+      "why": "Recognise `goto` when you meet it in old code, but use loops and `break` in your own code."
+    }
+  ],
+  "practice": {
+    "title": "FizzBuzz",
+    "task": "Write FizzBuzz, a famous warm-up question in coding interviews. Print the numbers from 1 to 15, but for multiples of 3 print **Fizz**, for multiples of 5 print **Buzz**, and for multiples of both 3 and 5 print **FizzBuzz**.",
+    "steps": [
+      "Write a `for` loop that counts `i` from 1 to 15 and prints `i`. Run it.",
+      "Inside the loop, use `if` and `%` to check whether `i` divides by 3: `i % 3 == 0`.",
+      "Add `else if` checks for 5, and for \"both 3 and 5\". Think about which check has to come first.",
+      "Use `else` to print the number itself when none of the checks match."
+    ],
+    "expected": [
+      "1",
+      "2",
+      "Fizz",
+      "4",
+      "Buzz",
+      "...",
+      "14",
+      "FizzBuzz"
+    ],
+    "hint": "Check \"both 3 and 5\" **first**, with `i % 3 == 0 && i % 5 == 0`. If you check 3 first, then 15 prints Fizz and never reaches the FizzBuzz check, because `if`/`else if` stops at the first match.",
+    "solution": [
+      "// FizzBuzz from 1 to 15",
+      "for (int i = 1; i <= 15; i++)",
+      "{",
+      "    if (i % 3 == 0 && i % 5 == 0)",
+      "        Console.WriteLine(\"FizzBuzz\");",
+      "    else if (i % 3 == 0)",
+      "        Console.WriteLine(\"Fizz\");",
+      "    else if (i % 5 == 0)",
+      "        Console.WriteLine(\"Buzz\");",
+      "    else",
+      "        Console.WriteLine(i);",
+      "}"
+    ],
+    "output": [
+      "1",
+      "2",
+      "Fizz",
+      "4",
+      "Buzz",
+      "Fizz",
+      "7",
+      "8",
+      "Fizz",
+      "Buzz",
+      "11",
+      "Fizz",
+      "13",
+      "14",
+      "FizzBuzz"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between a `while` loop and a `do-while` loop?",
+      "a": "A `while` loop checks its condition first, so it might run zero times. A `do-while` loop runs its block first and checks afterwards, so it always runs at least once.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between `break` and `continue` inside a loop?",
+      "a": "`break` ends the whole loop straight away. `continue` only skips the rest of the current round and moves on to the next one; the loop keeps going.",
+      "interview": true
+    },
+    {
+      "q": "In `for (int i = 1; i <= 5; i++)`, what does each of the three parts do?",
+      "a": "`int i = 1` runs once, at the start. `i <= 5` is checked before every round, and the loop stops when it's false. `i++` runs after every round and adds 1 to `i`. So the loop runs 5 times."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "int temp = 25;",
+        "if (temp > 30)",
+        "    Console.WriteLine(\"Hot\");",
+        "else if (temp > 20)",
+        "    Console.WriteLine(\"Warm\");",
+        "else",
+        "    Console.WriteLine(\"Cool\");"
+      ],
+      "options": [
+        "Warm",
+        "Hot",
+        "Cool",
+        "Warm\nCool"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "C# checks the conditions from top to bottom and runs only the first one that's true. 25 isn't more than 30, but it is more than 20.",
+      "topic": "if-else"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "int day = 3;",
+        "switch (day)",
+        "{",
+        "    case 1: Console.WriteLine(\"Monday\"); break;",
+        "    case 2: Console.WriteLine(\"Tuesday\"); break;",
+        "    case 3: Console.WriteLine(\"Wednesday\"); break;",
+        "    default: Console.WriteLine(\"Another day\"); break;",
+        "}"
+      ],
+      "options": [
+        "Wednesday",
+        "Another day",
+        "Monday\nTuesday\nWednesday",
+        "Wednesday\nAnother day"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`switch` jumps straight to the matching `case`, and `break` ends the switch there, so `default` doesn't run.",
+      "topic": "switch"
+    },
+    {
+      "q": "What is the difference between a `while` loop and a `do-while` loop?",
+      "options": [
+        "A `do-while` loop always runs its body at least once; a `while` loop might not run it at all",
+        "A `while` loop always runs at least once; a `do-while` loop might not run at all",
+        "A `do-while` loop can only count up to 10",
+        "There is no difference"
+      ],
+      "answer": 0,
+      "why": "`while` checks the condition first. `do-while` runs the body first and checks afterwards, like tasting the food once before deciding whether to add salt.",
+      "topic": "do-while-loop"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "for (int i = 1; i <= 10; i++)",
+        "{",
+        "    if (i == 4) break;",
+        "    Console.Write(i);",
+        "}"
+      ],
+      "options": [
+        "123",
+        "1234",
+        "12356789",
+        "12345678910"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`break` leaves the loop completely as soon as `i` is 4, so 4 and everything after it never print.",
+      "topic": "break"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "for (int i = 1; i <= 5; i++)",
+        "{",
+        "    if (i % 2 == 0) continue;",
+        "    Console.Write(i);",
+        "}"
+      ],
+      "options": [
+        "135",
+        "24",
+        "12345",
+        "1"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "For even numbers, `continue` skips the rest of that round and moves on to the next number. So only the odd numbers print.",
+      "topic": "continue"
+    },
+    {
+      "q": "Why do most developers avoid `goto`?",
+      "options": [
+        "Jumping around makes code hard to follow; loops and `if` say the same thing more clearly",
+        "It makes programs run much slower",
+        "It was removed from modern C#",
+        "It only works inside a `switch`"
+      ],
+      "answer": 0,
+      "why": "`goto` still exists, but code that jumps to labels is hard to read and easy to break. A loop or an `if` almost always does the job more clearly.",
+      "topic": "goto"
+    }
+  ]
+}

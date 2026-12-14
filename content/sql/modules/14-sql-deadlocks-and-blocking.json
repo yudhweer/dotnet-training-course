@@ -1,0 +1,448 @@
+{
+  "goals": [
+    "By the end you can explain the difference between blocking and a deadlock, and cause and read a deadlock yourself.",
+    "By the end you can find deadlock reports and the queries that are blocking others.",
+    "By the end you can prevent most deadlocks, and retry safely when one still happens."
+  ],
+  "topics": [
+    {
+      "slug": "deadlock",
+      "what": "**Blocking** is normal: one transaction waits for another's lock, and carries on when it's released. A **deadlock** is a circle: A waits for B while B waits for A, so neither can ever go on. SQL Server checks for deadlocks every few seconds. When it finds one, it picks a **victim**, rolls back that transaction with error **1205**, and lets the other continue.",
+      "analogy": "Two cars meet on a narrow bridge from opposite ends. Neither can move forward, so one has to back up.",
+      "steps": [
+        {
+          "window": 1,
+          "code": [
+            "BEGIN TRAN;",
+            "UPDATE Products SET Stock = Stock - 1 WHERE ProductId = 1;   -- locks A"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "BEGIN TRAN;",
+            "UPDATE Customers SET City = 'Goa' WHERE CustomerId = 1;     -- locks B"
+          ]
+        },
+        {
+          "window": 1,
+          "code": [
+            "UPDATE Customers SET City = 'Pune' WHERE CustomerId = 1;    -- wants B"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "UPDATE Products SET Stock = Stock + 1 WHERE ProductId = 1;  -- wants A"
+          ]
+        }
+      ],
+      "output": [
+        "-- Step 1 (Window 1) --",
+        "(1 row affected)",
+        "",
+        "-- Step 2 (Window 2) --",
+        "(1 row affected)",
+        "",
+        "-- Step 3 (Window 1) --",
+        "Still running: Window 1 has to wait for another window.",
+        "",
+        "-- Step 4 (Window 2) --",
+        "Still running: Window 2 has to wait for another window.",
+        "",
+        "-- Step 3 (Window 1) finished waiting --",
+        "Msg 1205, Level 13, State 51, Line 1",
+        "Transaction (Process ID 62) was deadlocked on lock resources with another process and has been chosen as the deadlock victim. Rerun the transaction.",
+        "",
+        "-- Step 4 (Window 2) finished waiting --",
+        "(1 row affected)"
+      ],
+      "codeNote": "After step 4 each window waits for the other: a deadlock. A few seconds later SQL Server chose a victim and rolled it back, so the other window could finish. The Process ID in the message is the victim's session number, and changes every time.",
+      "why": "Deadlocks happen in every busy system. Recognising error 1205 and knowing what it means is a basic skill for anyone running SQL Server."
+    },
+    {
+      "slug": "deadlock-logging",
+      "what": "SQL Server records every deadlock automatically in a built-in **Extended Events** session called **system_health**, as an XML \"deadlock graph\" that shows who held which lock and what each one was running. You can read it in SSMS (Management, Extended Events, Sessions, system_health) or with a query. Older servers wrote deadlocks to the **error log** instead, after an administrator switched on trace flag 1222.",
+      "analogy": "A traffic camera at the bridge that photographs every jam, so afterwards you can see exactly which cars blocked each other.",
+      "code": [
+        "SELECT TOP (3)                                -- the latest deadlocks",
+        "       CAST(event_data AS XML).value(",
+        "           '(event/@timestamp)[1]', 'datetime2(0)') AS WhenUtc,",
+        "       CAST(event_data AS XML).query(",
+        "           'event/data/value/deadlock') AS DeadlockGraph",
+        "FROM sys.fn_xe_file_target_read_file(",
+        "     'system_health*.xel', NULL, NULL, NULL)  -- the system_health files",
+        "WHERE object_name = 'xml_deadlock_report'",
+        "ORDER BY WhenUtc DESC;"
+      ],
+      "codeNote": "Treat this as a ready-made recipe: it reads the system_health files and pulls out the deadlock reports. Run the deadlock example from the last topic first, then this one, and you'll see it. In SSMS, click a DeadlockGraph value to open it; saved as a .xdl file, SSMS draws it as a picture. The old way, `DBCC TRACEON (1222, -1);`, needs administrator rights.",
+      "why": "You can't fix a deadlock you can't see. The deadlock graph names the exact queries and tables involved."
+    },
+    {
+      "slug": "deadlock-prevention",
+      "what": "Most deadlocks can be designed away. **Use the same order:** if every transaction touches Products before Customers, they queue up instead of circling. **Keep transactions short:** no waiting for user input inside one. **Index well:** fewer rows read means fewer locks held. **Use row versioning** (RCSI or SNAPSHOT) so readers don't take locks at all.",
+      "analogy": "A one-way system around the bridge: when all cars go in the same direction, they queue, but they never meet head-on.",
+      "steps": [
+        {
+          "window": 1,
+          "code": [
+            "BEGIN TRAN;",
+            "UPDATE Products SET Stock = Stock - 1 WHERE ProductId = 1;  -- first"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "BEGIN TRAN;",
+            "UPDATE Products SET Stock = Stock + 1 WHERE ProductId = 1;  -- first too"
+          ]
+        },
+        {
+          "window": 1,
+          "code": [
+            "UPDATE Customers SET City = 'Pune' WHERE CustomerId = 1;   -- second",
+            "COMMIT;"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "UPDATE Customers SET City = 'Goa' WHERE CustomerId = 1;    -- second",
+            "COMMIT;"
+          ]
+        }
+      ],
+      "output": [
+        "-- Step 1 (Window 1) --",
+        "(1 row affected)",
+        "",
+        "-- Step 2 (Window 2) --",
+        "Still running: Window 2 has to wait for another window.",
+        "",
+        "-- Step 3 (Window 1) --",
+        "(1 row affected)",
+        "",
+        "-- Step 2 (Window 2) finished waiting --",
+        "(1 row affected)",
+        "",
+        "-- Step 4 (Window 2) --",
+        "(1 row affected)"
+      ],
+      "codeNote": "These are the same two transactions as in the deadlock example, but both now touch Products first. Window 2 simply waited its turn, and both finished. No deadlock, no victim.",
+      "why": "Agreeing on an order for tables (and for rows, like \"lowest ID first\") is the cheapest and most effective deadlock fix there is."
+    },
+    {
+      "slug": "deadlock-profiler",
+      "what": "**SQL Server Profiler** is an older tool that records server events live. To catch deadlocks, you start a new trace, pick the **Deadlock graph** event, and Profiler draws each deadlock as a picture. Profiler is deprecated (on its way out), because it slows busy servers down. Today you use **Extended Events** instead: the built-in system_health session, the XEvent Profiler in SSMS, or a session of your own.",
+      "analogy": "Swapping an old film camera that you load by hand for a security camera system that records quietly all the time.",
+      "code": [
+        "CREATE EVENT SESSION CaptureDeadlocks ON SERVER",
+        "ADD EVENT sqlserver.xml_deadlock_report         -- just deadlocks",
+        "ADD TARGET package0.event_file",
+        "    (SET filename = N'CaptureDeadlocks');      -- saved to a file",
+        "ALTER EVENT SESSION CaptureDeadlocks ON SERVER",
+        "    STATE = START;                             -- start recording"
+      ],
+      "fragment": true,
+      "codeNote": "This is the **older way's** modern replacement, shown but not run here: event sessions belong to the whole server and need administrator rights. On your own SQL Server you can run it, then open the session's file from SSMS (Management, Extended Events) to see the captured deadlock graphs.",
+      "why": "You'll still see Profiler mentioned in older guides and teams, but new work should use Extended Events."
+    },
+    {
+      "slug": "deadlock-error-handling",
+      "what": "A deadlock victim's work was rolled back, but nothing was wrong with it: it was just unlucky. So the right response is to **retry**: catch error 1205 and run the transaction again, a few times at most. `SET DEADLOCK_PRIORITY LOW` volunteers a session as the victim, which suits background jobs that can easily try again.",
+      "analogy": "If your phone call drops in a tunnel, you don't give up: you call again.",
+      "steps": [
+        {
+          "window": 1,
+          "code": [
+            "BEGIN TRAN;",
+            "UPDATE Products SET Stock = Stock - 1 WHERE ProductId = 1;"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "SET DEADLOCK_PRIORITY LOW;          -- I'll be the victim",
+            "DECLARE @try INT = 1;",
+            "WHILE @try <= 3",
+            "BEGIN",
+            "    BEGIN TRY",
+            "        BEGIN TRAN;",
+            "        UPDATE Customers SET City = 'Goa' WHERE CustomerId = 1;",
+            "        UPDATE Products SET Stock = Stock + 1 WHERE ProductId = 1;",
+            "        COMMIT;",
+            "        PRINT CONCAT('Saved on try ', @try, '.');",
+            "        BREAK;                      -- done: leave the loop",
+            "    END TRY",
+            "    BEGIN CATCH",
+            "        IF @@TRANCOUNT > 0 ROLLBACK;",
+            "        IF ERROR_NUMBER() <> 1205 THROW;  -- other errors: give up",
+            "        PRINT CONCAT('Deadlock on try ', @try, '. Trying again.');",
+            "        SET @try += 1;",
+            "    END CATCH;",
+            "END;"
+          ]
+        },
+        {
+          "window": 1,
+          "code": [
+            "UPDATE Customers SET City = 'Pune' WHERE CustomerId = 1;",
+            "COMMIT;"
+          ]
+        }
+      ],
+      "output": [
+        "-- Step 1 (Window 1) --",
+        "(1 row affected)",
+        "",
+        "-- Step 2 (Window 2) --",
+        "Still running: Window 2 has to wait for another window.",
+        "",
+        "-- Step 3 (Window 1) --",
+        "Still running: Window 1 has to wait for another window.",
+        "",
+        "-- Step 2 (Window 2) finished waiting --",
+        "(1 row affected)",
+        "(0 rows affected)",
+        "Deadlock on try 1. Trying again.",
+        "(1 row affected)",
+        "(1 row affected)",
+        "Saved on try 2.",
+        "",
+        "-- Step 3 (Window 1) finished waiting --",
+        "(1 row affected)"
+      ],
+      "codeNote": "Window 2 lost the deadlock (it asked to), caught error 1205, and tried again. The second try had to wait for window 1 to commit, and then it worked. Most apps put this retry in their C# code instead, around the whole transaction.",
+      "why": "A retry turns a deadlock from an error the user sees into a small delay nobody notices."
+    },
+    {
+      "slug": "blocking-queries",
+      "what": "When an app \"hangs\", someone is often blocked. SQL Server's **dynamic management views** (DMVs) show what's happening right now: `sys.dm_exec_requests` lists running queries, and its `blocking_session_id` column says which session each one is waiting for. `sys.dm_exec_sql_text` turns a query's handle into its text. The quick, older alternative is `EXEC sp_who2;`.",
+      "analogy": "Finding out why a queue isn't moving: you walk to the front and see who's holding everyone up.",
+      "steps": [
+        {
+          "window": 1,
+          "code": [
+            "BEGIN TRAN;",
+            "UPDATE Products SET Stock = 0 WHERE ProductId = 6;  -- and forgets"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "SELECT Stock FROM Products WHERE ProductId = 6;     -- stuck"
+          ]
+        },
+        {
+          "window": 3,
+          "code": [
+            "SELECT r.wait_type AS WaitType,      -- what it's waiting for",
+            "       q.text AS WaitingQuery,",
+            "       b.text AS BlockingQuery",
+            "FROM sys.dm_exec_requests AS r",
+            "JOIN sys.dm_exec_connections AS c",
+            "  ON c.session_id = r.blocking_session_id  -- the blocker",
+            "CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) AS q",
+            "CROSS APPLY sys.dm_exec_sql_text(c.most_recent_sql_handle) AS b",
+            "WHERE r.blocking_session_id <> 0;"
+          ]
+        },
+        {
+          "window": 1,
+          "code": [
+            "ROLLBACK;                                           -- found it"
+          ]
+        }
+      ],
+      "output": [
+        "-- Step 1 (Window 1) --",
+        "(1 row affected)",
+        "",
+        "-- Step 2 (Window 2) --",
+        "Still running: Window 2 has to wait for another window.",
+        "",
+        "-- Step 3 (Window 3) --",
+        "WaitType  WaitingQuery                                                     BlockingQuery",
+        "--------  ---------------------------------------------------------------  ------------------------------------------------------------------------------",
+        "LCK_M_S   (@1 tinyint)SELECT [Stock] FROM [Products] WHERE [ProductId]=@1  BEGIN TRAN; UPDATE Products SET Stock = 0 WHERE ProductId = 6;  -- and forgets",
+        "",
+        "-- Step 4 (Window 1) --",
+        "Commands completed successfully.",
+        "",
+        "-- Step 2 (Window 2) finished waiting --",
+        "Stock",
+        "-----",
+        "12"
+      ],
+      "codeNote": "`CROSS APPLY` runs a function once for each row, here to fetch each query's text. LCK_M_S means \"waiting for a shared (read) lock\". In real life you'd also show `r.blocking_session_id`, the blocker's session number, so you can ask its owner to finish (or, as a last resort, `KILL` it).",
+      "why": "\"The app is frozen!\" is one of the most common calls a database developer gets, and these views answer it in seconds."
+    }
+  ],
+  "practice": {
+    "title": "A deadlock-safe money transfer",
+    "task": "Create a small `Accounts` table and a `Transfer` procedure that moves money between two accounts. Make it deadlock-safe: change both rows in **one** UPDATE (SQL Server then locks them in key order, the same order for every transfer), and retry up to 3 times on error 1205. Any other error, like an overdrawn account, must be passed on.",
+    "steps": [
+      "Create `Accounts` (AccountId primary key, Owner, Balance with a CHECK that it's never below 0) and add two accounts.",
+      "In `Transfer`, inside a WHILE loop of up to 3 tries, use TRY…CATCH around BEGIN TRAN, the UPDATE and COMMIT.",
+      "The single UPDATE adds the amount to @To and takes it from @From, using CASE.",
+      "In CATCH: roll back, re-THROW anything that isn't error 1205, otherwise count the try and loop again.",
+      "Transfer 1000 from account 1 to 2, then try 5000 from 2 to 1 (too much), and show the balances."
+    ],
+    "expected": [
+      "(2 rows affected)",
+      "Msg 547, Level 16, State 0, Procedure Transfer, Line 10",
+      "The UPDATE statement conflicted with the CHECK constraint \"CK_Accounts_Balance\". The conflict occurred in database \"ShopDB\", table \"dbo.Accounts\", column 'Balance'.",
+      "",
+      "AccountId  Owner  Balance",
+      "---------  -----  -------",
+      "1          Asha   4000.00",
+      "2          Ravi   4000.00"
+    ],
+    "hint": "`SET Balance = Balance + CASE WHEN AccountId = @To THEN @Amount ELSE -@Amount END WHERE AccountId IN (@From, @To);`. The failed transfer stops the batch, so put the final SELECT after a GO.",
+    "solution": [
+      "CREATE TABLE Accounts (",
+      "    AccountId INT PRIMARY KEY,",
+      "    Owner     NVARCHAR(30) NOT NULL,",
+      "    Balance   DECIMAL(10,2) NOT NULL",
+      "              CONSTRAINT CK_Accounts_Balance CHECK (Balance >= 0)",
+      ");",
+      "INSERT INTO Accounts VALUES (1, 'Asha', 5000), (2, 'Ravi', 3000);",
+      "GO",
+      "CREATE PROCEDURE Transfer @From INT, @To INT, @Amount DECIMAL(10,2)",
+      "AS",
+      "BEGIN",
+      "    SET NOCOUNT ON;",
+      "    DECLARE @try INT = 1;",
+      "    WHILE @try <= 3",
+      "    BEGIN",
+      "        BEGIN TRY",
+      "            BEGIN TRAN;",
+      "            UPDATE Accounts     -- both rows in one go, in key order",
+      "            SET Balance = Balance +",
+      "                CASE WHEN AccountId = @To THEN @Amount ELSE -@Amount END",
+      "            WHERE AccountId IN (@From, @To);",
+      "            COMMIT;",
+      "            RETURN;",
+      "        END TRY",
+      "        BEGIN CATCH",
+      "            IF @@TRANCOUNT > 0 ROLLBACK;",
+      "            IF ERROR_NUMBER() <> 1205 THROW;   -- not a deadlock",
+      "            SET @try += 1;",
+      "        END CATCH;",
+      "    END;",
+      "END;",
+      "GO",
+      "EXEC Transfer @From = 1, @To = 2, @Amount = 1000;",
+      "EXEC Transfer @From = 2, @To = 1, @Amount = 5000;   -- too much",
+      "GO",
+      "SELECT * FROM Accounts;"
+    ],
+    "output": [
+      "(2 rows affected)",
+      "Msg 547, Level 16, State 0, Procedure Transfer, Line 10",
+      "The UPDATE statement conflicted with the CHECK constraint \"CK_Accounts_Balance\". The conflict occurred in database \"ShopDB\", table \"dbo.Accounts\", column 'Balance'.",
+      "",
+      "AccountId  Owner  Balance",
+      "---------  -----  -------",
+      "1          Asha   4000.00",
+      "2          Ravi   4000.00"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is a deadlock, and what does SQL Server do about it?",
+      "a": "Two (or more) transactions each hold a lock the other needs, so they would wait for ever. SQL Server's deadlock monitor finds the circle, picks one transaction as the victim, rolls it back with error 1205, and lets the others carry on. A very common interview question."
+    },
+    {
+      "q": "How can you prevent deadlocks?",
+      "a": "Access tables (and rows) in the same order in every transaction; keep transactions short; add indexes so fewer rows are locked; use RCSI or SNAPSHOT so readers don't take locks; and retry on 1205 for the few that still happen."
+    },
+    {
+      "q": "What's the difference between blocking and a deadlock?",
+      "a": "Blocking is one transaction waiting for another; it ends by itself when the first one commits or rolls back. A deadlock is a circle of waits that can never end by itself, so SQL Server has to kill one of the transactions."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Which error number tells you that your transaction was the deadlock victim?",
+      "options": [
+        "1205",
+        "547",
+        "2627",
+        "50000"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "1205 is the deadlock error. 547 is a broken constraint, 2627 a duplicate key, and 50000 the number used for RAISERROR's own messages.",
+      "topic": "deadlock"
+    },
+    {
+      "q": "What does SQL Server do when it finds a deadlock?",
+      "options": [
+        "Rolls back one transaction (the victim) so the others can go on",
+        "Waits until one of the users gives up",
+        "Rolls back every transaction involved",
+        "Restarts the database"
+      ],
+      "answer": 0,
+      "why": "Only one transaction needs to go to break the circle, so SQL Server picks one victim (usually the cheapest to undo) and rolls it back.",
+      "topic": "deadlock"
+    },
+    {
+      "q": "Which habit does the most to prevent deadlocks?",
+      "options": [
+        "Every transaction touches the tables in the same order",
+        "Using WITH (NOLOCK) on every query",
+        "Making transactions longer so they finish together",
+        "Adding a trigger to every table"
+      ],
+      "answer": 0,
+      "why": "When everyone locks things in the same order, transactions queue up instead of waiting for each other in a circle.",
+      "topic": "deadlock-prevention"
+    },
+    {
+      "q": "Your code gets error 1205. What should it usually do?",
+      "options": [
+        "Retry the transaction, a few times at most",
+        "Ignore it: the change was saved anyway",
+        "Restart SQL Server",
+        "Show the user a crash screen"
+      ],
+      "answer": 0,
+      "why": "The victim's work was rolled back, so nothing was saved. The work itself was fine, so trying again usually succeeds.",
+      "topic": "deadlock-error-handling"
+    },
+    {
+      "q": "Which column shows which session a running query is waiting for?",
+      "options": [
+        "blocking_session_id in sys.dm_exec_requests",
+        "is_blocked in sys.tables",
+        "@@ERROR",
+        "index_keys from sp_helpindex"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "sys.dm_exec_requests lists the queries running right now; blocking_session_id is 0 if a query isn't blocked, or the session number it's waiting for.",
+      "topic": "blocking-queries"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "SET DEADLOCK_PRIORITY LOW;",
+        "SELECT deadlock_priority",
+        "FROM sys.dm_exec_sessions",
+        "WHERE session_id = @@SPID;   -- @@SPID: my own session"
+      ],
+      "options": [
+        "-5",
+        "0",
+        "5",
+        "LOW"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "LOW is stored as the number -5 (NORMAL is 0 and HIGH is 5). In a deadlock, the session with the lowest priority is chosen as the victim.",
+      "topic": "deadlock-error-handling"
+    }
+  ]
+}

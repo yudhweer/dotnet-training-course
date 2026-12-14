@@ -1,0 +1,396 @@
+{
+  "goals": [
+    "By the end you can clean up and reshape text, dates and numbers with built-in functions.",
+    "By the end you can turn values into labels with CASE, and give a query a readable name with a CTE.",
+    "By the end you can number and rank rows, per group, with OVER, ROW_NUMBER, RANK and DENSE_RANK."
+  ],
+  "topics": [
+    {
+      "slug": "string-functions",
+      "what": "SQL Server has ready-made functions for text. `LEN` gives the length, `UPPER` and `LOWER` change the case, `LEFT` and `RIGHT` take characters from either end, `SUBSTRING` takes a piece from the middle, `CHARINDEX` finds where something is, `REPLACE` swaps text, `TRIM` removes spaces at the ends, and `CONCAT` joins pieces (treating NULL as empty text).",
+      "analogy": "The tools in a word processor (find, replace, change case, count characters), but for a whole column at once.",
+      "code": [
+        "SELECT Name,",
+        "       UPPER(Name) AS Shouting,             -- ASHA RAO",
+        "       LEN(Name) AS Letters,                -- how many characters",
+        "       LEFT(Name, CHARINDEX(' ', Name) - 1) AS FirstName,",
+        "       REPLACE(Email, '@example.com', '') AS UserName,",
+        "       CONCAT(Name, ' (', City, ')') AS Label  -- join pieces",
+        "FROM Customers",
+        "WHERE CustomerId <= 3;"
+      ],
+      "output": [
+        "Name        Shouting    Letters  FirstName  UserName  Label",
+        "----------  ----------  -------  ---------  --------  ------------------",
+        "Asha Rao    ASHA RAO    8        Asha       asha      Asha Rao (Mumbai)",
+        "Ravi Kumar  RAVI KUMAR  10       Ravi       ravi      Ravi Kumar (Delhi)",
+        "Meera Shah  MEERA SHAH  10       Meera      NULL      Meera Shah (Pune)"
+      ],
+      "codeNote": "`FirstName` takes everything before the first space: CHARINDEX finds the space, and LEFT takes that many characters minus one. Meera has no email, so REPLACE gives NULL, because almost anything done to NULL stays NULL.",
+      "why": "Real data is messy: names need tidying, codes need cutting up, and labels need building. String functions do it right in the query."
+    },
+    {
+      "slug": "date-functions",
+      "what": "Date functions take dates apart and do maths with them. `YEAR`, `MONTH` and `DAY` pick out a part; `DATENAME(MONTH, d)` gives the month's name; `DATEADD(DAY, 7, d)` moves a date; `DATEDIFF(DAY, a, b)` counts the days between two dates; and `GETDATE()` gives the current date and time.",
+      "analogy": "A calendar on the wall: you can read the month off it, count the days until a holiday, or mark a date one week from today.",
+      "code": [
+        "SELECT OrderId, OrderDate,",
+        "       YEAR(OrderDate) AS OrderYear,",
+        "       DATENAME(MONTH, OrderDate) AS MonthName,  -- January, ...",
+        "       DATEADD(DAY, 7, OrderDate) AS DueBy,      -- a week later",
+        "       DATEDIFF(DAY, OrderDate, '2026-03-31') AS DaysBefore",
+        "FROM Orders",
+        "WHERE OrderId IN (1, 5, 9);"
+      ],
+      "output": [
+        "OrderId  OrderDate   OrderYear  MonthName  DueBy       DaysBefore",
+        "-------  ----------  ---------  ---------  ----------  ----------",
+        "1        2026-01-05  2026       January    2026-01-12  85",
+        "5        2026-02-14  2026       February   2026-02-21  45",
+        "9        2026-03-15  2026       March      2026-03-22  16"
+      ],
+      "codeNote": "`GETDATE()` changes every time you run it, which is why the examples use fixed dates like '2026-03-31'. In a real app you'd write `DATEDIFF(DAY, OrderDate, GETDATE())`.",
+      "why": "Due dates, ages, \"orders this month\" and \"customers who haven't bought for 90 days\" all need date functions."
+    },
+    {
+      "slug": "conversion-functions",
+      "what": "Sometimes a value has the wrong type, like a number stored as text. `CAST(value AS type)` converts it. `CONVERT(type, value, style)` does the same, and its style number picks a date layout (103 is dd/mm/yyyy). `TRY_CAST` gives NULL instead of an error when the value can't be converted. Casting to `DECIMAL(10,2)` rounds to two decimal places.",
+      "analogy": "Changing money at an airport: the value stays the same, but it comes back in the form you need.",
+      "code": [
+        "SELECT CAST('42' AS INT) + 8 AS TextToNumber,  -- 50",
+        "       TRY_CAST('abc' AS INT) AS NotANumber,  -- NULL, not an error",
+        "       CONVERT(VARCHAR(10), CAST('2026-01-05' AS DATE), 103)",
+        "           AS DayMonthYear;                    -- 05/01/2026",
+        "SELECT CAST(AVG(Price) AS DECIMAL(10, 2)) AS AvgPrice  -- 417.10",
+        "FROM Products;"
+      ],
+      "output": [
+        "TextToNumber  NotANumber  DayMonthYear",
+        "------------  ----------  ------------",
+        "50            NULL        05/01/2026",
+        "",
+        "AvgPrice",
+        "--------",
+        "417.10"
+      ],
+      "codeNote": "`CAST('abc' AS INT)` would stop with an error. Use TRY_CAST when the data might be bad, like text from an imported file.",
+      "why": "Data from files, forms and old systems often arrives as text. Converting it safely, and rounding results for display, is everyday work."
+    },
+    {
+      "slug": "case-expression",
+      "what": "`CASE` picks a value by testing conditions in order: `WHEN` a test is true, `THEN` use this value. The first true test wins; `ELSE` covers everything else; `END` closes it. It works anywhere a value can go: in SELECT, ORDER BY, even inside SUM.",
+      "analogy": "Grading exam papers: 90 or more is an A, 60 or more is a B, anything else is a C.",
+      "code": [
+        "SELECT Name, Price,",
+        "       CASE",
+        "           WHEN Price < 100 THEN 'Budget'     -- the first true test wins",
+        "           WHEN Price < 1000 THEN 'Standard'",
+        "           ELSE 'Premium'                     -- when nothing matched",
+        "       END AS PriceBand",
+        "FROM Products",
+        "ORDER BY Price;"
+      ],
+      "output": [
+        "Name              Price    PriceBand",
+        "----------------  -------  ---------",
+        "Gel Pen           25.00    Budget",
+        "Notebook          60.00    Budget",
+        "Pencil Box        90.00    Budget",
+        "USB Cable         199.00   Standard",
+        "Water Bottle      299.00   Standard",
+        "SQL Made Simple   399.00   Standard",
+        "C# for Beginners  450.00   Standard",
+        "Gift Card         500.00   Standard",
+        "Wireless Mouse    650.00   Standard",
+        "Headphones        1499.00  Premium"
+      ],
+      "why": "CASE turns raw values into words people understand (Low/High, Paid/Unpaid) and lets one query count several things at once."
+    },
+    {
+      "slug": "cte",
+      "what": "A **CTE** (Common Table Expression) gives a query a name, with `WITH Name AS (…)`, so the next statement can use it like a table. It makes long queries read top to bottom, in steps. You can define several, separated by commas, and a CTE can even refer to itself to walk a tree, like an org chart.",
+      "analogy": "Doing rough work on the side of an exam paper: you work out a step, label it, then use the label in the final answer.",
+      "code": [
+        "WITH OrderTotals AS (               -- a named, temporary result",
+        "    SELECT OrderId, SUM(Quantity * UnitPrice) AS Total",
+        "    FROM OrderItems",
+        "    GROUP BY OrderId",
+        ")",
+        "SELECT OrderId, Total               -- use it like a table",
+        "FROM OrderTotals",
+        "WHERE Total > 1000",
+        "ORDER BY Total DESC;"
+      ],
+      "output": [
+        "OrderId  Total",
+        "-------  -------",
+        "9        2149.00",
+        "4        1499.00"
+      ],
+      "codeNote": "A CTE lasts for one statement only. The statement before `WITH` must end with a semicolon, which is one more reason to end every statement with one.",
+      "why": "CTEs make complicated reports readable and easy to fix, and they pair perfectly with ROW_NUMBER, as you'll see in this module."
+    },
+    {
+      "slug": "over-clause",
+      "what": "`OVER (…)` turns an aggregate like SUM into a **window function**: it still adds up a set of rows, but every row stays in the result, with the total beside it. `PARTITION BY` splits the rows into groups, like GROUP BY, but without squashing them. `OVER ()` with nothing inside uses all the rows.",
+      "analogy": "A class result sheet where every student's line also shows their class average, so each student can compare.",
+      "code": [
+        "SELECT Name, Department, Salary,",
+        "       SUM(Salary) OVER (PARTITION BY Department) AS DeptTotal,",
+        "       SUM(Salary) OVER () AS AllTotal  -- across everyone",
+        "FROM Employees",
+        "ORDER BY Department, Name;"
+      ],
+      "output": [
+        "Name          Department  Salary    DeptTotal  AllTotal",
+        "------------  ----------  --------  ---------  ---------",
+        "Divya Pillai  IT          50000.00  163000.00  413000.00",
+        "Karan Joshi   IT          48000.00  163000.00  413000.00",
+        "Rahul Verma   IT          65000.00  163000.00  413000.00",
+        "Vikram Mehta  Management  90000.00  90000.00   413000.00",
+        "Anita Desai   Sales       35000.00  130000.00  413000.00",
+        "Farhan Ali    Sales       35000.00  130000.00  413000.00",
+        "Sunita Iyer   Sales       60000.00  130000.00  413000.00",
+        "Pooja Reddy   Support     30000.00  30000.00   413000.00"
+      ],
+      "why": "Window functions answer questions like \"what share of the department's salary does each person get?\" without a separate query and a join."
+    },
+    {
+      "slug": "row-number",
+      "what": "`ROW_NUMBER() OVER (ORDER BY …)` numbers the rows 1, 2, 3 in the order you choose. With `PARTITION BY`, the numbering starts again at 1 in each group. Every row gets a different number, so give it a tie-breaker (like Name) when values can be equal.",
+      "analogy": "Tokens handed out in a queue, with a separate queue (starting at 1) at each counter.",
+      "code": [
+        "SELECT Name, Department, Salary,",
+        "       ROW_NUMBER() OVER (PARTITION BY Department  -- per department",
+        "                          ORDER BY Salary DESC, Name) AS RowNo",
+        "FROM Employees",
+        "ORDER BY Department, RowNo;"
+      ],
+      "output": [
+        "Name          Department  Salary    RowNo",
+        "------------  ----------  --------  -----",
+        "Rahul Verma   IT          65000.00  1",
+        "Divya Pillai  IT          50000.00  2",
+        "Karan Joshi   IT          48000.00  3",
+        "Vikram Mehta  Management  90000.00  1",
+        "Sunita Iyer   Sales       60000.00  1",
+        "Anita Desai   Sales       35000.00  2",
+        "Farhan Ali    Sales       35000.00  3",
+        "Pooja Reddy   Support     30000.00  1"
+      ],
+      "codeNote": "To keep only the top earner in each department, put this query in a CTE and add `WHERE RowNo = 1`. You'll do that in the practice.",
+      "why": "ROW_NUMBER solves \"the latest order per customer\", \"the top product per category\" and \"remove duplicate rows\", all very common tasks."
+    },
+    {
+      "slug": "rank-dense-rank",
+      "what": "`RANK()` and `DENSE_RANK()` number rows like ROW_NUMBER, but rows that **tie** get the same number. After a tie, RANK skips numbers (1, 2, 2, 4), the way sports results do; DENSE_RANK doesn't skip (1, 2, 2, 3).",
+      "analogy": "Two runners finish together in second place. In the Olympics the next runner is fourth (RANK); on a simple podium list they're third (DENSE_RANK).",
+      "code": [
+        "SELECT Name, Salary,",
+        "       ROW_NUMBER() OVER (ORDER BY Salary DESC, Name) AS RowNo,",
+        "       RANK()       OVER (ORDER BY Salary DESC) AS Rnk,",
+        "       DENSE_RANK() OVER (ORDER BY Salary DESC) AS DenseRnk",
+        "FROM Employees",
+        "ORDER BY Salary DESC, Name;"
+      ],
+      "output": [
+        "Name          Salary    RowNo  Rnk  DenseRnk",
+        "------------  --------  -----  ---  --------",
+        "Vikram Mehta  90000.00  1      1    1",
+        "Rahul Verma   65000.00  2      2    2",
+        "Sunita Iyer   60000.00  3      3    3",
+        "Divya Pillai  50000.00  4      4    4",
+        "Karan Joshi   48000.00  5      5    5",
+        "Anita Desai   35000.00  6      6    6",
+        "Farhan Ali    35000.00  7      6    6",
+        "Pooja Reddy   30000.00  8      8    7"
+      ],
+      "codeNote": "Anita and Farhan both earn 35000.00. They share rank 6, so the next person, Pooja, is 8th with RANK and 7th with DENSE_RANK.",
+      "why": "Leaderboards, \"top 3 per region\" and the classic interview question \"find the second-highest salary\" all use these."
+    }
+  ],
+  "practice": {
+    "title": "Best seller in each category",
+    "task": "For each category, show its best-selling product (the most units sold, across all orders) with the units sold, plus a label: 'Hit' if it sold 10 or more units, otherwise 'Steady'. Sort by category.",
+    "steps": [
+      "In a CTE called `Sales`, add up `Quantity` per `ProductId` from `OrderItems`.",
+      "In a second CTE called `Ranked`, join `Sales` to `Products` and `Categories`, and number the products in each category with ROW_NUMBER, most units first (product name as the tie-breaker).",
+      "From `Ranked`, keep only the rows numbered 1.",
+      "Add the label with CASE, and sort by category."
+    ],
+    "expected": [
+      "Category     Product           Units  Label",
+      "-----------  ----------------  -----  ------",
+      "Books        C# for Beginners  3      Steady",
+      "Electronics  USB Cable         3      Steady",
+      "Kitchen      Water Bottle      2      Steady",
+      "Stationery   Gel Pen           15     Hit"
+    ],
+    "hint": "Two CTEs go one after the other: `WITH Sales AS (…), Ranked AS (…) SELECT …`. In Ranked, use `ROW_NUMBER() OVER (PARTITION BY c.CategoryId ORDER BY s.Units DESC, p.Name)`.",
+    "solution": [
+      "WITH Sales AS (",
+      "    SELECT ProductId, SUM(Quantity) AS Units",
+      "    FROM OrderItems",
+      "    GROUP BY ProductId",
+      "),",
+      "Ranked AS (",
+      "    SELECT c.Name AS Category, p.Name AS Product, s.Units,",
+      "           ROW_NUMBER() OVER (PARTITION BY c.CategoryId",
+      "                              ORDER BY s.Units DESC, p.Name) AS RowNo",
+      "    FROM Sales AS s",
+      "    JOIN Products AS p ON p.ProductId = s.ProductId",
+      "    JOIN Categories AS c ON c.CategoryId = p.CategoryId",
+      ")",
+      "SELECT Category, Product, Units,",
+      "       CASE WHEN Units >= 10 THEN 'Hit' ELSE 'Steady' END AS Label",
+      "FROM Ranked",
+      "WHERE RowNo = 1",
+      "ORDER BY Category;"
+    ],
+    "output": [
+      "Category     Product           Units  Label",
+      "-----------  ----------------  -----  ------",
+      "Books        C# for Beginners  3      Steady",
+      "Electronics  USB Cable         3      Steady",
+      "Kitchen      Water Bottle      2      Steady",
+      "Stationery   Gel Pen           15     Hit"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between ROW_NUMBER, RANK and DENSE_RANK?",
+      "a": "ROW_NUMBER gives every row a different number (1, 2, 3, 4). RANK gives tied rows the same number and then skips (1, 2, 2, 4). DENSE_RANK gives tied rows the same number without skipping (1, 2, 2, 3). A very common interview question."
+    },
+    {
+      "q": "How do you find the second-highest salary?",
+      "a": "Rank the salaries with DENSE_RANK (highest first) in a CTE and keep rank 2: `WITH r AS (SELECT Salary, DENSE_RANK() OVER (ORDER BY Salary DESC) AS Rnk FROM Employees) SELECT DISTINCT Salary FROM r WHERE Rnk = 2;` In ShopDB that's 65000.00. DENSE_RANK handles ties correctly. A classic interview question."
+    },
+    {
+      "q": "What is the difference between CAST and TRY_CAST?",
+      "a": "Both convert a value to another type. If the value can't be converted (like 'abc' to INT), CAST stops with an error, while TRY_CAST gives NULL, so the query carries on."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this return?",
+      "code": [
+        "SELECT LEN('SQL Server');"
+      ],
+      "options": [
+        "10",
+        "9",
+        "3",
+        "SQL Server"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "LEN counts the characters, including the space in the middle: S-Q-L, space, S-e-r-v-e-r is 10.",
+      "topic": "string-functions"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "SELECT SUBSTRING('Database', 5, 4);"
+      ],
+      "options": [
+        "base",
+        "Data",
+        "abas",
+        "taba"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "SUBSTRING(text, start, length) starts at character 5 (the b) and takes 4 characters: base.",
+      "topic": "string-functions"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "SELECT DATEDIFF(DAY, '2026-01-01', '2026-01-31');"
+      ],
+      "options": [
+        "30",
+        "31",
+        "1",
+        "-30"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "DATEDIFF counts the day boundaries crossed between the two dates: from 1 January to 31 January is 30 days.",
+      "topic": "date-functions"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "SELECT TRY_CAST('12a' AS INT);"
+      ],
+      "options": [
+        "NULL",
+        "12",
+        "0",
+        "An error"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "'12a' isn't a whole number. TRY_CAST gives NULL instead of stopping with an error, as CAST would.",
+      "topic": "conversion-functions"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "SELECT CASE",
+        "           WHEN 75 >= 90 THEN 'A'",
+        "           WHEN 75 >= 60 THEN 'B'",
+        "           ELSE 'C'",
+        "       END;"
+      ],
+      "options": [
+        "B",
+        "A",
+        "C",
+        "B and C"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "The tests are tried in order. 75 isn't 90 or more, but it is 60 or more, so the result is B and CASE stops there.",
+      "topic": "case-expression"
+    },
+    {
+      "q": "Two people tie for 6th place on salary. What does this return for Pooja, who earns the least?",
+      "code": [
+        "WITH r AS (",
+        "    SELECT Name, RANK() OVER (ORDER BY Salary DESC) AS Rnk",
+        "    FROM Employees",
+        ")",
+        "SELECT Rnk FROM r WHERE Name = 'Pooja Reddy';"
+      ],
+      "options": [
+        "8",
+        "7",
+        "6",
+        "1"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "RANK skips numbers after a tie: two people share 6th place, so the next person is 8th. DENSE_RANK would have given 7.",
+      "topic": "rank-dense-rank"
+    },
+    {
+      "q": "What happens when you run this?",
+      "code": [
+        "SELECT Name, ROW_NUMBER() OVER () AS RowNo",
+        "FROM Employees;"
+      ],
+      "options": [
+        "It fails: ROW_NUMBER needs an ORDER BY inside OVER",
+        "It numbers the employees 1 to 8 in any order",
+        "Every row gets the number 1",
+        "It numbers them in EmployeeId order"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "Numbering rows only makes sense in some order, so SQL Server insists on `OVER (ORDER BY …)` for ROW_NUMBER, RANK and DENSE_RANK.",
+      "topic": "row-number"
+    }
+  ]
+}

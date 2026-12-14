@@ -1,0 +1,178 @@
+{
+  "goals": [
+    "By the end you can explain, in simple words, what C# and .NET are and what people build with them.",
+    "By the end you can install the .NET SDK and an editor, and check that they work.",
+    "By the end you can create, change and run your first C# program."
+  ],
+  "topics": [
+    {
+      "slug": "what-are-csharp-and-dotnet",
+      "what": "**C#** (say \"C sharp\") is a programming language: a set of words and rules you use to give a computer step-by-step instructions. **.NET** (say \"dot net\") is Microsoft's free platform that runs your C# programs. It also gives you lots of ready-made code for common jobs, like reading files or sending emails.\n\nTogether they let you build console apps (programs that run in a text window), websites, phone apps, games and cloud services.",
+      "analogy": "C# is the language a recipe is written in. .NET is the kitchen, with the oven and tools that turn the recipe into a meal.",
+      "code": [
+        "// Lines that start with // are notes for people. The computer skips them.",
+        "Console.WriteLine(\"With C# I can build apps,\");   // print a line of text",
+        "Console.WriteLine(\"websites, games and more!\");   // print another line"
+      ],
+      "output": [
+        "With C# I can build apps,",
+        "websites, games and more!"
+      ],
+      "why": "Banks, hospitals, online shops and game studios all use C# and .NET (the popular Unity game engine runs on C#), so learning them opens many job doors."
+    },
+    {
+      "slug": "dotnet-framework-vs-modern-dotnet",
+      "what": "**.NET Framework** is the older version of .NET. It only runs on Windows, and today it gets safety fixes but no new features.\n\n**Modern .NET** replaced it. You may see it called \".NET Core\" in older articles; today it is just \".NET\", with a version number such as .NET 10. It is faster, free and open source (anyone can read its code), and it runs on Windows, Mac and Linux. Older company projects may still use .NET Framework, but new projects use modern .NET. This course uses .NET 10.",
+      "analogy": "It's like an old phone that still works but gets no new apps, next to the new model that gets every update.",
+      "why": "Tutorials online mix both. Check which one a tutorial uses, so you don't follow steps that don't match your tools."
+    },
+    {
+      "slug": "installing-the-tools",
+      "what": "You need two things to build C# programs: the **.NET SDK** (Software Development Kit: the tools that turn your code into a working program) and an **editor** to type your code in.\n\nPick one editor. **Visual Studio** is a big all-in-one tool for Windows. When you install it, tick \".NET desktop development\" and it adds the SDK for you. **VS Code** is free, light and works on any computer. Install the .NET 10 SDK from dot.net, then add the \"C# Dev Kit\" extension inside VS Code.",
+      "analogy": "The editor is your kitchen counter, where you prepare the food. The SDK is the oven that cooks it.",
+      "filename": "Terminal",
+      "lang": "shellscript",
+      "code": [
+        "dotnet --version     # shows the SDK version you are using, e.g. 10.0.100",
+        "dotnet --list-sdks   # lists every SDK installed on this computer",
+        "dotnet --info        # shows full details about your setup"
+      ],
+      "codeNote": "Type these in a terminal (in VS Code: **Terminal → New Terminal**). If `dotnet --version` shows a number starting with 10, you're ready.",
+      "why": "Every .NET developer has these tools. When something won't build, `dotnet --version` is the first thing to check."
+    },
+    {
+      "slug": "your-first-program",
+      "what": "In a terminal, type `dotnet new console -o HelloApp`. This creates a folder called HelloApp with a ready-made project inside. Go into it with `cd HelloApp` and open `Program.cs` (the `.cs` ending means \"C# file\"). That's where your code lives.\n\nChange the message, save the file, then type `dotnet run`. This checks your code, builds it into a program and runs it. The output appears in the terminal.",
+      "analogy": "It's like a cake mix: `dotnet new` gives you the ready mix, you add your own touch, and `dotnet run` bakes it.",
+      "code": [
+        "// Program.cs: your first C# program",
+        "Console.WriteLine(\"Hello, World!\");       // print a greeting",
+        "Console.WriteLine(\"My name is Ravi.\");    // print your own line",
+        "Console.WriteLine(\"I am learning C#!\");   // one more line"
+      ],
+      "output": [
+        "Hello, World!",
+        "My name is Ravi.",
+        "I am learning C#!"
+      ],
+      "codeNote": "`Console.WriteLine` prints one line of text. You'll learn exactly how it works in Module 2.",
+      "why": "Every C# project, even a huge website, grows the same way: write a little code, run it, check the output, and repeat."
+    }
+  ],
+  "practice": {
+    "title": "Print your own welcome card",
+    "task": "Create a new console app that prints a small welcome card about you. It should have a top border, your name, your city, what you want to build with C#, and a bottom border.",
+    "steps": [
+      "In a terminal, run `dotnet new console -o MyCard`, then `cd MyCard`.",
+      "Open the folder in your editor. In VS Code, `code .` opens the current folder.",
+      "In `Program.cs`, delete the line that is there. Write one `Console.WriteLine` for each line of your card.",
+      "Run `dotnet run`. Then change one line, save, and run it again to see the change."
+    ],
+    "expected": [
+      "*******************************",
+      "  Name : <your name>",
+      "  City : <your city>",
+      "  Goal : <what you want to build>",
+      "*******************************"
+    ],
+    "hint": "Each `Console.WriteLine(\"...\");` prints one line. Keep your text inside the double quotes, and end every line with a semicolon `;`. The spaces inside the quotes are printed too, so you can use them to line things up.",
+    "solution": [
+      "// My welcome card",
+      "Console.WriteLine(\"*******************************\");",
+      "Console.WriteLine(\"  Name : Ravi Kumar\");",
+      "Console.WriteLine(\"  City : Pune\");",
+      "Console.WriteLine(\"  Goal : Build my own shop app\");",
+      "Console.WriteLine(\"*******************************\");"
+    ],
+    "output": [
+      "*******************************",
+      "  Name : Ravi Kumar",
+      "  City : Pune",
+      "  Goal : Build my own shop app",
+      "*******************************"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between C# and .NET?",
+      "a": "C# is the language you write instructions in. .NET is the platform that runs those instructions and gives you ready-made code (libraries) to use. You write C#, and .NET runs it.",
+      "interview": true
+    },
+    {
+      "q": "Your company is starting a brand-new project. Should it use .NET Framework or modern .NET? Why?",
+      "a": "Modern .NET. It is faster, runs on Windows, Mac and Linux, and keeps getting new features. .NET Framework only makes sense for looking after old Windows projects.",
+      "interview": true
+    },
+    {
+      "q": "Which commands create a new console app called HelloApp and then run it?",
+      "a": "`dotnet new console -o HelloApp` creates the project. `cd HelloApp` moves into its folder. `dotnet run` builds and runs it."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What is the difference between C# and .NET?",
+      "options": [
+        "C# is the language you write in; .NET is the platform that runs your program and gives you ready-made tools",
+        "They are two names for the same thing",
+        ".NET is the language; C# is the program that runs it",
+        "C# is only for websites and .NET is only for games"
+      ],
+      "answer": 0,
+      "why": "C# is the language (the recipe). .NET is the kitchen: it runs your program and gives you thousands of ready-made tools, like `Console`.",
+      "topic": "what-are-csharp-and-dotnet"
+    },
+    {
+      "q": "You're starting a brand-new project today. Which should you use?",
+      "options": [
+        "Modern .NET, like .NET 10",
+        ".NET Framework 4.8",
+        "Either one: they get the same new features",
+        "Neither: C# projects don't need .NET"
+      ],
+      "answer": 0,
+      "why": ".NET Framework only runs on Windows and gets no new features. Modern .NET runs on Windows, Mac and Linux and keeps improving, so it's the choice for anything new.",
+      "topic": "dotnet-framework-vs-modern-dotnet"
+    },
+    {
+      "q": "Which command shows whether the .NET SDK is installed, and which version you have?",
+      "options": [
+        "`dotnet --version`",
+        "`dotnet run`",
+        "`csharp --check`",
+        "`install dotnet`"
+      ],
+      "answer": 0,
+      "why": "`dotnet --version` prints the SDK's version number. If you get an error instead, the SDK isn't installed yet, or the terminal needs to be reopened after installing.",
+      "topic": "installing-the-tools"
+    },
+    {
+      "q": "Which two commands create a new console app and then run it?",
+      "options": [
+        "`dotnet new console`, then `dotnet run`",
+        "`dotnet create app`, then `dotnet start`",
+        "`dotnet build`, then `dotnet new`",
+        "`new console`, then `run`"
+      ],
+      "answer": 0,
+      "why": "`dotnet new console` creates the project (with a `Program.cs`), and `dotnet run` builds it and runs it in one go.",
+      "topic": "your-first-program"
+    },
+    {
+      "q": "What does this program print?",
+      "code": [
+        "Console.WriteLine(\"Hello!\");",
+        "Console.WriteLine(\"Welcome to C#\");"
+      ],
+      "options": [
+        "Hello!\nWelcome to C#",
+        "Hello! Welcome to C#",
+        "Hello!Welcome to C#",
+        "\"Hello!\"\n\"Welcome to C#\""
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Each `Console.WriteLine` prints its text and then moves to a new line. The quotes aren't printed: they only mark where the text starts and ends.",
+      "topic": "your-first-program"
+    }
+  ]
+}

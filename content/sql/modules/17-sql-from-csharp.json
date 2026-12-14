@@ -1,0 +1,344 @@
+{
+  "goals": [
+    "By the end you can connect to SQL Server from a C# program, run queries and read the rows they return.",
+    "By the end you can pass values safely with parameters, and explain how SQL injection works and why parameters stop it.",
+    "By the end you can call stored procedures and use transactions from C#, and know when to reach for Dapper or Entity Framework Core."
+  ],
+  "topics": [
+    {
+      "slug": "connecting-from-csharp",
+      "what": "A C# program talks to SQL Server through the **Microsoft.Data.SqlClient** library, which you add with `dotnet add package Microsoft.Data.SqlClient`. A **connection string** says which server and database to use, and how to log in. You open a `SqlConnection`, send SQL with a `SqlCommand`, and get results back. `ExecuteScalar()` returns a single value, the first column of the first row.",
+      "analogy": "Making a phone call: the connection string is the phone number, the connection is the open line, and the command is what you say.",
+      "lang": "csharp",
+      "code": [
+        "using Microsoft.Data.SqlClient;              // the SQL Server library",
+        "",
+        "var connectionString = \"Server=localhost;Database=ShopDB;\" +",
+        "    \"Trusted_Connection=True;TrustServerCertificate=True;\";",
+        "using var connection = new SqlConnection(connectionString);",
+        "connection.Open();                           // connect",
+        "using var command = new SqlCommand(",
+        "    \"SELECT COUNT(*) FROM Products;\", connection);",
+        "int count = Convert.ToInt32(command.ExecuteScalar());  // one value",
+        "Console.WriteLine($\"ShopDB has {count} products.\");"
+      ],
+      "fragment": true,
+      "codeNote": "`Server=localhost` means SQL Server on your own computer. For Express use `localhost\\SQLEXPRESS`, and for LocalDB `(localdb)\\MSSQLLocalDB`; inside a C# string, write each backslash twice. `Trusted_Connection=True` logs in with your Windows account, and `TrustServerCertificate=True` accepts the home-made security certificate a local server uses. Also run `dotnet add package Microsoft.Bcl.Cryptography --version 10.0.16`: SqlClient brings an older copy of it with a known security problem, and the build warns about it until you add the new one. The `using` declarations close the connection at the end, even if an error happens (C# course, Module 10).",
+      "why": "Almost every business app stores its data in a database. This is the first step of every one of them.",
+      "output": [
+        "ShopDB has 10 products."
+      ]
+    },
+    {
+      "slug": "parameters-sql-injection",
+      "what": "Never glue what a user typed into your SQL text. A sneaky user can type SQL code, and it becomes part of your query: this is **SQL injection**, one of the most common ways websites get hacked. Use **parameters** instead: write `@email` in the SQL and send the value separately. SQL Server then treats it only as a value, never as code.",
+      "analogy": "A bank form with a box for the amount: whatever you write in the box is read as an amount. Nobody follows instructions scribbled in it.",
+      "lang": "csharp",
+      "code": [
+        "using System.Data;                            // for SqlDbType",
+        "using Microsoft.Data.SqlClient;",
+        "",
+        "string typed = \"x' OR '1'='1\";               // what a sneaky user typed",
+        "string glued =                                // NEVER build SQL like this",
+        "    \"SELECT COUNT(*) FROM Customers WHERE Email = '\" + typed + \"';\";",
+        "using var bad = new SqlCommand(glued, connection);",
+        "Console.WriteLine($\"Glued: {bad.ExecuteScalar()} customers found\");",
+        "",
+        "using var good = new SqlCommand(",
+        "    \"SELECT COUNT(*) FROM Customers WHERE Email = @email;\", connection);",
+        "good.Parameters.Add(\"@email\", SqlDbType.NVarChar, 100).Value = typed;",
+        "Console.WriteLine($\"Parameter: {good.ExecuteScalar()} customers found\");"
+      ],
+      "fragment": true,
+      "codeNote": "The glued version became `WHERE Email = 'x' OR '1'='1'`, and since '1'='1' is always true, it matched every customer. With the parameter, SQL Server looked for a customer whose email is literally `x' OR '1'='1`, and found none. From here on, the examples assume `connection` is already open, as in the first topic.",
+      "why": "One glued-together query can leak or wipe a whole database. Parameters are the fix, and every interviewer expects you to know it.",
+      "output": [
+        "Glued: 8 customers found",
+        "Parameter: 0 customers found"
+      ]
+    },
+    {
+      "slug": "reading-rows",
+      "what": "For a query that returns rows, call `ExecuteReader()`. It gives you a `SqlDataReader`, which reads the rows **one at a time**: each call to `Read()` moves to the next row and returns false when there are no more. Inside the loop, `GetString(0)`, `GetDecimal(1)` and so on read each column by its position. Use `IsDBNull(i)` first for columns that can be NULL.",
+      "analogy": "Reading a receipt line by line with your finger: you only ever look at the line under it, then move down.",
+      "lang": "csharp",
+      "code": [
+        "using var command = new SqlCommand(",
+        "    \"SELECT Name, Price, Stock FROM Products \" +",
+        "    \"WHERE Price >= @min ORDER BY Price DESC;\", connection);",
+        "command.Parameters.Add(\"@min\", SqlDbType.Decimal).Value = 400m;",
+        "using SqlDataReader reader = command.ExecuteReader();",
+        "while (reader.Read())                       // false when rows run out",
+        "{",
+        "    string name = reader.GetString(0);      // column 0: Name",
+        "    decimal price = reader.GetDecimal(1);   // column 1: Price",
+        "    int stock = reader.GetInt32(2);         // column 2: Stock",
+        "    Console.WriteLine($\"{name}: {price} ({stock} in stock)\");",
+        "}"
+      ],
+      "fragment": true,
+      "codeNote": "Each column is read with the Get method that matches its SQL type: NVARCHAR → GetString, DECIMAL → GetDecimal, INT → GetInt32. The reader keeps the connection busy until it's closed, which the `using` does for you.",
+      "why": "Showing a list of products, orders or customers on a screen is exactly this loop.",
+      "output": [
+        "Headphones: 1499.00 (12 in stock)",
+        "Wireless Mouse: 650.00 (30 in stock)",
+        "Gift Card: 500.00 (100 in stock)",
+        "C# for Beginners: 450.00 (20 in stock)"
+      ]
+    },
+    {
+      "slug": "calling-procedures",
+      "what": "To call a stored procedure, give the command the procedure's **name** and set `CommandType.StoredProcedure`. Add one parameter for each of its parameters. For an OUTPUT parameter, set `Direction = ParameterDirection.Output`; to catch the RETURN value, add a parameter with `ParameterDirection.ReturnValue`. Their values are filled in once the call has finished.",
+      "analogy": "Ordering a set meal by its number instead of listing every ingredient: the kitchen already knows the recipe.",
+      "lang": "csharp",
+      "code": [
+        "using var command = new SqlCommand(\"PriceRise\", connection);",
+        "command.CommandType = CommandType.StoredProcedure;   // a name, not SQL",
+        "command.Parameters.Add(\"@CategoryId\", SqlDbType.Int).Value = 1;",
+        "command.Parameters.Add(\"@Percent\", SqlDbType.Int).Value = 10;",
+        "var changed = command.Parameters.Add(\"@Changed\", SqlDbType.Int);",
+        "changed.Direction = ParameterDirection.Output;       // comes back",
+        "var status = command.Parameters.Add(\"@status\", SqlDbType.Int);",
+        "status.Direction = ParameterDirection.ReturnValue;   // RETURN's value",
+        "command.ExecuteNonQuery();                           // run it",
+        "Console.WriteLine($\"Status {status.Value}: {changed.Value} changed.\");"
+      ],
+      "fragment": true,
+      "codeNote": "This calls `PriceRise`, the procedure from Module 9's practice, so create it in your ShopDB first. It raised the 3 Stationery prices by 10% and returned 0 (success). If a procedure also returns rows that you read with a reader, the OUTPUT and return values are only filled in after the reader is closed.",
+      "why": "Many companies only let apps change data through stored procedures, so calling them from C# is an everyday task.",
+      "output": [
+        "Status 0: 3 changed."
+      ]
+    },
+    {
+      "slug": "transactions-from-csharp",
+      "what": "To make several commands succeed or fail together, start a transaction with `connection.BeginTransaction()`, and pass it to every command that belongs to it. Call `Commit()` when everything worked. If anything throws an exception, call `Rollback()` in the `catch` block, and SQL Server undoes every change in the transaction.",
+      "analogy": "Paying at a shop: the money leaves your account and the shop receives it, or neither happens. Never just one half.",
+      "lang": "csharp",
+      "code": [
+        "using var transaction = connection.BeginTransaction();",
+        "try",
+        "{",
+        "    using var take = new SqlCommand(",
+        "        \"UPDATE Products SET Stock = Stock - 5 WHERE ProductId = 1;\",",
+        "        connection, transaction);         // part of the transaction",
+        "    take.ExecuteNonQuery();",
+        "    using var add = new SqlCommand(",
+        "        \"INSERT INTO OrderItems (OrderId, ProductId, Quantity, \" +",
+        "        \"UnitPrice) VALUES (99, 1, 5, 60);\",  // there's no order 99!",
+        "        connection, transaction);",
+        "    add.ExecuteNonQuery();",
+        "    transaction.Commit();                  // keep both changes...",
+        "    Console.WriteLine(\"Saved.\");",
+        "}",
+        "catch (SqlException ex)",
+        "{",
+        "    transaction.Rollback();                // ...or undo both",
+        "    Console.WriteLine($\"Undone: SQL Server error {ex.Number}.\");",
+        "}"
+      ],
+      "fragment": true,
+      "codeNote": "Error 547 is the broken FOREIGN KEY rule: there's no order 99. The UPDATE had already run, but the rollback undid it, so product 1 still has 120 in stock. `ex.Number` holds SQL Server's error number, the same one you saw as \"Msg 547\" in SSMS.",
+      "why": "Orders, payments and transfers always change several tables. A transaction keeps them from ending up half-done.",
+      "output": [
+        "Undone: SQL Server error 547."
+      ]
+    },
+    {
+      "slug": "dapper-ef-core",
+      "what": "Writing readers by hand gets repetitive, so most projects use a helper library. **Dapper** is a small library: you still write the SQL, and it turns each row into a C# object for you. **Entity Framework Core** (EF Core) goes further: you work with C# classes and LINQ, and it writes the SQL for you, including INSERTs, UPDATEs and even the tables themselves.",
+      "analogy": "Dapper is a translator who repeats exactly what you say; EF Core is an assistant you give the goal to, who decides the words.",
+      "lang": "csharp",
+      "code": [
+        "using Dapper;                         // dotnet add package Dapper",
+        "using Microsoft.Data.SqlClient;",
+        "",
+        "using var connection = new SqlConnection(connectionString);",
+        "var cheap = connection.Query<Product>(      // SQL in, objects out",
+        "    \"SELECT Name, Price FROM Products \" +",
+        "    \"WHERE Price < @max ORDER BY Price;\",",
+        "    new { max = 100m });                    // parameters as an object",
+        "foreach (Product p in cheap)",
+        "    Console.WriteLine($\"{p.Name}: {p.Price}\");",
+        "",
+        "record Product(string Name, decimal Price);  // matches the columns"
+      ],
+      "fragment": true,
+      "codeNote": "Dapper matched the columns Name and Price to the record's Name and Price, and opened and closed the connection by itself. With EF Core, the same query would be C# only: `db.Products.Where(p => p.Price < 100).OrderBy(p => p.Price).ToList()`, after a little setup that tells it about your tables.",
+      "why": "Real projects rarely use plain SqlCommand everywhere: Dapper and EF Core are the two libraries you're most likely to meet at work.",
+      "output": [
+        "Gel Pen: 25.00",
+        "Notebook: 60.00",
+        "Pencil Box: 90.00"
+      ]
+    }
+  ],
+  "practice": {
+    "title": "A safe search procedure",
+    "task": "The shop's C# app needs a product search. Write the stored procedure it will call: `SearchProducts`, with a search text and an optional maximum price. It must treat the text purely as a value, so even a SQL injection attempt just finds nothing. Test it with normal searches and with an attack, then check that the Products table is still there.",
+    "steps": [
+      "Create `SearchProducts` with `@Text NVARCHAR(50)` and `@MaxPrice DECIMAL(10,2) = NULL` (optional).",
+      "Return Name and Price of products whose name contains @Text, cheapest first.",
+      "Only filter by price when @MaxPrice was given: `(@MaxPrice IS NULL OR Price <= @MaxPrice)`.",
+      "Call it with 'pen', then with 'e' and a maximum price of 100, then with the attack text in the starter code.",
+      "Finish by counting the products, to prove nothing was dropped."
+    ],
+    "starter": [
+      "-- An attack to try once your procedure works:",
+      "-- EXEC SearchProducts @Text = ''' OR 1=1; DROP TABLE Products; --';"
+    ],
+    "expected": [
+      "Name        Price",
+      "----------  -----",
+      "Gel Pen     25.00",
+      "Pencil Box  90.00",
+      "",
+      "Name        Price",
+      "----------  -----",
+      "Gel Pen     25.00",
+      "Notebook    60.00",
+      "Pencil Box  90.00",
+      "",
+      "Name  Price",
+      "----  -----",
+      "",
+      "ProductsLeft",
+      "------------",
+      "10"
+    ],
+    "hint": "Build the pattern with `'%' + @Text + '%'`: the + joins values, it doesn't run them. From C#, the app would call it with `CommandType.StoredProcedure` and two parameters, exactly as in the calling-procedures topic.",
+    "solution": [
+      "CREATE PROCEDURE SearchProducts",
+      "    @Text     NVARCHAR(50),",
+      "    @MaxPrice DECIMAL(10,2) = NULL             -- optional",
+      "AS",
+      "BEGIN",
+      "    SET NOCOUNT ON;",
+      "    SELECT Name, Price",
+      "    FROM Products",
+      "    WHERE Name LIKE '%' + @Text + '%'           -- a value, never code",
+      "      AND (@MaxPrice IS NULL OR Price <= @MaxPrice)",
+      "    ORDER BY Price;",
+      "END;",
+      "GO",
+      "EXEC SearchProducts @Text = 'pen';",
+      "EXEC SearchProducts @Text = 'e', @MaxPrice = 100;",
+      "EXEC SearchProducts @Text = ''' OR 1=1; DROP TABLE Products; --';",
+      "SELECT COUNT(*) AS ProductsLeft FROM Products;"
+    ],
+    "output": [
+      "Name        Price",
+      "----------  -----",
+      "Gel Pen     25.00",
+      "Pencil Box  90.00",
+      "",
+      "Name        Price",
+      "----------  -----",
+      "Gel Pen     25.00",
+      "Notebook    60.00",
+      "Pencil Box  90.00",
+      "",
+      "Name  Price",
+      "----  -----",
+      "",
+      "ProductsLeft",
+      "------------",
+      "10"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is SQL injection, and how do you prevent it?",
+      "a": "It's when user input is glued into SQL text, so a user can type SQL code that changes what the query does (read everything, delete tables). Prevent it with parameters (`@name` plus `Parameters.Add`), or with stored procedures and libraries like Dapper and EF Core that use parameters for you. Never build SQL by joining strings with user input. A favourite interview question."
+    },
+    {
+      "q": "When do you use ExecuteScalar, ExecuteReader and ExecuteNonQuery?",
+      "a": "ExecuteScalar for one single value (a COUNT, a total, a new ID). ExecuteReader for rows, read one at a time with a SqlDataReader. ExecuteNonQuery for INSERT, UPDATE, DELETE and procedure calls; it returns how many rows were changed."
+    },
+    {
+      "q": "What's the difference between Dapper and Entity Framework Core?",
+      "a": "Dapper is a thin, fast helper: you write the SQL and it maps rows to objects. EF Core is a full ORM (object-relational mapper): you work with C# classes and LINQ, it writes the SQL, tracks changes and can create and update the database design (migrations). Many teams use EF Core for most work and Dapper for hand-tuned queries."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Why do parameters like `@email` stop SQL injection?",
+      "options": [
+        "The value is sent separately and is only ever treated as data, never as SQL code",
+        "They remove every quote mark from the text",
+        "They encrypt the value before sending it",
+        "They only allow letters and numbers"
+      ],
+      "answer": 0,
+      "why": "SQL Server receives the query and the values separately, so nothing a user types can change the query itself. Quotes, semicolons and keywords are just characters in a value.",
+      "topic": "parameters-sql-injection"
+    },
+    {
+      "q": "What does this return? (It works like a parameter: the text is just a value.)",
+      "code": [
+        "DECLARE @typed NVARCHAR(50) = 'x'' OR ''1''=''1';",
+        "SELECT COUNT(*) FROM Customers WHERE Email = @typed;"
+      ],
+      "options": [
+        "0",
+        "8",
+        "1",
+        "An error"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "The whole text, quotes and all, is compared with each Email as one value. No customer has that email, so the count is 0. Glued into the SQL text instead, the OR '1'='1' would have matched all 8.",
+      "topic": "parameters-sql-injection"
+    },
+    {
+      "q": "Which method do you call to get a single value, like a COUNT, back from a SqlCommand?",
+      "options": [
+        "ExecuteScalar()",
+        "ExecuteReader()",
+        "ExecuteNonQuery()",
+        "Read()"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "ExecuteScalar returns the first column of the first row. ExecuteReader is for many rows, ExecuteNonQuery for changes, and Read moves a reader to its next row.",
+      "topic": "connecting-from-csharp"
+    },
+    {
+      "q": "What does `SqlDataReader.Read()` return when there are no more rows?",
+      "options": [
+        "`false`",
+        "`null`",
+        "An empty string",
+        "It throws an exception"
+      ],
+      "answer": 0,
+      "why": "Read() moves to the next row and returns true, or returns false at the end, which is why `while (reader.Read())` is the standard loop.",
+      "topic": "reading-rows"
+    },
+    {
+      "q": "How do you tell a SqlCommand that its text is the name of a stored procedure?",
+      "options": [
+        "command.CommandType = CommandType.StoredProcedure;",
+        "command.CommandText = \"EXEC\";",
+        "command.Parameters.Add(\"@procedure\");",
+        "command.ExecuteProcedure();"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Setting CommandType to StoredProcedure makes SqlClient call the procedure by name, passing the command's parameters to it.",
+      "topic": "calling-procedures"
+    },
+    {
+      "q": "In C#, a transaction's second command throws a SqlException. What should the catch block do?",
+      "options": [
+        "Call transaction.Rollback(), so the first command's change is undone too",
+        "Call transaction.Commit(), to keep the first change",
+        "Nothing: SQL Server keeps half the changes automatically",
+        "Run the second command again without the transaction"
+      ],
+      "answer": 0,
+      "why": "Rolling back undoes everything done inside the transaction, so the data is never left half-changed.",
+      "topic": "transactions-from-csharp"
+    }
+  ]
+}

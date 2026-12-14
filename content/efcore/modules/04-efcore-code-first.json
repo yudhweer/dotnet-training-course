@@ -1,0 +1,342 @@
+{
+  "goals": [
+    "By the end you can design a database by writing C# classes (Code First)",
+    "By the end you can link classes with navigation properties and let EF Core fill in the foreign keys",
+    "By the end you can create, apply, undo and script migrations with the dotnet ef tool"
+  ],
+  "topics": [
+    {
+      "slug": "code-first",
+      "what": "In **Code First**, you write the C# classes first and EF Core designs the tables from them. Each class becomes a table, and each property becomes a column. A property named `Id` or `<ClassName>Id` becomes the primary key, a `string` becomes a required column, and a `string?` allows `NULL`.",
+      "analogy": "An architect's drawing: you draw the house (the classes), and the builder (EF Core) builds the real walls (the tables) from it.",
+      "shared": false,
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = new SchoolContext();",
+        "Console.WriteLine(db.Database.GenerateCreateScript()); // the SQL",
+        "",
+        "public class Student",
+        "{",
+        "    public int StudentId { get; set; }      // key: <class name>Id",
+        "    public string Name { get; set; } = \"\";  // string: NOT NULL",
+        "    public string? Email { get; set; }      // string?: NULL allowed",
+        "    public DateOnly BirthDate { get; set; }",
+        "}",
+        "",
+        "public class SchoolContext : DbContext",
+        "{",
+        "    public DbSet<Student> Students => Set<Student>();     // the table",
+        "",
+        "    protected override void OnConfiguring(DbContextOptionsBuilder o)",
+        "        => o.UseSqlite(\"Data Source=school.db\");",
+        "}"
+      ],
+      "output": [
+        "CREATE TABLE \"Students\" (",
+        "    \"StudentId\" INTEGER NOT NULL CONSTRAINT \"PK_Students\" PRIMARY KEY AUTOINCREMENT,",
+        "    \"Name\" TEXT NOT NULL,",
+        "    \"Email\" TEXT NULL,",
+        "    \"BirthDate\" TEXT NOT NULL",
+        ");"
+      ],
+      "codeNote": "`GenerateCreateScript()` shows the SQL that EF Core would use to create the tables, without creating anything. The other way round, starting from a database that already exists, is called **Database First** (Module 15).",
+      "why": "Most new .NET projects use Code First: the classes are the single source of truth, kept in Git with the rest of the code."
+    },
+    {
+      "slug": "navigation-properties",
+      "what": "A **navigation property** points from one entity to another. `Product.Category` points to one category, and `Category.Products` holds many products. EF Core uses them to work out the foreign keys for you, and when you use one in a query, EF Core adds the SQL `JOIN`.",
+      "analogy": "A contact in your phone linked to a company: open the contact to jump to the company, or open the company to see all its contacts.",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "",
+        "var garden = new Category { Name = \"Garden\" };",
+        "garden.Products.Add(new Product { Name = \"Seeds\", Price = 30m });",
+        "garden.Products.Add(new Product { Name = \"Hose\", Price = 350m });",
+        "db.Categories.Add(garden);          // its products come along",
+        "db.SaveChanges();",
+        "",
+        "var plants = db.Products.Where(p => p.Category!.Name == \"Garden\");",
+        "foreach (var p in plants)           // a JOIN in SQL",
+        "    Console.WriteLine($\"{p.Name}: CategoryId = {p.CategoryId}\");"
+      ],
+      "output": [
+        "Seeds: CategoryId = 6",
+        "Hose: CategoryId = 6"
+      ],
+      "codeNote": "Look at `Category` and `Product` in Shop.cs: `CategoryId` is the **foreign key** property, and `Category` is the navigation property. You never set `CategoryId` here: EF Core saved the category first and copied its new id (6) into both products.",
+      "why": "Real data is connected (orders have customers, products have categories), and navigation properties let you work with it as connected objects."
+    },
+    {
+      "slug": "migrations",
+      "what": "**Migrations** keep the database in step with your classes. `dotnet ef migrations add Name` compares the classes with the last migration and writes a C# file with the changes: an `Up` method that applies them and a `Down` method that undoes them. `dotnet ef database update` runs any migrations the database hasn't had yet.",
+      "analogy": "Numbered building plans for a house extension. Each plan says what to build (Up) and how to undo it (Down), and the builder only carries out the plans that aren't done yet.",
+      "lang": "shellscript",
+      "filename": "Terminal",
+      "code": [
+        "dotnet ef migrations add InitialCreate",
+        "#   Build started...",
+        "#   Build succeeded.",
+        "#   Done. To undo this action, use 'ef migrations remove'",
+        "",
+        "dotnet ef database update",
+        "#   Build started...",
+        "#   Build succeeded.",
+        "#   Acquiring an exclusive lock for migration application. ...",
+        "#   Applying migration '20261213031658_InitialCreate'.",
+        "#   Done."
+      ],
+      "codeNote": "`migrations add` creates a **Migrations** folder with three files: the migration (`20261213031658_InitialCreate.cs`, named after the date and time), a `.Designer.cs` helper, and a **model snapshot**, a record of your classes used to spot the next change. `database update` also creates the table `__EFMigrationsHistory`, which lists the migrations that have run. These commands need the `Microsoft.EntityFrameworkCore.Design` package and the `dotnet-ef` tool from Module 1.",
+      "why": "Migrations let a whole team change the database safely, step by step, with every change saved in Git next to the code."
+    },
+    {
+      "slug": "changing-the-model",
+      "what": "When you change a class, for example by adding a property, you add a new migration for that change. EF Core compares your classes with the model snapshot and writes only the difference: here, one new column. Give each migration a name that says what it does.",
+      "analogy": "Saving a new version of a document with a note like \"added the phone number\", instead of rewriting the whole thing.",
+      "lang": "csharp",
+      "filename": "20261213031715_AddStudentPhone.cs",
+      "fragment": true,
+      "code": [
+        "// You added  public string? Phone { get; set; }  to Student, then ran",
+        "//   dotnet ef migrations add AddStudentPhone",
+        "// and EF Core wrote this file:",
+        "public partial class AddStudentPhone : Migration",
+        "{",
+        "    protected override void Up(MigrationBuilder migrationBuilder)",
+        "    {",
+        "        migrationBuilder.AddColumn<string>(     // the change",
+        "            name: \"Phone\",",
+        "            table: \"Students\",",
+        "            type: \"TEXT\",",
+        "            nullable: true);",
+        "    }",
+        "",
+        "    protected override void Down(MigrationBuilder migrationBuilder)",
+        "    {",
+        "        migrationBuilder.DropColumn(            // how to undo it",
+        "            name: \"Phone\",",
+        "            table: \"Students\");",
+        "    }",
+        "}"
+      ],
+      "codeNote": "Always read a new migration before you apply it. If EF Core plans to drop and re-create a column (for example after a rename), you could lose data, so fix the migration first.",
+      "why": "Apps change all the time. Each change to the classes becomes one small, named, reversible migration."
+    },
+    {
+      "slug": "applying-migrations",
+      "what": "`dotnet ef database update` applies all pending migrations, and `database update <Name>` goes back to an older one by running the `Down` methods. `migrations script` writes the SQL to a file, so a database admin can check it first. `migrations remove` deletes the last migration, if it hasn't been applied.",
+      "analogy": "A road map with numbered stops: you can drive forward to the newest stop, back to an earlier one, or print the route for someone else to drive.",
+      "lang": "shellscript",
+      "filename": "Terminal",
+      "code": [
+        "dotnet ef migrations list           # what exists, and what is new",
+        "#   20261213031658_InitialCreate",
+        "#   20261213031715_AddStudentPhone (Pending)",
+        "",
+        "dotnet ef migrations script InitialCreate -o update.sql  # the SQL",
+        "dotnet ef database update                # apply what is pending",
+        "dotnet ef database update InitialCreate  # go back one step",
+        "dotnet ef migrations remove              # delete the last one"
+      ],
+      "codeNote": "An app can also apply its migrations when it starts, with `db.Database.Migrate()`. That is fine for small apps, but most teams use a checked SQL script for important databases. On SQL Server, `migrations script --idempotent` makes a script that is safe to run on a database of any version; SQLite doesn't support that option.",
+      "why": "Every release of a real app includes \"update the database\", and migrations make that a repeatable, checkable step."
+    }
+  ],
+  "practice": {
+    "title": "Teachers and their courses",
+    "task": "Design a tiny school with Code First and navigation properties. Each teacher has a list of courses, and each course has one teacher. Add two teachers with their courses in one go, then print every course with its teacher's name, and each teacher with a count of their courses.",
+    "steps": [
+      "Write `Teacher` (`TeacherId`, `Name`, `List<Course> Courses`) and `Course` (`CourseId`, `Title`, `TeacherId`, `Teacher`).",
+      "Write `SchoolContext` with `DbSet`s for both, using `school.db`. Call `EnsureDeleted()` and `EnsureCreated()`.",
+      "Add teacher Ms Rao with the courses \"C# Basics\" and \"LINQ\", and Mr Khan with \"SQL Joins\". Add only the teachers, then save once.",
+      "Print each course, sorted by title, with its teacher's name using `Select(c => new { c.Title, Teacher = c.Teacher.Name })`.",
+      "Print each teacher with `t.Courses.Count()`, sorted by name."
+    ],
+    "starter": [
+      "// Teachers and their courses",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "// 1. A fresh database",
+      "// 2. Two teachers, with their courses, saved together",
+      "// 3. Every course with its teacher",
+      "// 4. Every teacher with a count of courses",
+      "",
+      "// Write Teacher, Course and SchoolContext here"
+    ],
+    "expected": [
+      "C# Basics, taught by Ms Rao",
+      "LINQ, taught by Ms Rao",
+      "SQL Joins, taught by Mr Khan",
+      "Mr Khan teaches 1 course(s)",
+      "Ms Rao teaches 2 course(s)"
+    ],
+    "hint": "Create each teacher with `Courses = [new Course { Title = \"...\" }, ...]` (a collection expression, from the C# course). Adding the teacher adds the courses too, and EF Core fills in each `TeacherId` when it saves.",
+    "shared": false,
+    "solution": [
+      "// Teachers and their courses",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "using var db = new SchoolContext();",
+      "db.Database.EnsureDeleted();",
+      "db.Database.EnsureCreated();",
+      "",
+      "db.Teachers.Add(new Teacher",
+      "{",
+      "    Name = \"Ms Rao\",",
+      "    Courses =",
+      "    [",
+      "        new Course { Title = \"C# Basics\" },",
+      "        new Course { Title = \"LINQ\" },",
+      "    ],",
+      "});",
+      "db.Teachers.Add(new Teacher",
+      "{",
+      "    Name = \"Mr Khan\",",
+      "    Courses = [new Course { Title = \"SQL Joins\" }],",
+      "});",
+      "db.SaveChanges();",
+      "",
+      "var courses = db.Courses",
+      "    .OrderBy(c => c.Title)",
+      "    .Select(c => new { c.Title, Teacher = c.Teacher.Name });",
+      "foreach (var c in courses)",
+      "    Console.WriteLine($\"{c.Title}, taught by {c.Teacher}\");",
+      "",
+      "var teachers = db.Teachers",
+      "    .OrderBy(t => t.Name)",
+      "    .Select(t => new { t.Name, Count = t.Courses.Count() });",
+      "foreach (var t in teachers)",
+      "    Console.WriteLine($\"{t.Name} teaches {t.Count} course(s)\");",
+      "",
+      "public class Teacher",
+      "{",
+      "    public int TeacherId { get; set; }",
+      "    public string Name { get; set; } = \"\";",
+      "    public List<Course> Courses { get; set; } = [];",
+      "}",
+      "",
+      "public class Course",
+      "{",
+      "    public int CourseId { get; set; }",
+      "    public string Title { get; set; } = \"\";",
+      "    public int TeacherId { get; set; }",
+      "    public Teacher Teacher { get; set; } = null!;",
+      "}",
+      "",
+      "public class SchoolContext : DbContext",
+      "{",
+      "    public DbSet<Teacher> Teachers => Set<Teacher>();",
+      "    public DbSet<Course> Courses => Set<Course>();",
+      "",
+      "    protected override void OnConfiguring(DbContextOptionsBuilder o)",
+      "        => o.UseSqlite(\"Data Source=school.db\");",
+      "}"
+    ],
+    "output": [
+      "C# Basics, taught by Ms Rao",
+      "LINQ, taught by Ms Rao",
+      "SQL Joins, taught by Mr Khan",
+      "Mr Khan teaches 1 course(s)",
+      "Ms Rao teaches 2 course(s)"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the Code First approach, and how is it different from Database First?",
+      "a": "In Code First you write the C# classes and EF Core creates and changes the database from them (with migrations). In Database First the database already exists, and EF Core writes the classes from it (scaffolding). Code First suits new projects; Database First suits an existing database that others own.",
+      "interview": true
+    },
+    {
+      "q": "What is a migration, and why use migrations instead of `EnsureCreated()`?",
+      "a": "A migration is a C# file that describes one change to the database (`Up`) and how to undo it (`Down`). `EnsureCreated()` can only create a database from nothing: it does nothing if the database exists, so it can't add a column to a live database without losing data. Migrations change a live database step by step and keep the history in Git.",
+      "interview": true
+    },
+    {
+      "q": "What are the model snapshot and the `__EFMigrationsHistory` table for?",
+      "a": "The model snapshot (in the Migrations folder) is a picture of your classes after the last migration, so `migrations add` can work out what changed. `__EFMigrationsHistory` lives in the database and lists the migrations already applied, so `database update` knows which ones are still pending."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "In the Code First approach, what do you write first?",
+      "options": [
+        "The C# classes, and EF Core creates the tables from them",
+        "The tables in SQL, and EF Core writes the classes",
+        "The screens of the app",
+        "The connection string only"
+      ],
+      "answer": 0,
+      "why": "Code First: the classes are the design. Starting from an existing database is Database First (Module 15).",
+      "topic": "code-first"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "var toys = db.Categories.Single(c => c.Name == \"Toys\");",
+        "var kite = new Product { Name = \"Kite\", Price = 120m };",
+        "toys.Products.Add(kite);",
+        "db.SaveChanges();",
+        "Console.WriteLine(kite.CategoryId);"
+      ],
+      "options": [
+        "5",
+        "0",
+        "11",
+        "1"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Adding the kite to the Toys category's `Products` list is enough: EF Core sets `CategoryId` to the Toys id, 5, when it saves.",
+      "topic": "navigation-properties"
+    },
+    {
+      "q": "Which command creates a new migration after you change your classes?",
+      "options": [
+        "`dotnet ef migrations add AddStudentPhone`",
+        "`dotnet ef database update`",
+        "`dotnet new migration`",
+        "`dotnet run --migrate`"
+      ],
+      "answer": 0,
+      "why": "`migrations add` writes the migration file. `database update` is the separate step that applies it.",
+      "topic": "migrations"
+    },
+    {
+      "q": "What is the `Down` method of a migration for?",
+      "options": [
+        "It undoes the change, so you can go back to the migration before",
+        "It applies the change to the database",
+        "It deletes the whole database",
+        "It downloads the EF Core packages"
+      ],
+      "answer": 0,
+      "why": "`dotnet ef database update <EarlierMigration>` runs the `Down` methods of the newer migrations, in reverse order.",
+      "topic": "changing-the-model"
+    },
+    {
+      "q": "Your app's database already exists, and you added a property to a class. What does `EnsureCreated()` do?",
+      "options": [
+        "Nothing: the database exists, so it doesn't add the new column",
+        "It adds the new column for you",
+        "It deletes the database and creates it again",
+        "It creates a migration"
+      ],
+      "answer": 0,
+      "why": "`EnsureCreated()` only creates a missing database. Changing an existing one is what migrations are for.",
+      "topic": "migrations"
+    },
+    {
+      "q": "Why might a team use `dotnet ef migrations script` instead of `database update` for an important database?",
+      "options": [
+        "A database admin can read and check the SQL before it runs",
+        "Scripts make the app run faster",
+        "`database update` doesn't work on SQL Server",
+        "Scripts don't need the migrations"
+      ],
+      "answer": 0,
+      "why": "A script is plain SQL that can be checked, approved and run at a planned time, which suits important databases.",
+      "topic": "applying-migrations"
+    }
+  ]
+}

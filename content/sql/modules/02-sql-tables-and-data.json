@@ -1,0 +1,296 @@
+{
+  "goals": [
+    "By the end you can create a table with the right data types, change it, and delete it.",
+    "By the end you can add rows with INSERT and read them back with SELECT.",
+    "By the end you can change and remove rows safely with UPDATE and DELETE."
+  ],
+  "topics": [
+    {
+      "slug": "create-alter-drop-table",
+      "what": "A **table** holds one kind of thing, like students or products. `CREATE TABLE` gives it a name and a list of **columns**, each with a data type. `ALTER TABLE` changes it later: `ADD` a column, `ALTER COLUMN` to change one, `DROP COLUMN` to remove one. `DROP TABLE` deletes the table and every row in it.",
+      "analogy": "Drawing the columns of a new register book: Roll No, Name, Date of Birth. Later you might rule one more column, or throw the whole book away.",
+      "code": [
+        "CREATE TABLE Students (     -- a new table called Students",
+        "    StudentId INT,          -- a whole number",
+        "    FullName NVARCHAR(50),  -- text, up to 50 characters",
+        "    BirthDate DATE          -- a date",
+        ");",
+        "ALTER TABLE Students ADD Email NVARCHAR(100);  -- one more column",
+        "SELECT * FROM Students;     -- empty for now: just the headings",
+        "DROP TABLE Students;        -- delete the table and all its rows"
+      ],
+      "output": [
+        "StudentId  FullName  BirthDate  Email",
+        "---------  --------  ---------  -----"
+      ],
+      "why": "Designing tables is the first job in every new app: the columns you choose decide what the app can store."
+    },
+    {
+      "slug": "data-types",
+      "what": "Every column has a **data type** that says what it can hold. The common ones: `INT` for whole numbers, `DECIMAL(8,2)` for exact amounts like money (8 digits, 2 of them after the point), `NVARCHAR(100)` for text of up to 100 characters, `DATE` for a date, `DATETIME2` for a date and time, and `BIT` for yes/no (1 or 0).",
+      "analogy": "The boxes on a paper form: one only takes a date, one only takes digits, one is a tick box.",
+      "code": [
+        "CREATE TABLE Books (",
+        "    BookId    INT,            -- whole number: 1, 2, 3",
+        "    Title     NVARCHAR(100),  -- text in any language",
+        "    Price     DECIMAL(8,2),   -- exact money, up to 999999.99",
+        "    Published DATE,           -- a date, like 2026-01-31",
+        "    InStock   BIT             -- yes (1) or no (0)",
+        ");"
+      ],
+      "output": [
+        "Commands completed successfully."
+      ],
+      "codeNote": "The **N** in `NVARCHAR` means it can store any language, like हिन्दी or 中文. Plain `VARCHAR` only stores basic letters, but uses half the space. Never use `FLOAT` for money: it's an approximate number, so amounts can be off by a tiny fraction.",
+      "why": "The right type keeps bad data out (no letters in a price) and keeps the database small and fast. Always use `DECIMAL` for money."
+    },
+    {
+      "slug": "insert",
+      "what": "`INSERT INTO` adds new rows to a table. Name the table, list the columns you're filling in brackets, then give the `VALUES` in the same order. Text and dates go in single quotes; numbers don't. One INSERT can add several rows: give one pair of brackets per row, separated by commas.",
+      "analogy": "Writing a new line in a register: each detail goes in its own column.",
+      "code": [
+        "INSERT INTO Categories (Name)  -- the table, and the column we fill",
+        "VALUES ('Garden');             -- the value for that column",
+        "INSERT INTO Categories (Name)  -- several rows at once:",
+        "VALUES ('Sports'), ('Music');  -- one pair of brackets per row",
+        "SELECT * FROM Categories       -- see all the rows",
+        "ORDER BY CategoryId;           -- in number order"
+      ],
+      "output": [
+        "(1 row affected)",
+        "(2 rows affected)",
+        "",
+        "CategoryId  Name",
+        "----------  -----------",
+        "1           Stationery",
+        "2           Electronics",
+        "3           Books",
+        "4           Kitchen",
+        "5           Toys",
+        "6           Garden",
+        "7           Sports",
+        "8           Music"
+      ],
+      "codeNote": "We never typed a `CategoryId`: this table numbers new rows by itself (an **identity** column, coming in Module 3). Each INSERT reports how many rows it added.",
+      "why": "Every sign-up form, order and message in an app ends up as an INSERT."
+    },
+    {
+      "slug": "select-statement",
+      "what": "`SELECT` reads data. After `SELECT`, list the columns you want (or `*` for all of them); after `FROM`, name the table. You can work things out from columns, like `Price * 2`, and give a result column a name with `AS`. `SELECT DISTINCT` removes repeated rows from the result.",
+      "analogy": "Asking a shopkeeper, \"Show me the name and price of everything on that shelf.\"",
+      "code": [
+        "SELECT Name,                     -- the columns you want, in order",
+        "       Price,",
+        "       Price * 2 AS PriceForTwo  -- a worked-out column, named with AS",
+        "FROM Products;                   -- the table to read from"
+      ],
+      "output": [
+        "Name              Price    PriceForTwo",
+        "----------------  -------  -----------",
+        "Notebook          60.00    120.00",
+        "Gel Pen           25.00    50.00",
+        "Pencil Box        90.00    180.00",
+        "Wireless Mouse    650.00   1300.00",
+        "USB Cable         199.00   398.00",
+        "Headphones        1499.00  2998.00",
+        "C# for Beginners  450.00   900.00",
+        "SQL Made Simple   399.00   798.00",
+        "Water Bottle      299.00   598.00",
+        "Gift Card         500.00   1000.00"
+      ],
+      "codeNote": "Without `ORDER BY` (Module 4), SQL Server may return rows in any order it likes, so never count on the order. `SELECT *` is handy for a quick look, but real apps list only the columns they need.",
+      "why": "SELECT is the statement you'll write most, every single day: reports, screens and APIs all read data with it."
+    },
+    {
+      "slug": "update-delete",
+      "what": "`UPDATE` changes rows that already exist: `SET` gives the new values and `WHERE` says which rows. `DELETE` removes the rows that match a `WHERE`. **Forget the WHERE, and every row is changed or deleted!** `TRUNCATE TABLE` empties a whole table quickly and restarts its numbering.",
+      "analogy": "Correcting one entry in a register with correction fluid, versus tearing out the page.",
+      "code": [
+        "UPDATE Products                 -- the table to change",
+        "SET Price = 55.00, Stock = 150  -- the new values",
+        "WHERE ProductId = 1;            -- only this row!",
+        "DELETE FROM Categories          -- remove rows...",
+        "WHERE Name = 'Toys';            -- ...only the Toys category",
+        "SELECT Name, Price, Stock FROM Products WHERE ProductId = 1;"
+      ],
+      "output": [
+        "(1 row affected)",
+        "(1 row affected)",
+        "",
+        "Name      Price  Stock",
+        "--------  -----  -----",
+        "Notebook  55.00  150"
+      ],
+      "codeNote": "`TRUNCATE TABLE` can't be used on a table that other tables point to (like Categories, which Products points to); you'll see why in Module 3. A habit worth having: write the `WHERE` first, test it with a SELECT, then turn it into an UPDATE or DELETE.",
+      "why": "Editing a profile is an UPDATE and removing an item from a cart is a DELETE. A missing WHERE is one of the most famous mistakes in IT."
+    }
+  ],
+  "practice": {
+    "title": "A class register",
+    "task": "Build a small Students table, fill it in, correct one student's marks, remove one student, and show what's left.",
+    "steps": [
+      "Create a table `Students` with `StudentId INT`, `FullName NVARCHAR(50)`, `City NVARCHAR(30)` and `Marks INT`.",
+      "Add four students with one INSERT.",
+      "Student 2 was given the wrong marks: change them to 88.",
+      "Student 4 has left: delete them.",
+      "Show every column of the students that are left."
+    ],
+    "expected": [
+      "(4 rows affected)",
+      "(1 row affected)",
+      "(1 row affected)",
+      "",
+      "StudentId  FullName    City    Marks",
+      "---------  ----------  ------  -----",
+      "1          Asha Rao    Pune    72",
+      "2          Ravi Kumar  Delhi   88",
+      "3          Meera Shah  Mumbai  91"
+    ],
+    "hint": "One INSERT with four pairs of brackets: `VALUES (1, 'Asha', 'Pune', 72), (2, ...), ...`. For the change, use `UPDATE Students SET Marks = 88 WHERE StudentId = 2;`.",
+    "solution": [
+      "CREATE TABLE Students (",
+      "    StudentId INT,",
+      "    FullName NVARCHAR(50),",
+      "    City NVARCHAR(30),",
+      "    Marks INT",
+      ");",
+      "",
+      "INSERT INTO Students (StudentId, FullName, City, Marks)",
+      "VALUES (1, 'Asha Rao', 'Pune', 72),",
+      "       (2, 'Ravi Kumar', 'Delhi', 65),",
+      "       (3, 'Meera Shah', 'Mumbai', 91),",
+      "       (4, 'Kabir Das', 'Goa', 58);",
+      "",
+      "UPDATE Students SET Marks = 88 WHERE StudentId = 2;   -- fix the marks",
+      "DELETE FROM Students WHERE StudentId = 4;              -- Kabir has left",
+      "",
+      "SELECT * FROM Students;"
+    ],
+    "output": [
+      "(4 rows affected)",
+      "(1 row affected)",
+      "(1 row affected)",
+      "",
+      "StudentId  FullName    City    Marks",
+      "---------  ----------  ------  -----",
+      "1          Asha Rao    Pune    72",
+      "2          Ravi Kumar  Delhi   88",
+      "3          Meera Shah  Mumbai  91"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between DELETE, TRUNCATE and DROP?",
+      "a": "`DELETE` removes some or all rows (you choose with WHERE) and keeps the table. `TRUNCATE TABLE` removes **all** rows, very quickly, keeps the table and restarts its numbering. `DROP TABLE` deletes the table itself, with its rows and its column list. This is a very common interview question."
+    },
+    {
+      "q": "Why use NVARCHAR for names and DECIMAL for money?",
+      "a": "`NVARCHAR` can store text in any language, so names like ज्योति or José are kept correctly. `DECIMAL` stores exact amounts; `FLOAT` is approximate and can make money totals slightly wrong."
+    },
+    {
+      "q": "What happens if you run `UPDATE Products SET Price = 0;`?",
+      "a": "There's no WHERE, so **every** product gets the price 0. SQL Server doesn't ask \"are you sure?\". Always write and test the WHERE first."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Which data type suits a Price column best?",
+      "options": [
+        "DECIMAL(10,2)",
+        "FLOAT",
+        "NVARCHAR(10)",
+        "INT"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "`DECIMAL` stores exact amounts with a fixed number of digits after the point. `FLOAT` is approximate, `INT` drops the paise, and text can't be added up.",
+      "topic": "data-types"
+    },
+    {
+      "q": "What does this query return?",
+      "code": [
+        "CREATE TABLE Pets (Name NVARCHAR(20), Age INT);",
+        "INSERT INTO Pets (Name, Age) VALUES ('Tommy', 3), ('Moti', 5);",
+        "UPDATE Pets SET Age = Age + 1;",
+        "SELECT Age FROM Pets WHERE Name = 'Moti';"
+      ],
+      "options": [
+        "6",
+        "5",
+        "4",
+        "1"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "The UPDATE has no WHERE, so it adds 1 to **every** pet's age: Tommy becomes 4 and Moti becomes 6.",
+      "topic": "update-delete"
+    },
+    {
+      "q": "What does `DELETE FROM Customers;` do, with no WHERE?",
+      "options": [
+        "Deletes every row, but keeps the table",
+        "Deletes the Customers table itself",
+        "Nothing: DELETE needs a WHERE",
+        "Deletes only the first row"
+      ],
+      "answer": 0,
+      "why": "Without a WHERE, DELETE removes all the rows. The table (its columns) stays, empty. To remove the table itself you'd use DROP TABLE.",
+      "topic": "update-delete"
+    },
+    {
+      "q": "What happens when you run this?",
+      "code": [
+        "CREATE TABLE Pets (Name NVARCHAR(20), Age INT);",
+        "INSERT INTO Pets (Name, Age) VALUES ('Bruno', 'two');"
+      ],
+      "options": [
+        "It fails: 'two' can't be turned into a number",
+        "Bruno's age is stored as 2",
+        "Bruno's age is left empty",
+        "The text 'two' is stored in the Age column"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "`Age` is an `INT` column, so it only accepts whole numbers. SQL Server tries to turn 'two' into a number, can't, and stops with an error. That's the data type protecting your data.",
+      "topic": "data-types"
+    },
+    {
+      "q": "Which statement empties a whole table quickly, keeps the table, and restarts its numbering?",
+      "options": [
+        "TRUNCATE TABLE",
+        "DROP TABLE",
+        "DELETE TABLE",
+        "ALTER TABLE"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "`TRUNCATE TABLE` removes every row in one go. `DROP TABLE` would delete the table itself, and `DELETE TABLE` isn't a real statement.",
+      "topic": "update-delete"
+    },
+    {
+      "q": "Which statement adds a Phone column to an existing Students table?",
+      "options": [
+        "ALTER TABLE Students ADD Phone NVARCHAR(15);",
+        "UPDATE Students ADD Phone NVARCHAR(15);",
+        "INSERT INTO Students COLUMN Phone NVARCHAR(15);",
+        "CREATE COLUMN Phone ON Students;"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "`ALTER TABLE` changes a table's design. UPDATE and INSERT work on rows (the data), not on columns.",
+      "topic": "create-alter-drop-table"
+    },
+    {
+      "q": "What does `Price * 2 AS PriceForTwo` do in a SELECT?",
+      "options": [
+        "Shows a worked-out column called PriceForTwo; the table isn't changed",
+        "Doubles every price stored in the table",
+        "Adds a new column called PriceForTwo to the table",
+        "Shows only the products that cost twice as much"
+      ],
+      "answer": 0,
+      "why": "SELECT only reads. The worked-out value exists in the result, under the name you gave it with AS. To change stored prices you'd need UPDATE.",
+      "topic": "select-statement"
+    }
+  ]
+}

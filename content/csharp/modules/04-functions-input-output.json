@@ -1,0 +1,311 @@
+{
+  "goals": [
+    "By the end you can write your own functions that take parameters and give back a value, and call them as often as you like.",
+    "By the end you can explain call by value and call by reference, and choose between `ref` and `out`.",
+    "By the end you can read what the user types and safely turn it into a number."
+  ],
+  "topics": [
+    {
+      "slug": "functions",
+      "what": "A **function** is a named block of code that does one job. You write it once, then **call** it (run it) by its name whenever you need that job done. You've already been calling ready-made functions like `Console.WriteLine` and `int.Parse`.\n\nIn C#, functions are usually called **methods**. You'll hear both words.",
+      "analogy": "A function is like a recipe card: write it once, and whenever you want that dish, you just say its name.",
+      "code": [
+        "int number = int.Parse(\"42\");          // turns text into a number",
+        "int bigger = Math.Max(number, 50);     // gives back the larger number",
+        "double root = Math.Sqrt(81);           // gives back the square root",
+        "Console.WriteLine($\"{number} {bigger} {root}\");   // print all three"
+      ],
+      "output": [
+        "42 50 9"
+      ],
+      "why": "Functions let you split a big program into small, named jobs that are easy to read, test and reuse."
+    },
+    {
+      "slug": "user-defined-functions",
+      "what": "You can write your own functions. Each one has a **return type** (what it gives back, or `void` for nothing), a **name**, and **parameters** in brackets (the values it needs). Inside, `return` sends the answer back to the code that called it.\n\nIn `Program.cs`, put your functions at the bottom, after the rest of your code.",
+      "analogy": "A juice machine: you put fruit in (the parameters), it does its job, and it hands you back a glass of juice (the return value).",
+      "code": [
+        "int total = Add(5, 7);                 // call the function: total is 12",
+        "Console.WriteLine($\"Total: {total}\");",
+        "Console.WriteLine($\"Again: {Add(100, 1)}\");   // reuse it any time",
+        "",
+        "int Add(int a, int b)                  // gives back an int; needs two ints",
+        "{",
+        "    return a + b;                      // send the answer back",
+        "}"
+      ],
+      "output": [
+        "Total: 12",
+        "Again: 101"
+      ],
+      "why": "When a job lives in one function, there's only one place to fix it if something is wrong, instead of many copies."
+    },
+    {
+      "slug": "call-by-value-and-reference",
+      "what": "Normally C# passes a **copy** of the value into a function. This is **call by value**: changes inside the function don't touch the original variable. If you write `ref` in the function and in the call, C# passes the variable itself. This is **call by reference**: changes inside the function change the original.",
+      "analogy": "Lending a photocopy of your notes vs your actual notebook: scribbles on the copy don't matter, but scribbles in the notebook stay.",
+      "code": [
+        "int score = 10;",
+        "AddBonusToCopy(score);           // passes a copy",
+        "Console.WriteLine(score);        // still 10",
+        "AddBonus(ref score);             // passes the variable itself",
+        "Console.WriteLine(score);        // now 15",
+        "",
+        "void AddBonusToCopy(int s) { s += 5; }   // changes only the copy",
+        "void AddBonus(ref int s) { s += 5; }     // changes the original"
+      ],
+      "output": [
+        "10",
+        "15"
+      ],
+      "why": "Call by value is the safe default. Use `ref` only when a function really must change the caller's variable."
+    },
+    {
+      "slug": "ref-vs-out",
+      "what": "Both `ref` and `out` let a function change the caller's variable. A `ref` variable must already have a value before the call, and the function can use it. An `out` variable doesn't need a value, but the function **must** give it one; it's a way to hand back an extra result.",
+      "analogy": "`ref` is handing over a half-full water bottle to be topped up. `out` is handing over an empty bottle that must come back filled.",
+      "code": [
+        "int coins = 5;                              // ref needs a starting value",
+        "DoubleIt(ref coins);                        // 5 becomes 10",
+        "int number;                                 // out doesn't need one",
+        "bool ok = int.TryParse(\"42\", out number);   // TryParse fills number",
+        "Console.WriteLine($\"{coins} {ok} {number}\");",
+        "",
+        "void DoubleIt(ref int x) { x = x * 2; }"
+      ],
+      "output": [
+        "10 True 42"
+      ],
+      "codeNote": "`int.TryParse` tries to turn text into a number. It returns `true` if it worked, and puts the number in the `out` variable.",
+      "why": "You'll use `out` all the time with `int.TryParse`, the safe way to check whether typed text is really a number."
+    },
+    {
+      "slug": "optional-parameters",
+      "what": "An **optional parameter** has a default value written in the function, like `string greeting = \"Hello\"`. When you call the function, you can leave it out and the default is used, or pass your own value instead. Optional parameters must come after the required ones.",
+      "analogy": "Ordering a coffee: if you don't say a size, you get a regular. You only mention the size when you want something different.",
+      "code": [
+        "Greet(\"Asha\");                    // uses the default greeting",
+        "Greet(\"Ravi\", \"Good morning\");    // gives its own greeting",
+        "",
+        "void Greet(string name, string greeting = \"Hello\")   // greeting: optional",
+        "{",
+        "    Console.WriteLine($\"{greeting}, {name}!\");",
+        "}"
+      ],
+      "output": [
+        "Hello, Asha!",
+        "Good morning, Ravi!"
+      ],
+      "why": "They keep calls short for the usual case and still allow choices, like a bill that has an optional discount."
+    },
+    {
+      "slug": "named-parameters",
+      "what": "Normally you pass values in the same order as the parameters. With **named parameters** you write the parameter's name and a colon, like `nights: 3`. The order then doesn't matter, and the call explains itself. They work nicely with optional parameters: set only the ones you need.",
+      "analogy": "Filling in a form by its labels (Name:, Phone:) instead of guessing which blank line is which.",
+      "code": [
+        "Book(guest: \"Ravi\", nights: 3);                   // clear, no guessing",
+        "Book(nights: 1, guest: \"Asha\", breakfast: true);  // any order works",
+        "",
+        "void Book(string guest, int nights, bool breakfast = false)",
+        "{",
+        "    Console.WriteLine($\"{guest}: {nights} night(s), breakfast {breakfast}\");",
+        "}"
+      ],
+      "output": [
+        "Ravi: 3 night(s), breakfast False",
+        "Asha: 1 night(s), breakfast True"
+      ],
+      "why": "A call like `Book(\"Ravi\", 3, true)` is hard to understand later. Names make the meaning obvious and stop values getting mixed up."
+    },
+    {
+      "slug": "recursion",
+      "what": "**Recursion** is when a function calls itself, each time with a smaller piece of the problem. It must have a **stop condition** (the base case) where it stops calling itself. Without one, it calls itself forever until the program crashes with a \"stack overflow\" error.",
+      "analogy": "Russian nesting dolls: open a doll, find a smaller one inside, and keep going until you reach the tiny doll that doesn't open.",
+      "code": [
+        "Console.WriteLine(Factorial(5));     // 5 x 4 x 3 x 2 x 1 = 120",
+        "",
+        "int Factorial(int n)",
+        "{",
+        "    if (n <= 1) return 1;            // stop condition: the smallest doll",
+        "    return n * Factorial(n - 1);     // call itself with a smaller number",
+        "}"
+      ],
+      "output": [
+        "120"
+      ],
+      "why": "Some problems are nested by nature, like folders inside folders or comments with replies. Recursion handles them neatly."
+    },
+    {
+      "slug": "user-input-and-output",
+      "what": "`Console.ReadLine()` waits until the user types something and presses Enter, then gives you the text. It always gives text, so to get a number, convert it with `int.TryParse`: if the text isn't a number, it returns `false` instead of crashing.\n\nThe `?` in `string?` means the result might be **null** (no value at all), which can happen when there is no keyboard to read from.",
+      "analogy": "Like a shop assistant asking a question and waiting for your answer before doing anything else.",
+      "code": [
+        "Console.Write(\"Your name? \");",
+        "string? name = Console.ReadLine();          // waits for typing + Enter",
+        "Console.Write(\"Your age? \");",
+        "int age;",
+        "if (int.TryParse(Console.ReadLine(), out age))   // was it a number?",
+        "    Console.WriteLine($\"Hi {name}, next year you'll be {age + 1}!\");",
+        "else",
+        "    Console.WriteLine(\"That's not a number.\");"
+      ],
+      "output": [
+        "Your name? {{Asha}}",
+        "Your age? {{20}}",
+        "Hi Asha, next year you'll be 21!"
+      ],
+      "codeNote": "When you press **Run**, the yellow text is what the user types. On your own computer, you type it yourself.",
+      "why": "Input is what makes a program interactive: login screens, menus, quizzes and calculators all start with reading what the user types."
+    }
+  ],
+  "practice": {
+    "title": "Build a mini calculator",
+    "task": "Build a small calculator. Ask the user for two numbers and an operation (+, -, * or /), then show the answer. Put the calculation in its own function.",
+    "steps": [
+      "Ask for the first number with `Console.Write`, read it with `Console.ReadLine()`, and convert it with `double.TryParse` (it works like `int.TryParse`, but for decimal numbers).",
+      "Do the same for the second number. Then ask for the operation and keep it as text.",
+      "Write a function `double Calculate(double x, double y, string? operation)` that uses `switch` to give back the answer.",
+      "Print the answer. If either number wasn't valid, print a friendly message instead."
+    ],
+    "expected": [
+      "First number: {{12}}",
+      "Second number: {{4}}",
+      "Operation (+ - * /): {{*}}",
+      "Answer: 48"
+    ],
+    "hint": "Inside `Calculate`, each `case` can `return` straight away, like `case \"+\": return x + y;`. Then you don't need `break`. Add a `default` that returns 0 for an unknown operation.",
+    "solution": [
+      "// Mini calculator",
+      "Console.Write(\"First number: \");",
+      "double a;",
+      "bool okA = double.TryParse(Console.ReadLine(), out a);",
+      "Console.Write(\"Second number: \");",
+      "double b;",
+      "bool okB = double.TryParse(Console.ReadLine(), out b);",
+      "Console.Write(\"Operation (+ - * /): \");",
+      "string? op = Console.ReadLine();",
+      "",
+      "if (okA && okB)",
+      "    Console.WriteLine($\"Answer: {Calculate(a, b, op)}\");",
+      "else",
+      "    Console.WriteLine(\"Please type numbers only.\");",
+      "",
+      "double Calculate(double x, double y, string? operation)",
+      "{",
+      "    switch (operation)",
+      "    {",
+      "        case \"+\": return x + y;",
+      "        case \"-\": return x - y;",
+      "        case \"*\": return x * y;",
+      "        case \"/\": return x / y;",
+      "        default: return 0;",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "First number: {{12}}",
+      "Second number: {{4}}",
+      "Operation (+ - * /): {{*}}",
+      "Answer: 48"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between `ref` and `out`?",
+      "a": "Both let a function change the caller's variable. A `ref` variable must have a value before the call. An `out` variable doesn't need one, but the function must give it a value before it finishes.",
+      "interview": true
+    },
+    {
+      "q": "What must every recursive function have, and what happens if it's missing?",
+      "a": "A stop condition (base case) where it stops calling itself. Without it, the function keeps calling itself until the program crashes with a stack overflow.",
+      "interview": true
+    },
+    {
+      "q": "Why is `int.TryParse` usually better than `int.Parse` for reading what a user types?",
+      "a": "If the user types something that isn't a number, `int.Parse` stops the program with an error, but `int.TryParse` just returns `false`. Then you can show a friendly message or ask again."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "int score = 10;",
+        "AddBonus(score);",
+        "Console.WriteLine(score);",
+        "",
+        "void AddBonus(int s)",
+        "{",
+        "    s = s + 5;",
+        "}"
+      ],
+      "options": [
+        "10",
+        "15",
+        "5",
+        "0"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "By default C# passes a copy of the value (call by value). The function changes its own copy `s`, not `score`. With `ref` it would print 15.",
+      "topic": "call-by-value-and-reference"
+    },
+    {
+      "q": "What is the main difference between `ref` and `out`?",
+      "options": [
+        "A `ref` variable must already have a value; an `out` parameter must be given a value inside the function",
+        "`out` is faster than `ref`",
+        "`ref` only works with text, and `out` only with numbers",
+        "A function can't change an `out` parameter"
+      ],
+      "answer": 0,
+      "why": "`ref` is like topping up a bottle that already has something in it. `out` is like filling an empty one: the function promises to put a value in.",
+      "topic": "ref-vs-out"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "Greet(\"Asha\");",
+        "Greet(\"Ravi\", \"Good morning\");",
+        "",
+        "void Greet(string name, string greeting = \"Hello\")",
+        "{",
+        "    Console.WriteLine($\"{greeting}, {name}!\");",
+        "}"
+      ],
+      "options": [
+        "Hello, Asha!\nGood morning, Ravi!",
+        "Hello, Asha!\nHello, Ravi!",
+        "Good morning, Asha!\nGood morning, Ravi!",
+        "Hello, Asha!"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`greeting` is optional: when you leave it out, it uses its default value \"Hello\". When you pass a value, yours is used instead.",
+      "topic": "optional-parameters"
+    },
+    {
+      "q": "Why does every recursive function need a base case?",
+      "options": [
+        "It's the condition that stops the function calling itself; without it, the calls never end and the program crashes",
+        "It makes the function run faster",
+        "It's where the function's parameters are written",
+        "A function can't return a value without one"
+      ],
+      "answer": 0,
+      "why": "Like the smallest Russian doll, the base case is where the opening stops. Without it, the function keeps calling itself until the program runs out of room and crashes.",
+      "topic": "recursion"
+    },
+    {
+      "q": "Why is `int.TryParse` safer than `int.Parse` for what a user types?",
+      "options": [
+        "For text like \"abc\", `TryParse` returns `false` instead of stopping the program with an error",
+        "`TryParse` can also read decimals like 3.5",
+        "`TryParse` asks the user again automatically",
+        "`int.Parse` can't read what `Console.ReadLine` returns"
+      ],
+      "answer": 0,
+      "why": "Users type all sorts of things. `TryParse` tells you whether it worked (`true` or `false`) and gives you the number through `out`, so you can show a friendly message instead of crashing.",
+      "topic": "user-input-and-output"
+    }
+  ]
+}

@@ -1,0 +1,554 @@
+{
+  "goals": [
+    "By the end you can calculate, compare and combine tests in a WHERE, including IN, BETWEEN and LIKE.",
+    "By the end you can handle missing values (NULL) correctly, and use a subquery with IN, ALL, ANY and EXISTS.",
+    "By the end you can combine the results of two queries with UNION, INTERSECT and EXCEPT."
+  ],
+  "topics": [
+    {
+      "slug": "assignment-operator",
+      "what": "In SQL, `=` has two jobs: in a WHERE it compares, and in `SET` it **assigns** (puts a value in). You can assign to a **variable**: a named box for one value, made with `DECLARE`. Variable names start with `@`. `SET @x = …` changes it, and `+=` adds to what's already there.",
+      "analogy": "A sticky note with a label: you write a number on it, then cross it out and write a new one.",
+      "code": [
+        "DECLARE @Discount DECIMAL(5,2) = 10.00;  -- a variable, starting at 10",
+        "SET @Discount += 5;                      -- add 5: now it's 15",
+        "SELECT Name,",
+        "       Price - @Discount AS SalePrice    -- use it in a query",
+        "FROM Products",
+        "WHERE ProductId = 1;"
+      ],
+      "output": [
+        "Name      SalePrice",
+        "--------  ---------",
+        "Notebook  45.00"
+      ],
+      "codeNote": "`SET Price = Price * 1.1` in an UPDATE uses the same assignment `=`. Variables live only while the script runs; Module 9 does much more with them.",
+      "why": "Variables hold values that a script uses again and again, like a discount, a date range or the ID of a new row."
+    },
+    {
+      "slug": "arithmetic-operators",
+      "what": "SQL does maths with `+` `-` `*` `/` and `%` (the remainder after dividing). Careful: when both numbers are whole numbers (`INT`), `/` gives a whole number and throws the rest away. Make one of them a decimal to get the exact answer.",
+      "analogy": "Sharing 7 sweets between 2 children: each gets 3, and 1 is left over.",
+      "code": [
+        "SELECT 7 + 2   AS Plus,       -- 9",
+        "       7 - 2   AS Minus,      -- 5",
+        "       7 * 2   AS Times,      -- 14",
+        "       7 / 2   AS Divide,     -- 3: whole numbers give a whole answer",
+        "       7 % 2   AS Remainder,  -- 1: what's left over",
+        "       7 / 2.0 AS Exact;      -- 3.500000: a decimal makes it exact"
+      ],
+      "output": [
+        "Plus  Minus  Times  Divide  Remainder  Exact",
+        "----  -----  -----  ------  ---------  --------",
+        "9     5      14     3       1          3.500000"
+      ],
+      "codeNote": "`+` also joins text: `'Asha' + ' ' + 'Rao'` gives `Asha Rao`.",
+      "why": "Totals, discounts, taxes and averages are all arithmetic, and the whole-number division trap catches many beginners."
+    },
+    {
+      "slug": "comparison-operators",
+      "what": "Comparison operators test two values and give true or false: `=` equal, `<>` (or `!=`) not equal, `<` less, `>` more, `<=` less or equal, `>=` more or equal. They work on numbers, on text (in alphabetical order) and on dates (earlier is smaller).",
+      "analogy": "A height bar at a theme park ride: \"You must be at least 120 cm\" is `Height >= 120`.",
+      "code": [
+        "SELECT Name, HireDate",
+        "FROM Employees",
+        "WHERE HireDate >= '2023-01-01'  -- hired in 2023 or later",
+        "ORDER BY HireDate;",
+        "",
+        "SELECT OrderId, Status",
+        "FROM Orders",
+        "WHERE Status <> 'Delivered';    -- every order not yet delivered"
+      ],
+      "output": [
+        "Name          HireDate",
+        "------------  ----------",
+        "Divya Pillai  2023-03-13",
+        "Karan Joshi   2024-07-01",
+        "Pooja Reddy   2025-02-03",
+        "",
+        "OrderId  Status",
+        "-------  ---------",
+        "6        Cancelled",
+        "7        Shipped",
+        "8        Shipped",
+        "9        Pending",
+        "10       Pending"
+      ],
+      "why": "Every filter in every app (\"orders after 1 March\", \"price under 500\", \"status not Cancelled\") is a comparison."
+    },
+    {
+      "slug": "null-values",
+      "what": "`NULL` means **no value**, or unknown. It isn't 0 and it isn't empty text. Anything compared with NULL gives \"unknown\", so `City = NULL` is never true. Use `IS NULL` or `IS NOT NULL` instead. `ISNULL(value, stand-in)` shows a stand-in when the value is missing.",
+      "analogy": "A blank box on a form. A blank \"phone number\" doesn't mean the phone number is 0; it means nobody wrote it down.",
+      "code": [
+        "SELECT Name, City FROM Customers",
+        "WHERE City = NULL;   -- finds nothing: NULL is never equal to anything",
+        "SELECT Name, City FROM Customers",
+        "WHERE City IS NULL;  -- the right way: Kabir has no city",
+        "SELECT Name, ISNULL(Email, 'no email') AS Email  -- a stand-in",
+        "FROM Customers",
+        "WHERE Email IS NULL;"
+      ],
+      "output": [
+        "Name  City",
+        "----  ----",
+        "",
+        "Name       City",
+        "---------  ----",
+        "Kabir Das  NULL",
+        "",
+        "Name        Email",
+        "----------  --------",
+        "Meera Shah  no email"
+      ],
+      "codeNote": "Aggregates skip NULLs: `COUNT(*)` counts all 8 customers, but `COUNT(Email)` counts only the 7 who have an email. `COALESCE(a, b, c)` works like ISNULL but takes any number of values and gives the first one that isn't NULL.",
+      "why": "Real data always has gaps. Forgetting about NULL gives wrong counts and missing rows, and it's a favourite interview topic."
+    },
+    {
+      "slug": "logical-operators",
+      "what": "`AND` needs both tests to be true; `OR` needs at least one; `NOT` turns true into false. SQL works out `AND` before `OR`, just as maths does `*` before `+`, so use brackets to make your meaning clear.",
+      "analogy": "\"I'll take a job in Mumbai or Delhi, but not night shifts\": `(City = 'Mumbai' OR City = 'Delhi') AND NOT Shift = 'Night'`.",
+      "code": [
+        "SELECT Name, City",
+        "FROM Customers",
+        "WHERE (City = 'Mumbai' OR City = 'Delhi')  -- either city...",
+        "  AND NOT Name = 'Ravi Kumar'              -- ...but not Ravi",
+        "ORDER BY Name;"
+      ],
+      "output": [
+        "Name         City",
+        "-----------  ------",
+        "Arjun Singh  Mumbai",
+        "Asha Rao     Mumbai",
+        "Neha Gupta   Delhi"
+      ],
+      "codeNote": "Try removing the brackets. Then SQL reads it as `City = 'Mumbai' OR (City = 'Delhi' AND NOT Name = 'Ravi Kumar')`, which happens to give the same rows here, but only by luck. Brackets make sure.",
+      "why": "Real filters have several conditions, and a missing bracket is a classic bug that quietly returns the wrong rows."
+    },
+    {
+      "slug": "in-between-like",
+      "what": "`IN (…)` matches any value in a list. `BETWEEN a AND b` matches a range, **including** both ends. `LIKE` matches a text pattern: `%` stands for any number of characters and `_` for exactly one. So `'A%'` means \"starts with A\".",
+      "analogy": "IN is a guest list, BETWEEN is an age range on a ticket, and LIKE is a search box.",
+      "code": [
+        "SELECT Name FROM Products",
+        "WHERE CategoryId IN (1, 3);       -- category 1 or 3",
+        "SELECT Name, Price FROM Products",
+        "WHERE Price BETWEEN 199 AND 450;  -- 199 to 450, both included",
+        "SELECT Name FROM Customers",
+        "WHERE Name LIKE 'A%';             -- names that start with A"
+      ],
+      "output": [
+        "Name",
+        "----------------",
+        "Notebook",
+        "Gel Pen",
+        "Pencil Box",
+        "C# for Beginners",
+        "SQL Made Simple",
+        "",
+        "Name              Price",
+        "----------------  ------",
+        "USB Cable         199.00",
+        "C# for Beginners  450.00",
+        "SQL Made Simple   399.00",
+        "Water Bottle      299.00",
+        "",
+        "Name",
+        "-----------",
+        "Asha Rao",
+        "Arjun Singh"
+      ],
+      "why": "Search boxes use LIKE, date and price filters use BETWEEN, and \"any of these statuses\" uses IN."
+    },
+    {
+      "slug": "subqueries",
+      "what": "A **subquery** is a query inside another query, in brackets. SQL Server runs the inner one and uses its answer in the outer one. An inner query that gives one value can be compared with `>` or `=`; one that gives a list can be used with `IN` or `NOT IN`.",
+      "analogy": "\"Show me the students who scored above the class average\": first you work out the average, then you use it.",
+      "code": [
+        "SELECT Name, Price",
+        "FROM Products",
+        "WHERE Price > (SELECT AVG(Price) FROM Products)  -- above average",
+        "ORDER BY Price DESC;",
+        "",
+        "SELECT Name FROM Customers                       -- customers who",
+        "WHERE CustomerId NOT IN (SELECT CustomerId FROM Orders);  -- never ordered"
+      ],
+      "output": [
+        "Name              Price",
+        "----------------  -------",
+        "Headphones        1499.00",
+        "Wireless Mouse    650.00",
+        "Gift Card         500.00",
+        "C# for Beginners  450.00",
+        "",
+        "Name",
+        "-----------",
+        "Kabir Das",
+        "Sameer Khan"
+      ],
+      "codeNote": "Careful with `NOT IN`: if the inner list holds even one NULL, NOT IN finds nothing at all. `NOT EXISTS` (later in this module) doesn't have that problem.",
+      "why": "Subqueries answer two-step questions in one go, and the next four operators all use them."
+    },
+    {
+      "slug": "all-operator",
+      "what": "`> ALL (subquery)` is true when a value is bigger than **every** value the subquery returns. `< ALL` means smaller than every one. It's the same as comparing with the biggest (or smallest) value in the list.",
+      "analogy": "To win a race, your time must be better than **all** the other runners' times.",
+      "code": [
+        "SELECT Name, Price",
+        "FROM Products",
+        "WHERE Price > ALL (SELECT Price FROM Products",
+        "                   WHERE CategoryId = 3)  -- dearer than EVERY book",
+        "ORDER BY Price DESC;"
+      ],
+      "output": [
+        "Name            Price",
+        "--------------  -------",
+        "Headphones      1499.00",
+        "Wireless Mouse  650.00",
+        "Gift Card       500.00"
+      ],
+      "codeNote": "The books cost 450.00 and 399.00, so `> ALL` means more than 450.00. It's the same as `> (SELECT MAX(Price) …)`.",
+      "why": "ALL answers \"more than every one of them\" questions, though many developers write the same thing with MAX or MIN."
+    },
+    {
+      "slug": "any-operator",
+      "what": "`> ANY (subquery)` is true when a value is bigger than **at least one** value the subquery returns. `= ANY` means equal to one of them, exactly like `IN`.",
+      "analogy": "To get a seat on a train, your ticket only has to beat **any** one person in the waiting list, not all of them.",
+      "code": [
+        "SELECT Name, Price",
+        "FROM Products",
+        "WHERE Price > ANY (SELECT Price FROM Products",
+        "                   WHERE CategoryId = 3)  -- dearer than SOME book",
+        "ORDER BY Price DESC;"
+      ],
+      "output": [
+        "Name              Price",
+        "----------------  -------",
+        "Headphones        1499.00",
+        "Wireless Mouse    650.00",
+        "Gift Card         500.00",
+        "C# for Beginners  450.00"
+      ],
+      "codeNote": "Same subquery as the ALL example (450.00 and 399.00), but `> ANY` only needs to beat the cheapest book, 399.00. So C# for Beginners (450.00) is in the list this time.",
+      "why": "ANY answers \"more than at least one of them\" questions, and seeing it beside ALL makes both easy to remember."
+    },
+    {
+      "slug": "some-operator",
+      "what": "`SOME` is just another name for `ANY`: they work exactly the same way. `= SOME (subquery)` is true when the value equals at least one value in the list, which is the same as `IN`.",
+      "analogy": "\"Some\" and \"any\" in everyday English: \"Is there some milk?\" and \"Is there any milk?\" ask the same thing.",
+      "code": [
+        "SELECT Name",
+        "FROM Products",
+        "WHERE ProductId = SOME (SELECT ProductId",
+        "                        FROM OrderItems",
+        "                        WHERE OrderId = 7);  -- what's in order 7?"
+      ],
+      "output": [
+        "Name",
+        "---------",
+        "Notebook",
+        "USB Cable"
+      ],
+      "codeNote": "This gives the same result as `WHERE ProductId IN (SELECT …)`. Most developers use IN; SOME exists because the SQL standard has it.",
+      "why": "You'll meet SOME in other people's code and in interviews (\"what's the difference between ANY and SOME?\": none)."
+    },
+    {
+      "slug": "exists-operator",
+      "what": "`EXISTS (subquery)` is true when the subquery returns at least one row; SQL Server stops looking as soon as it finds one. The subquery usually refers to the outer row, so it runs once per row. `AS c` gives a table a short nickname, to keep the query readable.",
+      "analogy": "Asking \"Is there at least one pending parcel for this house?\" for each house on the street. You stop checking a house as soon as you find one.",
+      "code": [
+        "SELECT Name FROM Customers AS c          -- c: short name",
+        "WHERE EXISTS (SELECT 1 FROM Orders AS o  -- is there an order...",
+        "              WHERE o.CustomerId = c.CustomerId  -- ...for them",
+        "                AND o.Status = 'Pending');       -- ...still pending?"
+      ],
+      "output": [
+        "Name",
+        "-----------",
+        "Asha Rao",
+        "Arjun Singh"
+      ],
+      "codeNote": "`SELECT 1` inside EXISTS is a habit: EXISTS only cares **whether** a row exists, not what's in it. `NOT EXISTS` finds rows with no match, and it's the safe choice when NULLs are around.",
+      "why": "EXISTS is the clearest and often fastest way to ask \"does this customer have any …?\"."
+    },
+    {
+      "slug": "union",
+      "what": "`UNION` stacks the results of two queries into one list and removes repeated rows. `UNION ALL` keeps every row, repeats included, and is faster because it doesn't check. Both queries must have the same number of columns, with matching types. ORDER BY goes once, at the very end.",
+      "analogy": "Combining two guest lists for a party: UNION crosses out the names that appear twice; UNION ALL just staples the lists together.",
+      "code": [
+        "SELECT ProductId FROM OrderItems WHERE OrderId = 1  -- products 1, 2",
+        "UNION ALL                                           -- keep everything",
+        "SELECT ProductId FROM OrderItems WHERE OrderId = 7  -- products 1, 5",
+        "ORDER BY ProductId;",
+        "",
+        "SELECT ProductId FROM OrderItems WHERE OrderId = 1",
+        "UNION                                               -- remove repeats",
+        "SELECT ProductId FROM OrderItems WHERE OrderId = 7",
+        "ORDER BY ProductId;"
+      ],
+      "output": [
+        "ProductId",
+        "---------",
+        "1",
+        "1",
+        "2",
+        "5",
+        "",
+        "ProductId",
+        "---------",
+        "1",
+        "2",
+        "5"
+      ],
+      "why": "Reports often merge similar data from two places, like this year's and last year's orders. Use UNION ALL when you know there are no repeats: it's quicker."
+    },
+    {
+      "slug": "except",
+      "what": "`EXCEPT` returns the rows of the first query that are **not** in the second one, without repeats. The order of the two queries matters: A EXCEPT B is not the same as B EXCEPT A.",
+      "analogy": "Your class list, minus the students who handed in homework, leaves the ones you need to chase.",
+      "code": [
+        "SELECT CustomerId FROM Customers  -- every customer...",
+        "EXCEPT                            -- ...minus...",
+        "SELECT CustomerId FROM Orders;    -- ...those who ordered"
+      ],
+      "output": [
+        "CustomerId",
+        "----------",
+        "6",
+        "8"
+      ],
+      "why": "\"Who hasn't …?\" questions are everywhere: customers who never ordered, products never sold, students who didn't attend."
+    },
+    {
+      "slug": "intersect",
+      "what": "`INTERSECT` returns only the rows that are in **both** queries' results, without repeats.",
+      "analogy": "Two friends compare the films they've seen. The ones on both lists are the films they can talk about together.",
+      "code": [
+        "SELECT CustomerId FROM Orders WHERE Status = 'Delivered'",
+        "INTERSECT                     -- in both lists",
+        "SELECT CustomerId FROM Orders WHERE Status = 'Pending';"
+      ],
+      "output": [
+        "CustomerId",
+        "----------",
+        "1",
+        "4"
+      ],
+      "codeNote": "This finds the customers who have a delivered order **and** a pending one: customers 1 and 4.",
+      "why": "INTERSECT answers \"which ones are in both?\", like customers who bought from two different categories."
+    },
+    {
+      "slug": "set-operators-compared",
+      "what": "Take two lists, A and B. `UNION` gives everything in A or B (no repeats); `UNION ALL` gives everything, repeats too. `INTERSECT` gives only what's in both. `EXCEPT` gives what's in A but not in B. The rules for all of them: the same number of columns, matching types, column names from the first query, and one ORDER BY at the end.",
+      "analogy": "Two circles that overlap: UNION is both circles, INTERSECT is the overlap, and EXCEPT is the part of the first circle outside the overlap.",
+      "code": [
+        "-- A: customers with a delivered order (1, 2, 3, 4)",
+        "-- B: customers who live in Mumbai (1, 4)",
+        "SELECT CustomerId FROM Orders WHERE Status = 'Delivered'",
+        "INTERSECT                      -- in both A and B",
+        "SELECT CustomerId FROM Customers WHERE City = 'Mumbai';",
+        "",
+        "SELECT CustomerId FROM Orders WHERE Status = 'Delivered'",
+        "EXCEPT                         -- in A but not in B",
+        "SELECT CustomerId FROM Customers WHERE City = 'Mumbai';"
+      ],
+      "output": [
+        "CustomerId",
+        "----------",
+        "1",
+        "4",
+        "",
+        "CustomerId",
+        "----------",
+        "2",
+        "3"
+      ],
+      "codeNote": "With UNION you'd get 1, 2, 3 and 4: every customer in A or B, each once.",
+      "why": "Choosing the right one turns a tricky question into two simple queries, and \"UNION vs UNION ALL\" is asked in almost every SQL interview."
+    }
+  ],
+  "practice": {
+    "title": "Who should we email?",
+    "task": "The shop wants to email customers who live in Mumbai, Delhi or Pune, who have an email address, and who have **no** order still waiting (Pending). Show their name, email and city, sorted by name.",
+    "steps": [
+      "Start with `SELECT Name, Email, City FROM Customers`.",
+      "Keep only the three cities, using `IN`.",
+      "Leave out customers whose email is missing.",
+      "Leave out customers who have a pending order, using a subquery on `Orders`.",
+      "Sort by name."
+    ],
+    "expected": [
+      "Name        Email             City",
+      "----------  ----------------  -----",
+      "Neha Gupta  neha@example.com  Delhi",
+      "Ravi Kumar  ravi@example.com  Delhi"
+    ],
+    "hint": "Join the three tests with `AND`. For the last one: `CustomerId NOT IN (SELECT CustomerId FROM Orders WHERE Status = 'Pending')`. For the email test, remember: `= NULL` never works.",
+    "solution": [
+      "SELECT Name, Email, City",
+      "FROM Customers",
+      "WHERE City IN ('Mumbai', 'Delhi', 'Pune')  -- one of these cities",
+      "  AND Email IS NOT NULL                    -- we can email them",
+      "  AND CustomerId NOT IN (SELECT CustomerId -- no pending order",
+      "                         FROM Orders",
+      "                         WHERE Status = 'Pending')",
+      "ORDER BY Name;"
+    ],
+    "output": [
+      "Name        Email             City",
+      "----------  ----------------  -----",
+      "Neha Gupta  neha@example.com  Delhi",
+      "Ravi Kumar  ravi@example.com  Delhi"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "Why does `WHERE City = NULL` find nothing, and what should you write instead?",
+      "a": "NULL means \"unknown\", and comparing anything with an unknown gives unknown, never true. So no row passes. Write `WHERE City IS NULL` (or `IS NOT NULL`)."
+    },
+    {
+      "q": "What is the difference between UNION and UNION ALL?",
+      "a": "UNION removes repeated rows from the combined result; UNION ALL keeps them all. UNION ALL is faster because it skips the checking, so use it when repeats are impossible or wanted. A very common interview question."
+    },
+    {
+      "q": "When is NOT EXISTS safer than NOT IN?",
+      "a": "When the inner query can return a NULL. Then `NOT IN` finds nothing at all, because no value can be proven \"not equal\" to an unknown. `NOT EXISTS` only checks whether a matching row exists, so NULLs don't upset it."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this query return?",
+      "code": [
+        "SELECT 10 / 4 AS A, 10 % 4 AS B;"
+      ],
+      "options": [
+        "2, 2",
+        "2.5, 2",
+        "2.5, 0.5",
+        "3, 2"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "10 and 4 are whole numbers, so 10 / 4 gives the whole number 2 (the .5 is thrown away). 10 % 4 is the remainder: 4 goes into 10 twice, leaving 2.",
+      "topic": "arithmetic-operators"
+    },
+    {
+      "q": "ShopDB has 8 customers. Two live in Mumbai and one has no city (NULL). What does this return?",
+      "code": [
+        "SELECT COUNT(*) FROM Customers WHERE City <> 'Mumbai';"
+      ],
+      "options": [
+        "5",
+        "6",
+        "8",
+        "2"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Six customers aren't in Mumbai, but Kabir's city is NULL, and `NULL <> 'Mumbai'` is unknown, not true. So his row is left out too, leaving 5.",
+      "topic": "null-values"
+    },
+    {
+      "q": "What does this query return?",
+      "code": [
+        "SELECT COUNT(*) FROM Products",
+        "WHERE Price BETWEEN 60 AND 90;"
+      ],
+      "options": [
+        "2",
+        "0",
+        "1",
+        "3"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "BETWEEN includes both ends, so the Notebook (60.00) and the Pencil Box (90.00) both count.",
+      "topic": "in-between-like"
+    },
+    {
+      "q": "What does this query return?",
+      "code": [
+        "SELECT Name FROM Customers",
+        "WHERE Name LIKE '_a%'",
+        "ORDER BY Name;"
+      ],
+      "options": [
+        "Kabir Das\nRavi Kumar\nSameer Khan",
+        "Asha Rao\nArjun Singh",
+        "Kabir Das\nRavi Kumar\nSameer Khan\nNeha Gupta",
+        "Nothing: names can't start with _"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`_` matches exactly one character, so `'_a%'` means \"any first letter, then a, then anything\". Kabir, Ravi and Sameer all have a as their second letter.",
+      "topic": "in-between-like"
+    },
+    {
+      "q": "Sales has 3 employees; IT has 3, and only one of them earns more than 60000. What does this return?",
+      "code": [
+        "SELECT COUNT(*) FROM Employees",
+        "WHERE Department = 'Sales'",
+        "   OR Department = 'IT' AND Salary > 60000;"
+      ],
+      "options": [
+        "4",
+        "1",
+        "6",
+        "2"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "AND is worked out before OR, so this means `Sales OR (IT AND Salary > 60000)`: all 3 Sales people plus 1 IT lead.",
+      "topic": "logical-operators"
+    },
+    {
+      "q": "What does this query return?",
+      "code": [
+        "SELECT City FROM Customers WHERE City = 'Delhi'",
+        "UNION",
+        "SELECT City FROM Customers WHERE City = 'Delhi';"
+      ],
+      "options": [
+        "Delhi",
+        "Delhi\nDelhi",
+        "Delhi\nDelhi\nDelhi\nDelhi",
+        "Nothing: the two queries are the same"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Each query returns Delhi twice (Ravi and Neha). UNION removes every repeat, so just one Delhi is left. UNION ALL would show all four.",
+      "topic": "union"
+    },
+    {
+      "q": "Which operator returns the rows of the first query that are not in the second?",
+      "options": [
+        "EXCEPT",
+        "INTERSECT",
+        "UNION",
+        "UNION ALL"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "EXCEPT takes the first list and removes anything that's also in the second. INTERSECT keeps only what's in both.",
+      "topic": "set-operators-compared"
+    },
+    {
+      "q": "What happens when you run this?",
+      "code": [
+        "SELECT Name, Price FROM Products",
+        "UNION",
+        "SELECT Name FROM Customers;"
+      ],
+      "options": [
+        "It fails: both queries must have the same number of columns",
+        "Customers get an empty Price",
+        "It shows only the product names",
+        "It shows the products, then the customers"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "UNION stacks rows on top of each other, so every row needs the same columns. The first query has two columns and the second has one.",
+      "topic": "set-operators-compared"
+    }
+  ]
+}

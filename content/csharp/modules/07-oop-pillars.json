@@ -1,0 +1,438 @@
+{
+  "goals": [
+    "By the end you can protect data with encapsulation and hide complexity with abstraction.",
+    "By the end you can build families of classes with inheritance, and choose between IS-A and HAS-A.",
+    "By the end you can explain and use abstract classes and interfaces, and say how C# handles multiple inheritance."
+  ],
+  "topics": [
+    {
+      "slug": "encapsulation",
+      "what": "**Encapsulation** means keeping an object's data and the code that works on it together inside the class, with the data hidden behind `private`. Outside code must go through public methods or properties, so the class can check every change and keep itself in a valid state. You've already done this in Module 6 with private fields and properties.",
+      "analogy": "A medicine capsule: the medicine is sealed inside, and you only ever handle the outside.",
+      "code": [
+        "var t = new Thermostat();",
+        "t.SetTemperature(22);              // allowed: passes the rule",
+        "t.SetTemperature(90);              // refused: outside the safe range",
+        "Console.WriteLine(t.Temperature);  // 22",
+        "",
+        "class Thermostat",
+        "{",
+        "    public int Temperature { get; private set; } = 20; // read-only outside",
+        "    public void SetTemperature(int value)",
+        "    {",
+        "        if (value >= 10 && value <= 30) Temperature = value;",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "22"
+      ],
+      "why": "Encapsulation stops other code from putting objects into impossible states, like a negative stock count or a 90° living room."
+    },
+    {
+      "slug": "abstraction",
+      "what": "**Abstraction** means showing only what someone needs to use a thing, and hiding how it works inside. The class offers a few simple public methods, and all the complicated steps stay private. Encapsulation protects the **data**; abstraction hides the **complexity**.",
+      "analogy": "Driving a car: you use the steering wheel and pedals without needing to know how the engine burns fuel.",
+      "code": [
+        "var machine = new CoffeeMachine();",
+        "machine.MakeCoffee();                // one simple button",
+        "",
+        "class CoffeeMachine",
+        "{",
+        "    // the simple outside: one public method",
+        "    public void MakeCoffee() { HeatWater(); Grind(); Brew(); }",
+        "    // the complicated inside: hidden steps",
+        "    private void HeatWater() { Console.WriteLine(\"Heating water...\"); }",
+        "    private void Grind() { Console.WriteLine(\"Grinding beans...\"); }",
+        "    private void Brew() { Console.WriteLine(\"Coffee ready!\"); }",
+        "}"
+      ],
+      "output": [
+        "Heating water...",
+        "Grinding beans...",
+        "Coffee ready!"
+      ],
+      "why": "Good abstraction makes a class easy to use correctly: other developers call `MakeCoffee()` and never need to read its insides."
+    },
+    {
+      "slug": "inheritance",
+      "what": "**Inheritance** lets a new class take everything another class has, then add its own extras. The original is the **parent** (base class) and the new one is the **child** (derived class); you write `class Dog : Animal`. The child gets the parent's public and protected members for free, so shared code is written only once.",
+      "analogy": "Children inherit things from their parents, like eye colour, and then have their own talents too.",
+      "code": [
+        "var d = new Dog();",
+        "d.Name = \"Bruno\";",
+        "d.Eat();                            // inherited from Animal",
+        "d.Bark();                           // Dog's own extra",
+        "",
+        "class Animal",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    public void Eat() { Console.WriteLine($\"{Name} is eating.\"); }",
+        "}",
+        "class Dog : Animal                  // Dog inherits from Animal",
+        "{",
+        "    public void Bark() { Console.WriteLine($\"{Name} says woof!\"); }",
+        "}"
+      ],
+      "output": [
+        "Bruno is eating.",
+        "Bruno says woof!"
+      ],
+      "why": "Inheritance removes copy-paste: shared code lives in one parent class, and every child gets it, including any future fixes."
+    },
+    {
+      "slug": "types-of-inheritance",
+      "what": "**Single**: one child, one parent. **Multilevel**: a chain, where a child is also a parent (`Animal → Dog → Puppy`). **Hierarchical**: several children share one parent (`Dog` and `Cat` both come from `Animal`). C# does **not** let a class have two parent classes; interfaces give you that benefit instead (later in this module).",
+      "analogy": "A family tree: grandparent → parent → child is multilevel; brothers and sisters sharing a parent is hierarchical.",
+      "code": [
+        "var p = new Puppy();",
+        "p.Breathe();                 // from Animal, the grandparent",
+        "p.Bark();                    // from Dog, the parent",
+        "p.Play();                    // Puppy's own",
+        "",
+        "class Animal { public void Breathe() { Console.WriteLine(\"Breathing\"); } }",
+        "class Dog : Animal { public void Bark() { Console.WriteLine(\"Woof\"); } }",
+        "class Puppy : Dog { public void Play() { Console.WriteLine(\"Playing\"); } }",
+        "class Cat : Animal { }       // Dog and Cat share a parent: hierarchical"
+      ],
+      "output": [
+        "Breathing",
+        "Woof",
+        "Playing"
+      ],
+      "why": "Recognising these shapes helps you design sensible class families, and explain your design in interviews."
+    },
+    {
+      "slug": "inheritance-in-real-apps",
+      "what": "Real apps use inheritance to share common data and rules. For example, every employee has a name, but only managers have a team. Put the shared parts in a base class, and let the child's constructor pass values up to it with `: base(...)`. Keep each child class small: only what makes it different.",
+      "analogy": "A company's standard employment contract, with one extra page added for managers.",
+      "code": [
+        "var m = new Manager(\"Asha\", 5);",
+        "Console.WriteLine($\"{m.Name} leads a team of {m.TeamSize}\");",
+        "",
+        "class Employee",
+        "{",
+        "    public string Name { get; }",
+        "    public Employee(string name) { Name = name; }",
+        "}",
+        "class Manager : Employee",
+        "{",
+        "    public int TeamSize { get; }",
+        "    // : base(name) passes the name up to Employee's constructor",
+        "    public Manager(string name, int team) : base(name) { TeamSize = team; }",
+        "}"
+      ],
+      "output": [
+        "Asha leads a team of 5"
+      ],
+      "why": "Base classes for shared data and rules are everywhere in real .NET code, such as a base class that every saved record or every web page uses."
+    },
+    {
+      "slug": "is-a-and-has-a",
+      "what": "**IS-A** means inheritance: a Car **is a** Vehicle, so `class Car : Vehicle`. **HAS-A** (also called composition) means one object holds another as a property: a Car **has an** Engine. Use inheritance only when IS-A is truly correct; otherwise use HAS-A, which is more flexible.",
+      "analogy": "A manager is an employee (IS-A), and a manager has a laptop (HAS-A). It would be silly to say a manager is a laptop.",
+      "code": [
+        "var car = new Car();",
+        "Console.WriteLine(car.Wheels);       // 4: a Car IS-A Vehicle",
+        "car.Engine.Start();                  // a Car HAS-A Engine",
+        "",
+        "class Vehicle { public int Wheels { get; } = 4; }",
+        "class Engine { public void Start() { Console.WriteLine(\"Vroom!\"); } }",
+        "class Car : Vehicle                                  // IS-A",
+        "{",
+        "    public Engine Engine { get; } = new Engine();    // HAS-A",
+        "}"
+      ],
+      "output": [
+        "4",
+        "Vroom!"
+      ],
+      "why": "Choosing HAS-A instead of forcing inheritance keeps designs simple. \"Prefer composition over inheritance\" is common advice in real teams."
+    },
+    {
+      "slug": "generalization-and-specialization",
+      "what": "**Generalization** means spotting what several classes have in common and moving it up into one parent class (working bottom-up). **Specialization** means starting from a general class and creating more specific children that add their own details (working top-down). It's the same parent–child idea, seen from two directions.",
+      "analogy": "Generalization: noticing that cars, bikes and buses are all \"vehicles\". Specialization: starting from \"vehicle\" and designing a sports car.",
+      "code": [
+        "var s = new Savings();",
+        "s.Owner = \"Asha\";                 // general part, from Account",
+        "s.InterestRate = 4.5m;            // special part, only savings have it",
+        "Console.WriteLine($\"{s.Owner}: {s.InterestRate}% interest\");",
+        "",
+        "// Generalization: both accounts had an Owner, so it moved up here",
+        "class Account { public string Owner { get; set; } = \"\"; }",
+        "// Specialization: each child adds what makes it special",
+        "class Savings : Account { public decimal InterestRate { get; set; } }",
+        "class Current : Account { public decimal Overdraft { get; set; } }"
+      ],
+      "output": [
+        "Asha: 4.5% interest"
+      ],
+      "why": "This is how you design class families: generalize to remove repeated code, specialize to handle each case's differences."
+    },
+    {
+      "slug": "abstract-classes",
+      "what": "An **abstract class** is a parent class that is incomplete on purpose, so you can't create objects from it directly. Besides normal code, it can have **abstract methods**: a name with no body, which every child **must** fill in using the word `override`. It sets a rule, like \"every shape must know how to work out its area\".",
+      "analogy": "A form with blank boxes: the form isn't useful until each person fills in the missing parts.",
+      "code": [
+        "var sq = new Square();",
+        "sq.Side = 3;",
+        "sq.Describe();                        // Area: 9",
+        "// var s = new Shape();               // error: Shape is abstract",
+        "",
+        "abstract class Shape",
+        "{",
+        "    public abstract double Area();    // no body: every child must write it",
+        "    public void Describe() { Console.WriteLine($\"Area: {Area()}\"); }",
+        "}",
+        "class Square : Shape",
+        "{",
+        "    public double Side { get; set; }",
+        "    public override double Area() { return Side * Side; }   // fills it in",
+        "}"
+      ],
+      "output": [
+        "Area: 9"
+      ],
+      "codeNote": "`override` tells C# \"this is my version of the parent's method\". Module 8 covers overriding in depth.",
+      "why": "An abstract class gives a family shared code plus a checklist of methods each child must provide, and the compiler enforces the checklist."
+    },
+    {
+      "slug": "interfaces",
+      "what": "An **interface** is a contract: a list of methods and properties that a class promises to provide, normally with no code inside. A class **implements** it with the same `:` syntax, and must then provide every member. Interface names start with `I` by convention, like `IPayment`. A class can implement many interfaces.",
+      "analogy": "A job description: it lists what must be done, not how. Anyone who takes the job must do everything on the list.",
+      "code": [
+        "IPayment p = new Upi();              // use it through the contract",
+        "p.Pay(250);",
+        "p = new Card();                      // any class keeping the promise fits",
+        "p.Pay(400);",
+        "",
+        "interface IPayment { void Pay(decimal money); }    // the promise",
+        "class Upi : IPayment",
+        "{",
+        "    public void Pay(decimal money) { Console.WriteLine($\"UPI: {money}\"); }",
+        "}",
+        "class Card : IPayment",
+        "{",
+        "    public void Pay(decimal money) { Console.WriteLine($\"Card: {money}\"); }",
+        "}"
+      ],
+      "output": [
+        "UPI: 250",
+        "Card: 400"
+      ],
+      "why": "Interfaces let you swap one implementation for another without changing the code that uses it, like switching payment providers. They're everywhere in .NET."
+    },
+    {
+      "slug": "multiple-inheritance",
+      "what": "**Multiple inheritance** would mean one class having two parent classes. C# doesn't allow it, because if both parents had a method with the same name, it wouldn't be clear which one to use. Instead, a class can inherit from **one** class and implement **many** interfaces, which gives the same flexibility safely.",
+      "analogy": "A smartphone is a phone and a camera at the same time: one device keeping several promises.",
+      "code": [
+        "var phone = new SmartPhone();",
+        "phone.Call(\"Mum\");",
+        "phone.TakePhoto();",
+        "",
+        "interface IPhone { void Call(string name); }",
+        "interface ICamera { void TakePhoto(); }",
+        "class SmartPhone : IPhone, ICamera       // one class, two interfaces",
+        "{",
+        "    public void Call(string name) { Console.WriteLine($\"Calling {name}\"); }",
+        "    public void TakePhoto() { Console.WriteLine(\"Click! Photo saved.\"); }",
+        "}"
+      ],
+      "output": [
+        "Calling Mum",
+        "Click! Photo saved."
+      ],
+      "why": "Real classes often play several roles at once. Multiple interfaces make that possible without the confusion of two parent classes."
+    }
+  ],
+  "practice": {
+    "title": "Payroll for different kinds of employee",
+    "task": "Build a small payroll. Every employee has a name and must be able to work out their monthly pay, but the rule is different: full-time staff get a fixed salary, and part-time staff get hours × hourly rate. Print each employee's pay and the total payroll.",
+    "steps": [
+      "Create an `abstract class Employee` with a `Name` property, a constructor, and `public abstract decimal MonthlyPay();`.",
+      "Create `FullTime : Employee` (with a monthly salary) and `PartTime : Employee` (with hours and an hourly rate). Each one overrides `MonthlyPay()`.",
+      "Put the employees in one `Employee[]` array. Both kinds fit, because both ARE employees.",
+      "Loop through the array with `foreach`, print each name and pay, and add up the total."
+    ],
+    "expected": [
+      "Asha: 50000",
+      "Ravi: 20000",
+      "Meena: 42000",
+      "Total payroll: 112000"
+    ],
+    "hint": "When you call `e.MonthlyPay()` inside the loop, each object automatically uses its own version of the method. That's called polymorphism, and it's the first topic of Module 8.",
+    "solution": [
+      "// Payroll",
+      "Employee[] staff =",
+      "[",
+      "    new FullTime(\"Asha\", 50000),",
+      "    new PartTime(\"Ravi\", 80, 250),",
+      "    new FullTime(\"Meena\", 42000)",
+      "];",
+      "",
+      "decimal total = 0;",
+      "foreach (Employee e in staff)",
+      "{",
+      "    Console.WriteLine($\"{e.Name}: {e.MonthlyPay()}\");",
+      "    total += e.MonthlyPay();",
+      "}",
+      "Console.WriteLine($\"Total payroll: {total}\");",
+      "",
+      "abstract class Employee",
+      "{",
+      "    public string Name { get; }",
+      "    protected Employee(string name) { Name = name; }",
+      "    public abstract decimal MonthlyPay();",
+      "}",
+      "",
+      "class FullTime : Employee",
+      "{",
+      "    private decimal salary;",
+      "    public FullTime(string name, decimal monthly) : base(name)",
+      "    {",
+      "        salary = monthly;",
+      "    }",
+      "    public override decimal MonthlyPay() { return salary; }",
+      "}",
+      "",
+      "class PartTime : Employee",
+      "{",
+      "    private int hours;",
+      "    private decimal rate;",
+      "    public PartTime(string name, int hrs, decimal perHour) : base(name)",
+      "    {",
+      "        hours = hrs;",
+      "        rate = perHour;",
+      "    }",
+      "    public override decimal MonthlyPay() { return hours * rate; }",
+      "}"
+    ],
+    "output": [
+      "Asha: 50000",
+      "Ravi: 20000",
+      "Meena: 42000",
+      "Total payroll: 112000"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between an abstract class and an interface?",
+      "a": "An abstract class can have normal code, fields and constructors as well as abstract methods, and a class can inherit from only one. An interface is a contract of members, normally with no code or data, and a class can implement many. Use an abstract class for a family that shares code; use an interface for a role that unrelated classes can play.",
+      "interview": true
+    },
+    {
+      "q": "Why doesn't C# allow multiple inheritance of classes, and what do you use instead?",
+      "a": "If two parent classes had a method with the same name, it wouldn't be clear which one the child should use (often called the \"diamond problem\"). Instead, a class inherits from one class and implements as many interfaces as it needs.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between encapsulation and abstraction?",
+      "a": "Encapsulation protects data: it's kept private and only changed through methods or properties that check the rules. Abstraction hides complexity: users see a simple public surface, like `MakeCoffee()`, not the steps inside.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does encapsulation mean?",
+      "options": [
+        "Keeping an object's data private, so other code can only change it through the object's own methods, which check the rules",
+        "Putting all your code into one big class",
+        "Making a new class by copying an old one",
+        "Hiding the whole program from the user"
+      ],
+      "answer": 0,
+      "why": "Like a bank that never lets you edit your balance directly: you go through Deposit and Withdraw, which check the rules first.",
+      "topic": "encapsulation"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "var dog = new Dog();",
+        "dog.Name = \"Rex\";",
+        "dog.Eat();",
+        "dog.Bark();",
+        "",
+        "class Animal",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    public void Eat() { Console.WriteLine($\"{Name} is eating\"); }",
+        "}",
+        "",
+        "class Dog : Animal",
+        "{",
+        "    public void Bark() { Console.WriteLine($\"{Name} says Woof\"); }",
+        "}"
+      ],
+      "options": [
+        "Rex is eating\nRex says Woof",
+        "Rex says Woof",
+        "is eating\nsays Woof",
+        "Rex says Woof\nRex is eating"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`Dog : Animal` means a Dog IS-A Animal: it inherits `Name` and `Eat()`, and adds `Bark()` of its own.",
+      "topic": "inheritance"
+    },
+    {
+      "q": "Which of these is a HAS-A relationship?",
+      "options": [
+        "A Car has an Engine, so the Car class keeps an Engine object as a property",
+        "A Car is a Vehicle, so Car inherits from Vehicle",
+        "A Dog is an Animal, so Dog inherits from Animal",
+        "A Manager is an Employee, so Manager inherits from Employee"
+      ],
+      "answer": 0,
+      "why": "IS-A uses inheritance (a Dog is an Animal). HAS-A means one object contains another (a Car has an Engine), so the Engine is a property, not a parent.",
+      "topic": "is-a-and-has-a"
+    },
+    {
+      "q": "Can you create an object of an abstract class with `new`?",
+      "options": [
+        "No. It's unfinished on purpose; you create objects of the classes that inherit from it and fill in its abstract methods",
+        "Yes, just like any other class",
+        "Only if it has no methods",
+        "Only from inside the same file"
+      ],
+      "answer": 0,
+      "why": "An abstract class is a half-finished blueprint, like \"Shape\". You can't make a plain Shape, but you can make a Circle or a Square that complete it.",
+      "topic": "abstract-classes"
+    },
+    {
+      "q": "In C#, how many classes can a class inherit from, and how many interfaces can it implement?",
+      "options": [
+        "One class, but many interfaces",
+        "Many classes, but only one interface",
+        "Exactly one of each",
+        "As many of both as you like"
+      ],
+      "answer": 0,
+      "why": "C# allows only one parent class, which avoids confusion when two parents have the same method. You get the benefits of multiple inheritance through interfaces instead.",
+      "topic": "multiple-inheritance"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "IShape[] shapes = [new Square(), new Circle()];",
+        "foreach (IShape s in shapes)",
+        "    Console.WriteLine(s.Name());",
+        "",
+        "interface IShape { string Name(); }",
+        "class Square : IShape { public string Name() { return \"Square\"; } }",
+        "class Circle : IShape { public string Name() { return \"Circle\"; } }"
+      ],
+      "options": [
+        "Square\nCircle",
+        "IShape\nIShape",
+        "Circle\nSquare",
+        "Name\nName"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "The array holds anything that keeps the `IShape` promise. Each object answers `Name()` in its own way, in the order they're stored.",
+      "topic": "interfaces"
+    }
+  ]
+}

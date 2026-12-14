@@ -1,0 +1,488 @@
+{
+  "goals": [
+    "By the end you can explain what a job library adds to a channel, and set up Hangfire in an API",
+    "By the end you can run jobs now, later and on a schedule, written as calls to your own services",
+    "By the end you can control retries, and watch and manage jobs in the Hangfire dashboard"
+  ],
+  "topics": [
+    {
+      "slug": "why-hangfire",
+      "what": "A **job library** keeps jobs in **storage** (usually a database), not in memory. So jobs survive restarts, several copies of your app can share them, failed jobs are **retried**, and you can run jobs later or on a schedule. **Hangfire** is the best-known one for .NET, with a dashboard to see every job. It is free, including at work; a paid Pro version adds extras.",
+      "analogy": "Writing appointments in a diary instead of trying to remember them: nothing is forgotten, even if you fall asleep.",
+      "why": "Payments, invoices and reminders can't be lost in a restart, and Hangfire takes care of that for you. Quartz.NET is a popular alternative that works the same way."
+    },
+    {
+      "slug": "hangfire-setup",
+      "what": "Add three packages: **Hangfire.Core**, **Hangfire.AspNetCore**, and a storage package. `AddHangfire` chooses the storage, and `AddHangfireServer` starts the **server**: a background service that takes jobs from storage and runs them. A job is just a method call: Hangfire stores which method to call and with which arguments.",
+      "analogy": "A to-do tray on a shared desk: anyone can drop a card in, and whoever is free picks it up and does it.",
+      "packages": [
+        "Hangfire.Core@1.8.25",
+        "Hangfire.AspNetCore@1.8.25",
+        "Hangfire.InMemory@1.0.0",
+        "Newtonsoft.Json@13.0.4"
+      ],
+      "code": [
+        "using Hangfire;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Logging.AddFilter(\"Hangfire\", LogLevel.Warning);  // keep quiet",
+        "builder.Services.AddHangfire(config => config.UseInMemoryStorage());",
+        "builder.Services.AddHangfireServer();          // runs the jobs",
+        "await using var app = builder.Build();",
+        "",
+        "await app.StartAsync();",
+        "var jobs = app.Services.GetRequiredService<IBackgroundJobClient>();",
+        "var id = jobs.Enqueue(() => Console.WriteLine(\"Hello from a job\"));",
+        "Console.WriteLine($\"Job {id} is waiting in storage\");",
+        "",
+        "// Wait until the job has run (only so this example can end)",
+        "var monitor = app.Services.GetRequiredService<JobStorage>()",
+        "    .GetMonitoringApi();",
+        "while (monitor.SucceededListCount() < 1) await Task.Delay(50);",
+        "await app.StopAsync();"
+      ],
+      "output": [
+        "Job 1 is waiting in storage",
+        "Hello from a job"
+      ],
+      "codeNote": "**In-memory storage** is for learning and tests only: it forgets everything on a restart. For real use, install **Hangfire.SqlServer** and call `config.UseSqlServerStorage(connectionString)`, or use a PostgreSQL or Redis package. The `await using` makes sure Hangfire's server is shut down properly when the example ends. Also add **Newtonsoft.Json** (13.0.4): Hangfire brings an old version with a known security problem, and since .NET 10 the build warns about it until your project asks for the new one.",
+      "why": "Two lines of setup give you reliable background jobs that are stored, retried and visible."
+    },
+    {
+      "slug": "fire-and-forget",
+      "what": "A **fire-and-forget** job runs once, as soon as a worker is free. In an API, ask for **IBackgroundJobClient** and call `Enqueue<T>(x => x.Method(...))`: Hangfire creates `T` from dependency injection when the job runs, in its own scope. Pass small values (an id, a name), not whole objects: the arguments are saved as JSON and read back later.",
+      "analogy": "Dropping a letter in a postbox: you walk away at once, and the postal service makes sure it arrives.",
+      "packages": [
+        "Hangfire.Core@1.8.25",
+        "Hangfire.AspNetCore@1.8.25",
+        "Hangfire.InMemory@1.0.0",
+        "Newtonsoft.Json@13.0.4"
+      ],
+      "code": [
+        "using Hangfire;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Logging.AddFilter(\"Hangfire\", LogLevel.Warning);",
+        "builder.Services.AddHangfire(config => config.UseInMemoryStorage());",
+        "builder.Services.AddHangfireServer();",
+        "builder.Services.AddScoped<EmailSender>();",
+        "await using var app = builder.Build();",
+        "",
+        "app.MapPost(\"/bookings/{id:int}\", (int id, IBackgroundJobClient jobs) =>",
+        "{",
+        "    jobs.Enqueue<EmailSender>(s => s.SendConfirmationAsync(id));",
+        "    return Results.Accepted();",
+        "});",
+        "",
+        "await app.StartAsync();",
+        "var client = new HttpClient { BaseAddress = new(app.Urls.First()) };",
+        "var answer = await client.PostAsync(\"/bookings/7\", null);",
+        "Console.WriteLine($\"Answer: {(int)answer.StatusCode} {answer.StatusCode}\");",
+        "",
+        "// Wait until the job has run (only so this example can end)",
+        "var monitor = app.Services.GetRequiredService<JobStorage>()",
+        "    .GetMonitoringApi();",
+        "while (monitor.SucceededListCount() < 1) await Task.Delay(50);",
+        "await app.StopAsync();",
+        "",
+        "public class EmailSender",
+        "{",
+        "    public async Task SendConfirmationAsync(int bookingId)",
+        "    {",
+        "        await Task.Delay(300);                 // a slow email server",
+        "        Console.WriteLine($\"Email sent: booking {bookingId} confirmed\");",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Answer: 202 Accepted",
+        "Email sent: booking 7 confirmed"
+      ],
+      "codeNote": "Jobs can be `async` and return a `Task`, as here. Unlike the channel in Module 2, this job is saved in storage before the API answers, so with a real database it would still be sent after a crash.",
+      "why": "It is the one-line upgrade from \"start a task and hope\" to \"this will definitely happen\"."
+    },
+    {
+      "slug": "delayed-jobs",
+      "what": "A **delayed** job runs once, later: `Schedule<T>(x => x.Method(...), TimeSpan.FromDays(1))`, or at a fixed `DateTimeOffset`. Hangfire keeps it in storage until it is due. It checks for due jobs every 15 seconds by default (`SchedulePollingInterval`), so a delayed job can start a few seconds late. That is fine for reminders, not for split-second timing.",
+      "analogy": "A letter you post today, marked \"deliver on Friday\".",
+      "packages": [
+        "Hangfire.Core@1.8.25",
+        "Hangfire.AspNetCore@1.8.25",
+        "Hangfire.InMemory@1.0.0",
+        "Newtonsoft.Json@13.0.4"
+      ],
+      "code": [
+        "using Hangfire;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Logging.AddFilter(\"Hangfire\", LogLevel.Warning);",
+        "builder.Services.AddHangfire(config => config.UseInMemoryStorage());",
+        "builder.Services.AddHangfireServer(options =>",
+        "    options.SchedulePollingInterval = TimeSpan.FromMilliseconds(200));",
+        "await using var app = builder.Build();",
+        "",
+        "await app.StartAsync();",
+        "var jobs = app.Services.GetRequiredService<IBackgroundJobClient>();",
+        "jobs.Schedule<Reminders>(r => r.SendStayReminder(7),",
+        "    TimeSpan.FromSeconds(1));          // in real life: the day before",
+        "Console.WriteLine(\"Booking 7 saved, reminder scheduled\");",
+        "",
+        "// Wait until the job has run (only so this example can end)",
+        "var monitor = app.Services.GetRequiredService<JobStorage>()",
+        "    .GetMonitoringApi();",
+        "while (monitor.SucceededListCount() < 1) await Task.Delay(50);",
+        "await app.StopAsync();",
+        "",
+        "public class Reminders",
+        "{",
+        "    public void SendStayReminder(int bookingId) =>",
+        "        Console.WriteLine($\"Reminder: booking {bookingId} starts tomorrow\");",
+        "}"
+      ],
+      "output": [
+        "Booking 7 saved, reminder scheduled",
+        "Reminder: booking 7 starts tomorrow"
+      ],
+      "codeNote": "The polling interval is shortened here so the example doesn't take 15 seconds. A delayed job can also be deleted before it runs: `Schedule` returns the job's id, and `jobs.Delete(id)` cancels it, for example when the booking is cancelled.",
+      "why": "Reminders, follow-up emails and \"cancel this unpaid order in 30 minutes\" are all delayed jobs."
+    },
+    {
+      "slug": "recurring-jobs",
+      "what": "A **recurring** job runs on a schedule written as a **cron expression**: five fields for minute, hour, day of month, month and day of week. `\"0 2 * * *\"` means \"at 02:00 every day\". Hangfire's `Cron` class writes common ones for you. Register it with **IRecurringJobManager** and a unique id; calling `AddOrUpdate` again with the same id just updates it.",
+      "analogy": "An alarm clock set for 7:00 on weekdays: you set it once, and it rings by itself.",
+      "packages": [
+        "Hangfire.Core@1.8.25",
+        "Hangfire.AspNetCore@1.8.25",
+        "Hangfire.InMemory@1.0.0",
+        "Newtonsoft.Json@13.0.4"
+      ],
+      "code": [
+        "using Hangfire;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Logging.AddFilter(\"Hangfire\", LogLevel.Warning);",
+        "builder.Services.AddHangfire(config => config.UseInMemoryStorage());",
+        "builder.Services.AddHangfireServer();",
+        "await using var app = builder.Build();",
+        "",
+        "var recurring = app.Services.GetRequiredService<IRecurringJobManager>();",
+        "recurring.AddOrUpdate<Reports>(\"nightly-occupancy\",",
+        "    r => r.BuildOccupancyReport(), Cron.Daily(2));",
+        "Console.WriteLine($\"Cron.Daily(2) is \\\"{Cron.Daily(2)}\\\"\");",
+        "Console.WriteLine($\"Cron.Weekly() is \\\"{Cron.Weekly()}\\\"\");",
+        "",
+        "await app.StartAsync();",
+        "recurring.Trigger(\"nightly-occupancy\");   // run it now, to try it",
+        "// Wait until the job has run (only so this example can end)",
+        "var monitor = app.Services.GetRequiredService<JobStorage>()",
+        "    .GetMonitoringApi();",
+        "while (monitor.SucceededListCount() < 1) await Task.Delay(50);",
+        "await app.StopAsync();",
+        "",
+        "public class Reports",
+        "{",
+        "    public void BuildOccupancyReport() =>",
+        "        Console.WriteLine(\"Occupancy report built\");",
+        "}"
+      ],
+      "output": [
+        "Cron.Daily(2) is \"0 2 * * *\"",
+        "Cron.Weekly() is \"0 0 * * 1\"",
+        "Occupancy report built"
+      ],
+      "codeNote": "`Trigger` runs a recurring job straight away, without changing its schedule: handy for testing, and the dashboard has a button for it. Times are in UTC unless you pass `new RecurringJobOptions { TimeZone = ... }`. Register recurring jobs once at start-up, in `Program.cs`.",
+      "why": "Nightly reports, weekly clean-ups and hourly syncs are written once and then simply happen."
+    },
+    {
+      "slug": "job-retries",
+      "what": "When a job throws an exception, Hangfire **retries** it later: by default up to 10 times, waiting longer each time (seconds at first, hours at the end). After the last attempt it moves the job to **Failed**, where you can see the error and retry it by hand. The `[AutomaticRetry]` attribute changes the number of attempts and the waits for one method.",
+      "analogy": "A courier who finds nobody home tries again tomorrow, and after a few tries leaves a note to collect the parcel.",
+      "packages": [
+        "Hangfire.Core@1.8.25",
+        "Hangfire.AspNetCore@1.8.25",
+        "Hangfire.InMemory@1.0.0",
+        "Newtonsoft.Json@13.0.4"
+      ],
+      "code": [
+        "using Hangfire;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Logging.AddFilter(\"Hangfire\", LogLevel.Warning);",
+        "builder.Services.AddHangfire(config => config.UseInMemoryStorage());",
+        "builder.Services.AddHangfireServer(options =>",
+        "    options.SchedulePollingInterval = TimeSpan.FromMilliseconds(200));",
+        "await using var app = builder.Build();",
+        "",
+        "await app.StartAsync();",
+        "var jobs = app.Services.GetRequiredService<IBackgroundJobClient>();",
+        "jobs.Enqueue<Payments>(p => p.Charge(7));",
+        "",
+        "// Wait until the job has run (only so this example can end)",
+        "var monitor = app.Services.GetRequiredService<JobStorage>()",
+        "    .GetMonitoringApi();",
+        "while (monitor.SucceededListCount() < 1) await Task.Delay(50);",
+        "await app.StopAsync();",
+        "",
+        "public class Payments",
+        "{",
+        "    private static int _attempts;",
+        "",
+        "    [AutomaticRetry(Attempts = 3, DelaysInSeconds = [1])]",
+        "    public void Charge(int orderId)",
+        "    {",
+        "        _attempts++;",
+        "        Console.WriteLine($\"Charging order {orderId}, attempt {_attempts}\");",
+        "        if (_attempts == 1)",
+        "            throw new HttpRequestException(\"The payment service is down\");",
+        "        Console.WriteLine(\"Charged\");",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Charging order 7, attempt 1",
+        "warn: Hangfire.AutomaticRetryAttribute[0]",
+        "      Failed to process the job '1': an exception occurred. Retry attempt 1 of 3 will be performed in 00:00:01.",
+        "      System.Net.Http.HttpRequestException: The payment service is down",
+        "   (the stack trace is left out on this site)",
+        "Charging order 7, attempt 2",
+        "Charged"
+      ],
+      "codeNote": "The first attempt fails and Hangfire logs a warning saying when it will try again; the second attempt works. Because a job can run more than once, it must be safe to repeat: charging a card twice would be bad. Module 5 shows how to make jobs **idempotent**.",
+      "why": "Most failures are short (a network blip, a busy server), and a retry a moment later quietly fixes them."
+    },
+    {
+      "slug": "hangfire-dashboard",
+      "what": "`app.UseHangfireDashboard(\"/jobs\")` adds a website to your API that shows every job: waiting, scheduled, running, succeeded and failed, with the error of each failure and buttons to retry or delete. By default it only answers requests from the same computer. Before you put it online, protect it with an **authorization filter**, for example admins only.",
+      "analogy": "The departures board at an airport: every flight, its status, and which ones are delayed or cancelled.",
+      "packages": [
+        "Hangfire.Core@1.8.25",
+        "Hangfire.AspNetCore@1.8.25",
+        "Hangfire.InMemory@1.0.0",
+        "Newtonsoft.Json@13.0.4"
+      ],
+      "code": [
+        "using System.Text.RegularExpressions;",
+        "using Hangfire;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Logging.AddFilter(\"Hangfire\", LogLevel.Warning);",
+        "builder.Services.AddHangfire(config => config.UseInMemoryStorage());",
+        "builder.Services.AddHangfireServer();",
+        "await using var app = builder.Build();",
+        "app.UseHangfireDashboard(\"/jobs\");",
+        "",
+        "await app.StartAsync();",
+        "var client = new HttpClient { BaseAddress = new(app.Urls.First()) };",
+        "var answer = await client.GetAsync(\"/jobs\");",
+        "var page = await answer.Content.ReadAsStringAsync();",
+        "var title = Regex.Match(page, \"<title>(.*?)</title>\").Groups[1].Value;",
+        "Console.WriteLine($\"{(int)answer.StatusCode} {answer.StatusCode}: {title}\");",
+        "await app.StopAsync();"
+      ],
+      "output": [
+        "200 OK: Overview – Hangfire Dashboard"
+      ],
+      "codeNote": "Run it on your own computer and open `/jobs` in a browser to look around. To protect it online, pass `new DashboardOptions { Authorization = [new AdminsOnly()] }`, where `AdminsOnly` implements `IDashboardAuthorizationFilter` and returns `context.GetHttpContext().User.IsInRole(\"Admin\")`.",
+      "why": "When a customer asks \"why didn't I get my email?\", the dashboard shows the job and its error in seconds."
+    }
+  ],
+  "practice": {
+    "title": "A confirmation now and a reminder later",
+    "task": "When a booking is made, the hotel wants a confirmation email straight away and a reminder the day before the stay. Make `POST /bookings/{id}` enqueue `Emails.SendConfirmationAsync(id)` and schedule `Emails.SendReminder(id)` (1 second later, standing in for \"the day before\"), then answer 202.",
+    "steps": [
+      "In the endpoint, take `IBackgroundJobClient jobs`.",
+      "Call `jobs.Enqueue<Emails>(e => e.SendConfirmationAsync(id))`.",
+      "Call `jobs.Schedule<Emails>(e => e.SendReminder(id), TimeSpan.FromSeconds(1))`.",
+      "Return `Results.Accepted()`. The waiting loop already waits for 2 finished jobs."
+    ],
+    "packages": [
+      "Hangfire.Core@1.8.25",
+      "Hangfire.AspNetCore@1.8.25",
+      "Hangfire.InMemory@1.0.0",
+      "Newtonsoft.Json@13.0.4"
+    ],
+    "starter": [
+      "using Hangfire;",
+      "",
+      "var builder = WebApplication.CreateBuilder(args);",
+      "builder.Logging.AddFilter(\"Hangfire\", LogLevel.Warning);",
+      "builder.Services.AddHangfire(config => config.UseInMemoryStorage());",
+      "builder.Services.AddHangfireServer(options =>",
+      "    options.SchedulePollingInterval = TimeSpan.FromMilliseconds(200));",
+      "await using var app = builder.Build();",
+      "",
+      "app.MapPost(\"/bookings/{id:int}\", (int id) =>",
+      "{",
+      "    // TODO: queue the confirmation and schedule the reminder",
+      "    return Results.Accepted();",
+      "});",
+      "",
+      "await app.StartAsync();",
+      "var client = new HttpClient { BaseAddress = new(app.Urls.First()) };",
+      "var answer = await client.PostAsync(\"/bookings/7\", null);",
+      "Console.WriteLine($\"Answer: {(int)answer.StatusCode}\");",
+      "",
+      "// Wait until the job has run (only so this example can end)",
+      "var monitor = app.Services.GetRequiredService<JobStorage>()",
+      "    .GetMonitoringApi();",
+      "while (monitor.SucceededListCount() < 2) await Task.Delay(50);",
+      "await app.StopAsync();",
+      "",
+      "public class Emails",
+      "{",
+      "    public async Task SendConfirmationAsync(int bookingId)",
+      "    {",
+      "        await Task.Delay(300);",
+      "        Console.WriteLine($\"Confirmation sent for booking {bookingId}\");",
+      "    }",
+      "",
+      "    public void SendReminder(int bookingId) =>",
+      "        Console.WriteLine($\"Reminder sent for booking {bookingId}\");",
+      "}"
+    ],
+    "expected": [
+      "Answer: 202",
+      "Confirmation sent for booking 7",
+      "Reminder sent for booking 7"
+    ],
+    "hint": "Both calls take a lambda that calls a method on `Emails`. Hangfire creates the `Emails` object itself when each job runs, so it doesn't need registering here.",
+    "solution": [
+      "using Hangfire;",
+      "",
+      "var builder = WebApplication.CreateBuilder(args);",
+      "builder.Logging.AddFilter(\"Hangfire\", LogLevel.Warning);",
+      "builder.Services.AddHangfire(config => config.UseInMemoryStorage());",
+      "builder.Services.AddHangfireServer(options =>",
+      "    options.SchedulePollingInterval = TimeSpan.FromMilliseconds(200));",
+      "await using var app = builder.Build();",
+      "",
+      "app.MapPost(\"/bookings/{id:int}\", (int id, IBackgroundJobClient jobs) =>",
+      "{",
+      "    jobs.Enqueue<Emails>(e => e.SendConfirmationAsync(id));",
+      "    jobs.Schedule<Emails>(e => e.SendReminder(id),",
+      "        TimeSpan.FromSeconds(1));",
+      "    return Results.Accepted();",
+      "});",
+      "",
+      "await app.StartAsync();",
+      "var client = new HttpClient { BaseAddress = new(app.Urls.First()) };",
+      "var answer = await client.PostAsync(\"/bookings/7\", null);",
+      "Console.WriteLine($\"Answer: {(int)answer.StatusCode}\");",
+      "",
+      "// Wait until the job has run (only so this example can end)",
+      "var monitor = app.Services.GetRequiredService<JobStorage>()",
+      "    .GetMonitoringApi();",
+      "while (monitor.SucceededListCount() < 2) await Task.Delay(50);",
+      "await app.StopAsync();",
+      "",
+      "public class Emails",
+      "{",
+      "    public async Task SendConfirmationAsync(int bookingId)",
+      "    {",
+      "        await Task.Delay(300);",
+      "        Console.WriteLine($\"Confirmation sent for booking {bookingId}\");",
+      "    }",
+      "",
+      "    public void SendReminder(int bookingId) =>",
+      "        Console.WriteLine($\"Reminder sent for booking {bookingId}\");",
+      "}"
+    ],
+    "output": [
+      "Answer: 202",
+      "Confirmation sent for booking 7",
+      "Reminder sent for booking 7"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "When would you choose Hangfire over a BackgroundService with a channel?",
+      "a": "When jobs must survive restarts and crashes, when several copies of the app should share the work, when you need automatic retries, delayed or recurring jobs, or a dashboard. A channel is enough for small, quick jobs where losing one now and then is acceptable.",
+      "interview": true
+    },
+    {
+      "q": "Why should you pass an id to a Hangfire job instead of a whole object?",
+      "a": "Hangfire saves the method and its arguments as JSON in storage, and runs the job later, maybe on another server. A small id is cheap to store and lets the job load fresh data when it runs, instead of a copy that may be out of date by then.",
+      "interview": true
+    },
+    {
+      "q": "What does the cron expression \"30 6 * * 1\" mean?",
+      "a": "At 06:30 every Monday. The five fields are minute (30), hour (6), day of month (* = any), month (* = any) and day of week (1 = Monday)."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does Hangfire save in storage when you call `Enqueue<EmailSender>(s => s.Send(7))`?",
+      "options": [
+        "Which method to call, on which type, and its arguments",
+        "A copy of the EmailSender object",
+        "The compiled code of the method",
+        "Only the number 7"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "The call is stored as data (type, method and JSON arguments). The object is created from dependency injection when the job runs.",
+      "topic": "hangfire-setup"
+    },
+    {
+      "q": "When does the cron expression `0 2 * * *` run?",
+      "options": [
+        "Every day at 02:00",
+        "Every 2 minutes",
+        "On the 2nd of every month",
+        "Every 2 hours"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "The fields are minute 0, hour 2, then any day of month, any month and any day of week.",
+      "topic": "recurring-jobs"
+    },
+    {
+      "q": "How many times does Hangfire try a failing job by default before marking it Failed?",
+      "options": [
+        "10 retries",
+        "Never: it fails at once",
+        "3 retries",
+        "Forever"
+      ],
+      "answer": 0,
+      "why": "AutomaticRetry defaults to 10 attempts with growing waits. Change it per method with `[AutomaticRetry(Attempts = ...)]`.",
+      "topic": "job-retries"
+    },
+    {
+      "q": "A job was scheduled for 10:00:00. With default settings, when can it start?",
+      "options": [
+        "Up to about 15 seconds after 10:00:00",
+        "Exactly at 10:00:00.000",
+        "Up to an hour later",
+        "Before 10:00:00"
+      ],
+      "answer": 0,
+      "why": "The scheduler checks for due jobs every 15 seconds by default (SchedulePollingInterval).",
+      "topic": "delayed-jobs"
+    },
+    {
+      "q": "Who can open the Hangfire dashboard with the default settings?",
+      "options": [
+        "Only requests from the same computer",
+        "Everyone",
+        "Only logged-in users",
+        "Nobody until you set a password"
+      ],
+      "answer": 0,
+      "why": "The default filter allows local requests only. To use it online, add your own authorization filter.",
+      "topic": "hangfire-dashboard"
+    },
+    {
+      "q": "Why must a Hangfire job be safe to run more than once?",
+      "options": [
+        "A failed job is retried, so part of its work may already be done",
+        "Hangfire always runs every job twice",
+        "The dashboard runs it again when you view it",
+        "It doesn't matter"
+      ],
+      "answer": 0,
+      "why": "If a job charged a card and then crashed, the retry would charge it again. Module 5 shows how to make jobs idempotent.",
+      "topic": "job-retries"
+    }
+  ]
+}

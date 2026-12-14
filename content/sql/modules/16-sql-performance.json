@@ -1,0 +1,454 @@
+{
+  "goals": [
+    "By the end you can read an execution plan and spot scans, seeks and lookups.",
+    "By the end you can rewrite slow queries so they can use indexes, and choose the right columns (and column order) for an index.",
+    "By the end you can use SQL Server's own tools, missing-index suggestions, the Tuning Advisor and Query Store, to find what to fix."
+  ],
+  "topics": [
+    {
+      "slug": "execution-plans",
+      "what": "Before running a query, SQL Server's **optimizer** picks a plan: which indexes to use, and in what order to join. The **execution plan** shows that plan as a tree of **operators** (steps). In SSMS, press **Ctrl+M** before running a query to see it as a picture; here, `SET SHOWPLAN_TEXT ON` shows it as text. Read it from the most indented line outwards: those steps run first and feed the lines above them.",
+      "analogy": "A sat-nav showing the route it chose before you set off: which roads, and in what order.",
+      "code": [
+        "CREATE INDEX IX_Visits_SessionId ON Visits (SessionId);",
+        "GO",
+        "SET SHOWPLAN_TEXT ON;     -- show plans instead of running queries",
+        "GO",
+        "SELECT VisitId, Page FROM Visits WHERE SessionId = 7919;"
+      ],
+      "output": [
+        "StmtText",
+        "--------------------------------------------------------",
+        "SELECT VisitId, Page FROM Visits WHERE SessionId = 7919;",
+        "",
+        "StmtText",
+        "-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------",
+        "  |--Nested Loops(Inner Join, OUTER REFERENCES:([ShopDB].[dbo].[Visits].[VisitId]))",
+        "       |--Index Seek(OBJECT:([ShopDB].[dbo].[Visits].[IX_Visits_SessionId]), SEEK:([ShopDB].[dbo].[Visits].[SessionId]=(7919)) ORDERED FORWARD)",
+        "       |--Clustered Index Seek(OBJECT:([ShopDB].[dbo].[Visits].[PK_Visits]), SEEK:([ShopDB].[dbo].[Visits].[VisitId]=[ShopDB].[dbo].[Visits].[VisitId]) LOOKUP ORDERED FORWARD)"
+      ],
+      "codeNote": "SQL Server first shows the query, then its plan. **Index Seek:** jump straight to SessionId 7919 in the new index. **Clustered Index Seek … LOOKUP:** fetch the Page from the table itself, because the index doesn't hold it. **Nested Loops:** do that lookup for each match. In SSMS, run `SET SHOWPLAN_TEXT OFF;` (in its own batch) to get results again.",
+      "why": "The plan tells you **why** a query is slow, so you can fix the real cause instead of guessing."
+    },
+    {
+      "slug": "query-performance-tips",
+      "what": "A few habits make most queries fast. **Keep columns bare in WHERE:** `YEAR(VisitedAt) = 2026` must work out the year for every row, but a date range can jump straight into an index. Such searches are called **sargable** (\"search-argument-able\"). **Ask only for the columns you need**, not `SELECT *`. **Filter early, work in sets** (one UPDATE for many rows, not a loop), and **use EXISTS** when you only need to know whether something is there.",
+      "analogy": "Looking for \"everyone born in 1990\" in a phone book sorted by birthday: you go to 1990 and read on, instead of opening every page and working out each person's age.",
+      "code": [
+        "CREATE INDEX IX_Visits_VisitedAt ON Visits (VisitedAt);",
+        "SET STATISTICS IO ON;",
+        "SELECT COUNT(*) AS Visits2026 FROM Visits",
+        "WHERE YEAR(VisitedAt) = 2026;                  -- the whole index: 42",
+        "SELECT COUNT(*) AS Visits2026 FROM Visits",
+        "WHERE VisitedAt >= '2026-01-01'                -- a range: only 12",
+        "  AND VisitedAt <  '2027-01-01';"
+      ],
+      "output": [
+        "Visits2026",
+        "----------",
+        "4770",
+        "",
+        "Table 'Visits'. Scan count 1, logical reads 42, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.",
+        "",
+        "Visits2026",
+        "----------",
+        "4770",
+        "",
+        "Table 'Visits'. Scan count 1, logical reads 12, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0."
+      ],
+      "why": "Rewriting the WHERE clause is free: no new index, no new hardware. It's often the single biggest speed-up you can make."
+    },
+    {
+      "slug": "server-performance-tips",
+      "what": "Some speed comes from how the **server** is set up, usually by a database administrator (DBA). Give SQL Server a sensible **max server memory**, so Windows keeps some. Put data files, log files and **tempdb** (the shared scratch database) on fast disks, with several tempdb files on busy servers. Set **MAXDOP** and the **cost threshold for parallelism** (when one query may use several CPU cores). Keep **statistics** up to date (SQL Server's notes on what's in each column), and look after fragmented indexes.",
+      "analogy": "Tuning a car: good driving (well-written queries) matters most, but the right tyres and a regular service help every journey.",
+      "code": [
+        "SELECT name, value_in_use             -- the server's current settings",
+        "FROM sys.configurations",
+        "WHERE name IN ('max server memory (MB)',",
+        "               'max degree of parallelism',",
+        "               'cost threshold for parallelism')",
+        "ORDER BY name;"
+      ],
+      "output": [
+        "name                            value_in_use",
+        "------------------------------  ------------",
+        "cost threshold for parallelism  5",
+        "max degree of parallelism       0",
+        "max server memory (MB)          2147483647"
+      ],
+      "codeNote": "These are SQL Server's out-of-the-box values, as the course's LocalDB still has them. 2147483647 MB means \"no limit\", which is risky on a real server; DBAs usually set a limit and raise the cost threshold from 5 to around 50. `UPDATE STATISTICS Visits;` refreshes the notes for one table.",
+      "why": "Server settings affect every query at once. Knowing them helps you talk with your DBA and spot a badly set-up server."
+    },
+    {
+      "slug": "unique-keys-performance",
+      "what": "Telling SQL Server that a column is **unique** (with a primary key, a UNIQUE constraint or a unique index) does more than block duplicates. The optimizer **trusts** it: a seek can stop at the first match, joins are estimated better, and DISTINCT can skip the work of removing duplicates, because there can't be any.",
+      "analogy": "If you know every student has a different roll number, you stop searching the register the moment you find number 17.",
+      "code": [
+        "SET SHOWPLAN_TEXT ON;",
+        "GO",
+        "SELECT DISTINCT Email FROM Customers;  -- UNIQUE: no duplicates to remove",
+        "SELECT DISTINCT City FROM Customers;   -- not unique: sort them out"
+      ],
+      "output": [
+        "StmtText",
+        "-------------------------------------------------------------------------",
+        "SELECT DISTINCT Email FROM Customers;  -- UNIQUE: no duplicates to remove",
+        "",
+        "StmtText",
+        "-------------------------------------------------------------------------",
+        "  |--Index Scan(OBJECT:([ShopDB].[dbo].[Customers].[UQ_Customers_Email]))",
+        "",
+        "StmtText",
+        "-------------------------------------------------------------------",
+        "SELECT DISTINCT City FROM Customers;   -- not unique: sort them out",
+        "",
+        "StmtText",
+        "----------------------------------------------------------------------------------",
+        "  |--Sort(DISTINCT ORDER BY:([ShopDB].[dbo].[Customers].[City] ASC))",
+        "       |--Clustered Index Scan(OBJECT:([ShopDB].[dbo].[Customers].[PK_Customers]))"
+      ],
+      "codeNote": "The Email plan is a single scan of the UQ_Customers_Email index. The City plan needs an extra **Sort (DISTINCT)** step to throw away repeated cities. On big tables, that step costs real time and memory.",
+      "why": "Declaring what's truly unique is free, protects your data, and gives the optimizer facts it uses to build faster plans."
+    },
+    {
+      "slug": "scan-vs-seek",
+      "what": "A **seek** jumps to the matching rows in an index; a **scan** reads the whole table or index. Seeks aren't always better: if a query needs many rows, a seek plus a lookup for **each** row costs more than one smooth scan. So the optimizer switches to a scan past a **tipping point**, often when a query needs more than a small percentage of the table.",
+      "analogy": "To find three recipes, use the cookbook's index. To cook half the book, just turn the pages in order.",
+      "code": [
+        "CREATE INDEX IX_Visits_Seconds ON Visits (Seconds);",
+        "GO",
+        "SET SHOWPLAN_TEXT ON;",
+        "GO",
+        "SELECT VisitId, Page FROM Visits WHERE Seconds = 100;  -- 34 rows",
+        "SELECT VisitId, Page FROM Visits WHERE Seconds > 100;  -- 16,600 rows"
+      ],
+      "output": [
+        "StmtText",
+        "-----------------------------------------------------------------",
+        "SELECT VisitId, Page FROM Visits WHERE Seconds = 100;  -- 34 rows",
+        "",
+        "StmtText",
+        "-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------",
+        "  |--Nested Loops(Inner Join, OUTER REFERENCES:([ShopDB].[dbo].[Visits].[VisitId], [Expr1003]) WITH UNORDERED PREFETCH)",
+        "       |--Index Seek(OBJECT:([ShopDB].[dbo].[Visits].[IX_Visits_Seconds]), SEEK:([ShopDB].[dbo].[Visits].[Seconds]=(100)) ORDERED FORWARD)",
+        "       |--Clustered Index Seek(OBJECT:([ShopDB].[dbo].[Visits].[PK_Visits]), SEEK:([ShopDB].[dbo].[Visits].[VisitId]=[ShopDB].[dbo].[Visits].[VisitId]) LOOKUP ORDERED FORWARD)",
+        "",
+        "StmtText",
+        "---------------------------------------------------------------------",
+        "SELECT VisitId, Page FROM Visits WHERE Seconds > 100;  -- 16,600 rows",
+        "",
+        "StmtText",
+        "------------------------------------------------------------------------------------------------------------------------",
+        "  |--Clustered Index Scan(OBJECT:([ShopDB].[dbo].[Visits].[PK_Visits]), WHERE:([ShopDB].[dbo].[Visits].[Seconds]>(100)))"
+      ],
+      "codeNote": "For 34 rows, the plan seeks the new index and looks up each row. For about 16,600 rows it ignores the index completely and scans the whole table once (Clustered Index Scan).",
+      "why": "\"I added an index, but SQL Server won't use it\" usually means the query returns too many rows, and now you know why."
+    },
+    {
+      "slug": "covering-index",
+      "what": "When an index finds a row but doesn't hold every column the query needs, SQL Server must fetch the rest from the table: a **Key Lookup** (for a table with a clustered index) or an **RID Lookup** (for a heap; RID means row ID). A **covering index** holds every column the query uses, often via INCLUDE, so there's no lookup at all.",
+      "analogy": "A library catalogue card that already shows the book's summary: no need to walk to the shelf.",
+      "code": [
+        "SELECT VisitId, SessionId, Page, Seconds  -- SELECT … INTO copies rows",
+        "INTO VisitsHeap FROM Visits;               -- into a new table (a heap)",
+        "CREATE INDEX IX_VisitsHeap_SessionId",
+        "    ON VisitsHeap (SessionId) INCLUDE (Page);",
+        "GO",
+        "SET SHOWPLAN_TEXT ON;",
+        "GO",
+        "SELECT Page FROM VisitsHeap WHERE SessionId = 7919;   -- covered",
+        "SELECT Page, Seconds FROM VisitsHeap WHERE SessionId = 7919;"
+      ],
+      "output": [
+        "(20000 rows affected)",
+        "",
+        "StmtText",
+        "----------------------------------------------------------------",
+        "SELECT Page FROM VisitsHeap WHERE SessionId = 7919;   -- covered",
+        "",
+        "StmtText",
+        "----------------------------------------------------------------------------------------------------------------------------------------------------------------------------",
+        "  |--Index Seek(OBJECT:([ShopDB].[dbo].[VisitsHeap].[IX_VisitsHeap_SessionId]), SEEK:([ShopDB].[dbo].[VisitsHeap].[SessionId]=CONVERT_IMPLICIT(int,[@1],0)) ORDERED FORWARD)",
+        "",
+        "StmtText",
+        "------------------------------------------------------------",
+        "SELECT Page, Seconds FROM VisitsHeap WHERE SessionId = 7919;",
+        "",
+        "StmtText",
+        "-----------------------------------------------------------------------------------------------------------------------------------------------------------",
+        "  |--Nested Loops(Inner Join, OUTER REFERENCES:([Bmk1000]))",
+        "       |--Index Seek(OBJECT:([ShopDB].[dbo].[VisitsHeap].[IX_VisitsHeap_SessionId]), SEEK:([ShopDB].[dbo].[VisitsHeap].[SessionId]=(7919)) ORDERED FORWARD)",
+        "       |--RID Lookup(OBJECT:([ShopDB].[dbo].[VisitsHeap]), SEEK:([Bmk1000]=[Bmk1000]) LOOKUP ORDERED FORWARD)"
+      ],
+      "codeNote": "The first query finds everything in the index: one Index Seek. The second also wants Seconds, which isn't in the index, so the plan adds an **RID Lookup** into the heap for every match. Adding Seconds to INCLUDE would remove it.",
+      "why": "Turning a lookup-heavy query into a covered one is one of the most common, and most effective, tuning fixes."
+    },
+    {
+      "slug": "right-column-index",
+      "what": "Index the columns your queries **search, join and sort** on, starting with the ones that narrow things down most (**selective** columns, like SessionId, rather than Page with only 6 values). In an index on two columns, **order matters**: an index on (Page, CustomerId) is sorted by Page first, so it helps a search on Page, or on Page and CustomerId together, but not a search on CustomerId alone.",
+      "analogy": "A phone book sorted by surname, then first name: great for finding \"Rao, Asha\", useless for finding everyone called Asha.",
+      "code": [
+        "CREATE INDEX IX_Visits_Page_Customer",
+        "    ON Visits (Page, CustomerId);      -- sorted by Page first",
+        "GO",
+        "SET SHOWPLAN_TEXT ON;",
+        "GO",
+        "SELECT COUNT(*) FROM Visits WHERE Page = 'Cart' AND CustomerId = 5;",
+        "SELECT COUNT(*) FROM Visits WHERE CustomerId = 5;   -- no Page given"
+      ],
+      "output": [
+        "StmtText",
+        "-------------------------------------------------------------------",
+        "SELECT COUNT(*) FROM Visits WHERE Page = 'Cart' AND CustomerId = 5;",
+        "",
+        "StmtText",
+        "----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------",
+        "  |--Compute Scalar(DEFINE:([Expr1002]=CONVERT_IMPLICIT(int,[Expr1005],0)))",
+        "       |--Stream Aggregate(DEFINE:([Expr1005]=Count(*)))",
+        "            |--Index Seek(OBJECT:([ShopDB].[dbo].[Visits].[IX_Visits_Page_Customer]), SEEK:([ShopDB].[dbo].[Visits].[Page]=CONVERT_IMPLICIT(nvarchar(4000),[@1],0) AND [ShopDB].[dbo].[Visits].[CustomerId]=CONVERT_IMPLICIT(int,[@2],0)) ORDERED FORWARD)",
+        "",
+        "StmtText",
+        "--------------------------------------------------------------------",
+        "SELECT COUNT(*) FROM Visits WHERE CustomerId = 5;   -- no Page given",
+        "",
+        "StmtText",
+        "-----------------------------------------------------------------------------------------------------------------------------------------------------------------",
+        "  |--Compute Scalar(DEFINE:([Expr1002]=CONVERT_IMPLICIT(int,[Expr1004],0)))",
+        "       |--Stream Aggregate(DEFINE:([Expr1004]=Count(*)))",
+        "            |--Index Scan(OBJECT:([ShopDB].[dbo].[Visits].[IX_Visits_Page_Customer]),  WHERE:([ShopDB].[dbo].[Visits].[CustomerId]=CONVERT_IMPLICIT(int,[@1],0)))"
+      ],
+      "codeNote": "The first plan is an **Index Seek** on both columns. The second can only **scan** the index, checking every entry, because CustomerId is the second column. (The Compute Scalar and Stream Aggregate steps are just COUNT doing its job.)",
+      "why": "One well-ordered index on several columns can serve many queries; a badly ordered one serves almost none."
+    },
+    {
+      "slug": "tuning-advisor",
+      "what": "The **Database Engine Tuning Advisor** (DTA) is a separate tool (in SSMS: Tools menu). You give it a **workload**, a file of typical queries or a saved trace, and it suggests indexes and statistics to create. SQL Server also notes **missing indexes** by itself while optimising queries, and you can read those notes at any time. Treat both as suggestions: check them, and never add every one.",
+      "analogy": "A fitness app suggesting exercises from your step count: useful ideas, but you still decide what's sensible.",
+      "code": [
+        "SELECT COUNT(*) AS Visits",
+        "FROM Visits AS v",
+        "JOIN Customers AS c ON c.CustomerId = v.CustomerId",
+        "WHERE v.Seconds = 100;                    -- no index on Seconds",
+        "SELECT equality_columns AS Equality,      -- what SQL Server wished for",
+        "       included_columns AS Included",
+        "FROM sys.dm_db_missing_index_details",
+        "WHERE database_id = DB_ID();"
+      ],
+      "output": [
+        "Visits",
+        "------",
+        "34",
+        "",
+        "Equality   Included",
+        "---------  --------",
+        "[Seconds]  NULL"
+      ],
+      "codeNote": "While planning the join, the optimizer noticed that an index on Seconds would help, and wrote it down. These notes are cleared when SQL Server restarts. In DTA, you'd open a workload file, choose the database and click Start Analysis.",
+      "why": "On a real server with thousands of queries, these tools point you to the indexes that would help the most."
+    },
+    {
+      "slug": "query-store",
+      "what": "**Query Store** is SQL Server's flight recorder. Once switched on for a database, it saves every query's text, its plans and how long each run took, and keeps them across restarts. You can find the slowest or most-run queries, and see when a plan changed and things got slower. In SSMS, open the database's Query Store folder for ready-made reports.",
+      "analogy": "A fitness tracker that logs every run: you can look back, spot the slow days, and see what changed.",
+      "code": [
+        "ALTER DATABASE ShopDB SET QUERY_STORE = ON",
+        "    (QUERY_CAPTURE_MODE = ALL);             -- record every query",
+        "GO",
+        "SELECT COUNT(*) AS HelpVisits FROM Visits WHERE Page = 'Help';",
+        "GO 3",
+        "SELECT t.query_sql_text AS QueryText,",
+        "       SUM(s.count_executions) AS Runs",
+        "FROM sys.query_store_query_text AS t",
+        "JOIN sys.query_store_query AS q ON q.query_text_id = t.query_text_id",
+        "JOIN sys.query_store_plan AS p ON p.query_id = q.query_id",
+        "JOIN sys.query_store_runtime_stats AS s ON s.plan_id = p.plan_id",
+        "WHERE t.query_sql_text LIKE '%HelpVisits%'",
+        "  AND t.query_sql_text NOT LIKE '%query_store%'",
+        "GROUP BY t.query_sql_text;"
+      ],
+      "output": [
+        "HelpVisits",
+        "----------",
+        "3333",
+        "",
+        "HelpVisits",
+        "----------",
+        "3333",
+        "",
+        "HelpVisits",
+        "----------",
+        "3333",
+        "",
+        "QueryText                                                                     Runs",
+        "----------------------------------------------------------------------------  ----",
+        "(@1 varchar(8000))SELECT COUNT(*) [HelpVisits] FROM [Visits] WHERE [Page]=@1  3"
+      ],
+      "codeNote": "`GO 3` runs the batch above it three times. Query Store saved the query once, with `@1` in place of 'Help': SQL Server turned the value into a parameter, so similar queries share one plan. Real servers use the default capture mode (AUTO), which skips tiny one-off queries.",
+      "why": "\"It was fast yesterday!\" Query Store shows exactly which query slowed down, and since when, without anyone having to set up a trace in advance."
+    }
+  ],
+  "practice": {
+    "title": "Fix a slow report",
+    "task": "The marketing team's report, in the starter code, counts March 2026 checkout visits and their average length. It reads all 125 pages of Visits. Make it read only a handful of pages, with the same answer: rewrite the WHERE clause so it's sargable, then add one index that covers the whole query.",
+    "starter": [
+      "SET STATISTICS IO ON;",
+      "SELECT COUNT(*) AS Checkouts, AVG(Seconds) AS AvgSeconds",
+      "FROM Visits",
+      "WHERE YEAR(VisitedAt) = 2026 AND MONTH(VisitedAt) = 3",
+      "  AND Page = 'Checkout';"
+    ],
+    "steps": [
+      "Run the starter query and note the logical reads and the answer.",
+      "Replace YEAR() and MONTH() with a date range: from 1 March 2026 up to (not including) 1 April 2026.",
+      "Create an index on Page and VisitedAt (in that order), INCLUDE-ing Seconds.",
+      "Run the new query with STATISTICS IO on, and check it gives the same answer with far fewer reads."
+    ],
+    "expected": [
+      "Checkouts  AvgSeconds",
+      "---------  ----------",
+      "250        306",
+      "",
+      "Table 'Visits'. Scan count 1, logical reads 125, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.",
+      "",
+      "Checkouts  AvgSeconds",
+      "---------  ----------",
+      "250        306",
+      "",
+      "Table 'Visits'. Scan count 1, logical reads 4, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0."
+    ],
+    "hint": "Put Page first in the index: the query asks for one exact Page and a range of dates, so SQL Server can jump to 'Checkout' and then read just March. Switch STATISTICS IO off while creating the index, so its message stays out of the way.",
+    "solution": [
+      "SET STATISTICS IO ON;",
+      "SELECT COUNT(*) AS Checkouts, AVG(Seconds) AS AvgSeconds",
+      "FROM Visits",
+      "WHERE YEAR(VisitedAt) = 2026 AND MONTH(VisitedAt) = 3",
+      "  AND Page = 'Checkout';                      -- before: 125 pages",
+      "SET STATISTICS IO OFF;",
+      "",
+      "CREATE INDEX IX_Visits_Page_VisitedAt",
+      "    ON Visits (Page, VisitedAt)               -- exact match, then range",
+      "    INCLUDE (Seconds);                        -- covers the whole query",
+      "",
+      "SET STATISTICS IO ON;",
+      "SELECT COUNT(*) AS Checkouts, AVG(Seconds) AS AvgSeconds",
+      "FROM Visits",
+      "WHERE Page = 'Checkout'",
+      "  AND VisitedAt >= '2026-03-01'",
+      "  AND VisitedAt <  '2026-04-01';              -- after: 4 pages"
+    ],
+    "output": [
+      "Checkouts  AvgSeconds",
+      "---------  ----------",
+      "250        306",
+      "",
+      "Table 'Visits'. Scan count 1, logical reads 125, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.",
+      "",
+      "Checkouts  AvgSeconds",
+      "---------  ----------",
+      "250        306",
+      "",
+      "Table 'Visits'. Scan count 1, logical reads 4, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0."
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What's the difference between an index seek and an index scan, and is a scan always bad?",
+      "a": "A seek jumps to the matching rows using the index order; a scan reads every row of the table or index. A scan isn't always bad: when a query needs a large part of the table, one scan is cheaper than thousands of seeks and lookups. A very common interview question."
+    },
+    {
+      "q": "What is a Key Lookup (or RID Lookup), and how do you remove it?",
+      "a": "It's the extra trip from a non-clustered index to the table to fetch columns the index doesn't hold: a Key Lookup into a clustered index, or an RID Lookup into a heap. Make the index covering by adding those columns with INCLUDE, or by asking for fewer columns."
+    },
+    {
+      "q": "Why is `WHERE YEAR(OrderDate) = 2026` slower than a date range?",
+      "a": "Wrapping the column in a function means SQL Server must work out YEAR() for every row before it can compare, so it can't seek into an index on OrderDate. `OrderDate >= '2026-01-01' AND OrderDate < '2027-01-01'` keeps the column bare, so it's sargable."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Which plan operator means \"read every row of the table\"?",
+      "options": [
+        "Clustered Index Scan",
+        "Index Seek",
+        "Key Lookup",
+        "Nested Loops"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "A scan reads everything. A seek jumps to matching rows, a Key Lookup fetches one row's missing columns, and Nested Loops is a way of joining.",
+      "topic": "execution-plans"
+    },
+    {
+      "q": "Which WHERE clause can use an index on VisitedAt to seek?",
+      "options": [
+        "VisitedAt >= '2026-03-01' AND VisitedAt < '2026-04-01'",
+        "MONTH(VisitedAt) = 3 AND YEAR(VisitedAt) = 2026",
+        "CONVERT(DATE, VisitedAt) >= '2026-03-01' AND MONTH(VisitedAt) = 3",
+        "DATEDIFF(DAY, VisitedAt, '2026-04-01') <= 31"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Only the first keeps the column bare. The others run a function on every row's VisitedAt, so SQL Server can't jump into the index.",
+      "topic": "query-performance-tips"
+    },
+    {
+      "q": "An index is on (Page, CustomerId). Which query can seek with it?",
+      "options": [
+        "WHERE Page = 'Cart'",
+        "WHERE CustomerId = 5",
+        "WHERE Seconds = 60",
+        "None of these queries"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "The index is sorted by Page first, so it helps searches that give Page. CustomerId alone is like searching a phone book by first name.",
+      "topic": "right-column-index"
+    },
+    {
+      "q": "A query uses a non-clustered index on a heap, but needs a column that isn't in the index. Which operator appears?",
+      "options": [
+        "RID Lookup",
+        "Key Lookup",
+        "Clustered Index Seek",
+        "Sort (DISTINCT)"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "A heap has no clustered key, so rows are found by their row ID (RID). On a table with a clustered index it would be a Key Lookup.",
+      "topic": "covering-index"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "CREATE TABLE RunLog (Id INT IDENTITY(1, 1));",
+        "GO",
+        "INSERT INTO RunLog DEFAULT VALUES;   -- add one row",
+        "GO 3",
+        "SELECT COUNT(*) FROM RunLog;"
+      ],
+      "options": [
+        "3",
+        "1",
+        "0",
+        "4"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`GO 3` runs the batch above it (the INSERT) three times, so RunLog has three rows. The CREATE TABLE batch and the last SELECT run once each.",
+      "topic": "query-store"
+    },
+    {
+      "q": "Which tool keeps a history of every query's plans and run times, even after a restart?",
+      "options": [
+        "Query Store",
+        "SET SHOWPLAN_TEXT",
+        "The missing-index notes",
+        "SET STATISTICS IO"
+      ],
+      "answer": 0,
+      "why": "Query Store saves its data inside the database. The missing-index notes are lost at restart, and the SET options only show information for your own session, right now.",
+      "topic": "query-store"
+    }
+  ]
+}

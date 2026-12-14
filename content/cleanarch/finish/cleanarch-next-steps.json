@@ -1,0 +1,29 @@
+{
+  "intro": "Well done! Your API now has a domain that holds the rules, use cases that tell the story, and infrastructure and web layers that can change without touching either. Here is what to learn next. The first ones are short courses on this site.",
+  "items": [
+    {
+      "title": "Health checks, metrics and tracing",
+      "text": "With several layers, it helps to see where time goes. **OpenTelemetry** shows each request as a trace through the endpoint, the use case and the database query."
+    },
+    {
+      "title": "Background work",
+      "text": "Some use cases shouldn't make the caller wait, like sending a confirmation email. Hosted services and queues run them in the background, behind the same ports you already have."
+    },
+    {
+      "title": "Integration tests against a real database",
+      "text": "Unit tests prove the rules; integration tests prove the infrastructure. **Testcontainers** starts a real SQL Server in Docker for each test run, so your repositories and queries are tested exactly as they run in production."
+    },
+    {
+      "title": "Domain-Driven Design",
+      "text": "The domain layer comes from DDD. Learn its bigger ideas: a shared language with the business, **bounded contexts** (one model per area, like bookings and billing) and designing aggregates. Eric Evans's book *Domain-Driven Design* started it all; shorter introductions are a good first step."
+    },
+    {
+      "title": "Domain events and the outbox",
+      "text": "When a booking is made, other parts may need to react. The **outbox pattern** saves events in the same transaction as the data, then publishes them safely, so nothing is lost if the app stops halfway."
+    },
+    {
+      "title": "Modular monoliths",
+      "text": "As an app grows, split it by business area (bookings, billing, housekeeping) into modules inside one app, each with its own layers. It gives most of the benefits of microservices, without the network in between."
+    }
+  ]
+}

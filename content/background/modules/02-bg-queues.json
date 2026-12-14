@@ -1,0 +1,423 @@
+{
+  "goals": [
+    "By the end you can pass work from an endpoint to a background worker through a channel, and answer 202 at once",
+    "By the end you can use scoped services like a DbContext safely in a worker, one scope per job",
+    "By the end you can handle full queues and failing jobs, and explain what an in-memory queue can't promise"
+  ],
+  "topics": [
+    {
+      "slug": "channels",
+      "what": "A **channel** (`System.Threading.Channels`) is a queue made for async code. One part of your program, the **producer**, writes items; another, the **consumer**, reads them in order. When the queue is empty, the reader simply waits (without blocking a thread). When the writer calls `Complete()`, the reader finishes the items left and stops.",
+      "analogy": "The order rail in a restaurant kitchen: waiters clip tickets on, the cook takes them off in order, and waits when there are none.",
+      "code": [
+        "using System.Threading.Channels;",
+        "",
+        "var queue = Channel.CreateUnbounded<string>();",
+        "",
+        "// The consumer: waits for work and does it, in order",
+        "var consumer = Task.Run(async () =>",
+        "{",
+        "    await foreach (var job in queue.Reader.ReadAllAsync())",
+        "        Console.WriteLine($\"Doing: {job}\");",
+        "    Console.WriteLine(\"No more work: the consumer stops\");",
+        "});",
+        "",
+        "// The producer: adds work, then says nothing more is coming",
+        "await queue.Writer.WriteAsync(\"email Asha\");",
+        "await queue.Writer.WriteAsync(\"email Ravi\");",
+        "queue.Writer.Complete();",
+        "",
+        "await consumer;"
+      ],
+      "output": [
+        "Doing: email Asha",
+        "Doing: email Ravi",
+        "No more work: the consumer stops"
+      ],
+      "codeNote": "`ReadAllAsync` keeps handing out items until the channel is both empty and complete. An **unbounded** channel never fills up; the next topics show why you might want a limit.",
+      "why": "Channels are the simplest safe way to pass work from one part of an app to another without making anyone wait."
+    },
+    {
+      "slug": "endpoint-to-worker",
+      "what": "Put the two together: register a channel as a **singleton**, let the endpoint write a small message to it and answer **202 Accepted**, and let a background service read and do the slow work. On shutdown, the worker completes the channel so no new work comes in, finishes what is waiting, and stops.",
+      "analogy": "A dry cleaner: you hand in your shirt and get a ticket at once; the cleaning happens in the back.",
+      "code": [
+        "using System.Threading.Channels;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddSingleton(Channel.CreateUnbounded<Email>());",
+        "builder.Services.AddHostedService<EmailWorker>();",
+        "var app = builder.Build();",
+        "",
+        "app.MapPost(\"/bookings/{id:int}\", async (int id, string guest,",
+        "    Channel<Email> emails) =>",
+        "{",
+        "    // ...save the booking here, then queue the email",
+        "    await emails.Writer.WriteAsync(",
+        "        new Email(guest, $\"Booking {id} is confirmed\"));",
+        "    return Results.Accepted();",
+        "});",
+        "",
+        "await app.StartAsync();",
+        "var client = new HttpClient { BaseAddress = new(app.Urls.First()) };",
+        "var a1 = await client.PostAsync(\"/bookings/1?guest=asha\", null);",
+        "Console.WriteLine($\"Answer: {(int)a1.StatusCode} {a1.StatusCode}\");",
+        "var a2 = await client.PostAsync(\"/bookings/2?guest=ravi\", null);",
+        "Console.WriteLine($\"Answer: {(int)a2.StatusCode} {a2.StatusCode}\");",
+        "await app.StopAsync();                 // the worker empties the queue first",
+        "",
+        "public record Email(string To, string Text);",
+        "",
+        "public class EmailWorker(Channel<Email> emails) : BackgroundService",
+        "{",
+        "    protected override async Task ExecuteAsync(CancellationToken stop)",
+        "    {",
+        "        // On shutdown: take no new emails, but send the ones waiting",
+        "        stop.Register(() => emails.Writer.TryComplete());",
+        "        await foreach (var email in emails.Reader.ReadAllAsync())",
+        "        {",
+        "            await Task.Delay(400);        // a slow email server",
+        "            Console.WriteLine($\"Sent to {email.To}: {email.Text}\");",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Answer: 202 Accepted",
+        "Answer: 202 Accepted",
+        "Sent to asha: Booking 1 is confirmed",
+        "Sent to ravi: Booking 2 is confirmed"
+      ],
+      "codeNote": "Both answers come back before any email is sent: the caller never waits for the email server. Put only small, plain data in the queue (ids, names), never a DbContext or an `HttpContext`, which belong to the request and are gone when it ends.",
+      "why": "This is the standard way to make an endpoint fast when part of its work is slow."
+    },
+    {
+      "slug": "scopes-in-workers",
+      "what": "A background service is a singleton, but a `DbContext` is **scoped**: one per request. A worker has no request, so it makes its own scope for each job with **IServiceScopeFactory**, takes the services from it, and disposes it when the job is done. Never ask for a scoped service in a worker's constructor.",
+      "analogy": "A hotel gives each guest a fresh room key for their stay and takes it back at check-out, instead of one key for everyone forever.",
+      "code": [
+        "var builder = Host.CreateApplicationBuilder(args);",
+        "builder.Services.AddScoped<OrderStore>();",
+        "builder.Services.AddHostedService<InvoiceWorker>();",
+        "using var host = builder.Build();",
+        "await host.RunAsync();",
+        "",
+        "public class InvoiceWorker(IServiceScopeFactory scopes,",
+        "    IHostApplicationLifetime app) : BackgroundService",
+        "{",
+        "    protected override async Task ExecuteAsync(CancellationToken stop)",
+        "    {",
+        "        foreach (var id in new[] { 7, 8 })",
+        "        {",
+        "            // A new scope for each job, disposed when the job ends",
+        "            await using var scope = scopes.CreateAsyncScope();",
+        "            var store = scope.ServiceProvider",
+        "                .GetRequiredService<OrderStore>();",
+        "            Console.WriteLine($\"Invoice for {await store.FindAsync(id)}\");",
+        "        }",
+        "        app.StopApplication();",
+        "    }",
+        "}",
+        "",
+        "// Stands in for a DbContext: says when it is opened and closed",
+        "public class OrderStore : IDisposable",
+        "{",
+        "    private static int _opened;",
+        "    private readonly int _number = ++_opened;",
+        "    public OrderStore() => Console.WriteLine($\"  store {_number} opened\");",
+        "    public Task<string> FindAsync(int id) => Task.FromResult($\"order {id}\");",
+        "    public void Dispose() => Console.WriteLine($\"  store {_number} closed\");",
+        "}"
+      ],
+      "output": [
+        "  store 1 opened",
+        "Invoice for order 7",
+        "  store 1 closed",
+        "  store 2 opened",
+        "Invoice for order 8",
+        "  store 2 closed"
+      ],
+      "codeNote": "Each job gets a fresh store, closed as soon as the job ends, just like a request gets its own `DbContext`. If `InvoiceWorker` asked for `OrderStore` in its constructor, one store would live forever, and in Development .NET refuses to start: \"Cannot consume scoped service 'OrderStore' from singleton\".",
+      "why": "A long-lived DbContext slowly fills with tracked objects and stale data; a scope per job keeps every job clean."
+    },
+    {
+      "slug": "full-queues",
+      "what": "An unbounded queue can grow until memory runs out if work arrives faster than the worker finishes it. A **bounded** channel has a size limit. By default, a full channel makes `WriteAsync` wait, which slows the producer down. `TryWrite` never waits: it returns `false` when the queue is full, so an API can answer **503** (\"try again later\") instead.",
+      "analogy": "A car park with a \"Full\" sign: drivers are turned away at the gate instead of circling inside.",
+      "code": [
+        "using System.Threading.Channels;",
+        "",
+        "var queue = Channel.CreateBounded<string>(2);    // room for 2",
+        "",
+        "foreach (var guest in new[] { \"asha\", \"ravi\", \"meera\" })",
+        "{",
+        "    if (queue.Writer.TryWrite(guest))",
+        "        Console.WriteLine($\"Queued an email for {guest}\");",
+        "    else",
+        "        Console.WriteLine($\"Full: {guest}'s caller gets 503, try later\");",
+        "}",
+        "Console.WriteLine($\"Waiting in the queue: {queue.Reader.Count}\");"
+      ],
+      "output": [
+        "Queued an email for asha",
+        "Queued an email for ravi",
+        "Full: meera's caller gets 503, try later",
+        "Waiting in the queue: 2"
+      ],
+      "codeNote": "For data where only the latest matters (sensor readings, prices), `BoundedChannelOptions` has `FullMode = BoundedChannelFullMode.DropOldest`, which throws away the oldest item to make room instead.",
+      "why": "A limit turns \"the server ran out of memory\" into a clear, temporary \"busy, try again\" answer."
+    },
+    {
+      "slug": "worker-errors",
+      "what": "If an exception escapes `ExecuteAsync`, .NET (since version 6) logs it and **stops the whole app**. One bad job shouldn't do that. Wrap each job in `try`/`catch`, log the error with the job's details, and carry on with the next one. Catch around one job, never around the whole loop.",
+      "analogy": "A post office worker who finds a damaged parcel puts it aside with a note and keeps sorting, instead of closing the post office.",
+      "code": [
+        "var builder = Host.CreateApplicationBuilder(args);",
+        "builder.Services.AddHostedService<PhotoWorker>();",
+        "using var host = builder.Build();",
+        "await host.RunAsync();",
+        "",
+        "public class PhotoWorker(ILogger<PhotoWorker> log,",
+        "    IHostApplicationLifetime app) : BackgroundService",
+        "{",
+        "    protected override async Task ExecuteAsync(CancellationToken stop)",
+        "    {",
+        "        foreach (var photo in new[] { \"beach.jpg\", \"bad.jpg\", \"pool.jpg\" })",
+        "        {",
+        "            try",
+        "            {",
+        "                await ResizeAsync(photo);",
+        "                log.LogInformation(\"Resized {Photo}\", photo);",
+        "            }",
+        "            catch (Exception ex)",
+        "            {",
+        "                log.LogError(ex, \"Couldn't resize {Photo}\", photo);",
+        "            }",
+        "        }",
+        "        app.StopApplication();",
+        "    }",
+        "",
+        "    private static async Task ResizeAsync(string photo)",
+        "    {",
+        "        await Task.Delay(100);",
+        "        if (photo == \"bad.jpg\")",
+        "            throw new InvalidDataException(\"This file is not a picture\");",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "info: PhotoWorker[0]",
+        "      Resized beach.jpg",
+        "fail: PhotoWorker[0]",
+        "      Couldn't resize bad.jpg",
+        "      System.IO.InvalidDataException: This file is not a picture",
+        "   (the stack trace is left out on this site)",
+        "info: PhotoWorker[0]",
+        "      Resized pool.jpg"
+      ],
+      "codeNote": "The bad photo is logged with its name and the reason, and the pool photo is still resized. A failed job is often worth trying again later; Hangfire (Module 3) and message queues (Module 4) can do that for you.",
+      "why": "Background errors have no caller to see them, so a clear log line is the only way you'll ever find out."
+    },
+    {
+      "slug": "in-memory-limits",
+      "what": "A channel lives in the app's memory, so it can't keep three promises. If the app restarts or crashes, the jobs waiting in it are **lost**. If you run **several copies** of the app, each has its own queue, and they can't share work. And there is no record of what failed, and no automatic retry. When any of these matter, use a job library like **Hangfire** (Module 3) or a **message queue** (Module 4).",
+      "analogy": "A to-do list on a whiteboard: quick and handy, until someone wipes it, or you need it in another office.",
+      "why": "Knowing these limits tells you when a simple channel is enough, and when losing a job would cost real money."
+    }
+  ],
+  "practice": {
+    "title": "Resize photos in the background",
+    "task": "Uploading a photo should answer at once. Make `POST /photos?name=...` put the photo's name in a channel and answer 202, and write `PhotoWorker` to \"resize\" each photo (wait 300 milliseconds, then print). When the app stops, the worker must finish the photos already waiting.",
+    "steps": [
+      "Register `Channel.CreateUnbounded<string>()` as a singleton, and `PhotoWorker` as a hosted service.",
+      "In the endpoint, take `Channel<string> photos`, write the name and return `Results.Accepted()`.",
+      "In `PhotoWorker.ExecuteAsync`, register `stop.Register(() => photos.Writer.TryComplete())`.",
+      "Read with `await foreach` over `photos.Reader.ReadAllAsync()`, wait 300 ms and print \"Resized ...\"."
+    ],
+    "starter": [
+      "using System.Threading.Channels;",
+      "",
+      "var builder = WebApplication.CreateBuilder(args);",
+      "// TODO: register the channel and the worker",
+      "var app = builder.Build();",
+      "",
+      "app.MapPost(\"/photos\", (string name) =>",
+      "{",
+      "    // TODO: queue the photo",
+      "    return Results.Accepted();",
+      "});",
+      "",
+      "await app.StartAsync();",
+      "var client = new HttpClient { BaseAddress = new(app.Urls.First()) };",
+      "foreach (var name in new[] { \"beach.jpg\", \"pool.jpg\" })",
+      "{",
+      "    var answer = await client.PostAsync($\"/photos?name={name}\", null);",
+      "    Console.WriteLine($\"{name}: {(int)answer.StatusCode}\");",
+      "}",
+      "await app.StopAsync();",
+      "",
+      "// TODO: PhotoWorker"
+    ],
+    "expected": [
+      "beach.jpg: 202",
+      "pool.jpg: 202",
+      "Resized beach.jpg",
+      "Resized pool.jpg"
+    ],
+    "hint": "Copy the shape of `EmailWorker` from the topic \"From an endpoint to a background worker\". The endpoint can be `async` and `await photos.Writer.WriteAsync(name)`.",
+    "solution": [
+      "using System.Threading.Channels;",
+      "",
+      "var builder = WebApplication.CreateBuilder(args);",
+      "builder.Services.AddSingleton(Channel.CreateUnbounded<string>());",
+      "builder.Services.AddHostedService<PhotoWorker>();",
+      "var app = builder.Build();",
+      "",
+      "app.MapPost(\"/photos\", async (string name, Channel<string> photos) =>",
+      "{",
+      "    await photos.Writer.WriteAsync(name);",
+      "    return Results.Accepted();",
+      "});",
+      "",
+      "await app.StartAsync();",
+      "var client = new HttpClient { BaseAddress = new(app.Urls.First()) };",
+      "foreach (var name in new[] { \"beach.jpg\", \"pool.jpg\" })",
+      "{",
+      "    var answer = await client.PostAsync($\"/photos?name={name}\", null);",
+      "    Console.WriteLine($\"{name}: {(int)answer.StatusCode}\");",
+      "}",
+      "await app.StopAsync();",
+      "",
+      "public class PhotoWorker(Channel<string> photos) : BackgroundService",
+      "{",
+      "    protected override async Task ExecuteAsync(CancellationToken stop)",
+      "    {",
+      "        stop.Register(() => photos.Writer.TryComplete());",
+      "        await foreach (var name in photos.Reader.ReadAllAsync())",
+      "        {",
+      "            await Task.Delay(300);",
+      "            Console.WriteLine($\"Resized {name}\");",
+      "        }",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "beach.jpg: 202",
+      "pool.jpg: 202",
+      "Resized beach.jpg",
+      "Resized pool.jpg"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "How do you use a DbContext inside a BackgroundService?",
+      "a": "Inject IServiceScopeFactory (a singleton), and for each job create a scope with CreateAsyncScope(), get the DbContext from scope.ServiceProvider, and dispose the scope when the job ends. Injecting the DbContext directly would make one context live forever, and .NET refuses it in Development.",
+      "interview": true
+    },
+    {
+      "q": "What happens when an exception escapes ExecuteAsync?",
+      "a": "Since .NET 6 the host logs it and stops the whole application (BackgroundServiceExceptionBehavior.StopHost). To keep going, catch exceptions around each job, log them, and move on to the next job.",
+      "interview": true
+    },
+    {
+      "q": "When is an in-memory channel not good enough for background jobs?",
+      "a": "When losing jobs on a restart or crash is not acceptable, when several copies of the app must share the work, or when you need retries and a history of failures. Then use a job library with storage (like Hangfire) or a message broker."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "using System.Threading.Channels;",
+        "",
+        "var queue = Channel.CreateUnbounded<int>();",
+        "queue.Writer.TryWrite(1);",
+        "queue.Writer.TryWrite(2);",
+        "queue.Writer.Complete();",
+        "await foreach (var n in queue.Reader.ReadAllAsync())",
+        "    Console.Write(n);"
+      ],
+      "options": [
+        "12",
+        "21",
+        "1",
+        "It waits forever"
+      ],
+      "answer": 0,
+      "runs": true,
+      "mono": true,
+      "why": "Channels hand items out in the order they were written, and `ReadAllAsync` ends once the channel is empty and complete.",
+      "topic": "channels"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using System.Threading.Channels;",
+        "",
+        "var queue = Channel.CreateBounded<string>(1);",
+        "Console.WriteLine(queue.Writer.TryWrite(\"a\"));",
+        "Console.WriteLine(queue.Writer.TryWrite(\"b\"));"
+      ],
+      "options": [
+        "True\nFalse",
+        "True\nTrue",
+        "False\nFalse",
+        "It waits forever"
+      ],
+      "answer": 0,
+      "runs": true,
+      "mono": true,
+      "why": "The channel has room for one item. `TryWrite` never waits: it returns false when the channel is full.",
+      "topic": "full-queues"
+    },
+    {
+      "q": "Which status code says \"I have your request, it will be done later\"?",
+      "options": [
+        "202 Accepted",
+        "200 OK",
+        "201 Created",
+        "204 No Content"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "202 Accepted means the work was accepted but isn't finished yet, which is exactly what queuing it does.",
+      "topic": "endpoint-to-worker"
+    },
+    {
+      "q": "Why does a background worker create a scope for each job?",
+      "options": [
+        "Scoped services like a DbContext must not live as long as the singleton worker",
+        "Scopes make the job run faster",
+        "A worker can't use dependency injection without one",
+        "Each scope runs on its own thread"
+      ],
+      "answer": 0,
+      "why": "The worker lives as long as the app. A scope per job gives each job fresh scoped services, disposed when it ends.",
+      "topic": "scopes-in-workers"
+    },
+    {
+      "q": "An exception escapes `ExecuteAsync` in .NET 10. What happens by default?",
+      "options": [
+        "The error is logged and the whole app stops",
+        "The worker restarts by itself",
+        "Nothing: it is silently ignored",
+        "Only the next job is skipped"
+      ],
+      "answer": 0,
+      "why": "The default BackgroundServiceExceptionBehavior is StopHost, so catch errors around each job instead.",
+      "topic": "worker-errors"
+    },
+    {
+      "q": "Five emails wait in a channel when the server reboots. What happens to them?",
+      "options": [
+        "They are lost",
+        "They are sent after the reboot",
+        "They are saved to disk first",
+        "The reboot waits until they are sent"
+      ],
+      "answer": 0,
+      "why": "A channel lives only in memory. Polite shutdown can drain it, but a crash or forced restart loses what is waiting.",
+      "topic": "in-memory-limits"
+    }
+  ]
+}

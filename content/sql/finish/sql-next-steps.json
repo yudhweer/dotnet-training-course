@@ -1,0 +1,37 @@
+{
+  "intro": "Well done! You've gone from your first `SELECT` to triggers, deadlocks, execution plans and calling procedures from C#. Here's what to learn next, roughly in this order. Each one builds on what you learned here.",
+  "items": [
+    {
+      "title": "Entity Framework Core",
+      "text": "Work with your tables as C# classes and LINQ, and let EF Core write the SQL. Knowing SQL well, you'll be able to check that the SQL it writes is good."
+    },
+    {
+      "title": "ASP.NET Core Web API with a database",
+      "text": "Put a web service in front of your database, so websites and phone apps can use the library or the shop safely, through procedures or EF Core."
+    },
+    {
+      "title": "More T-SQL: JSON, dynamic SQL and window frames",
+      "text": "`FOR JSON` and `OPENJSON` to swap data with web apps, `sp_executesql` for safe dynamic SQL, and window frames (`ROWS BETWEEN …`) for running totals and moving averages."
+    },
+    {
+      "title": "Backups, restores and database administration",
+      "text": "Recovery models, full and log backups, restoring to a point in time, and maintenance jobs: the skills that keep data safe when something goes wrong."
+    },
+    {
+      "title": "Azure SQL Database",
+      "text": "SQL Server in the cloud: almost the same T-SQL, with backups, high availability and scaling handled for you."
+    },
+    {
+      "title": "Data warehousing and Power BI",
+      "text": "Build star schemas for reporting, load them with SSIS or Azure Data Factory, and turn them into dashboards with Power BI."
+    },
+    {
+      "title": "Database projects, migrations and Git",
+      "text": "Keep your tables, views and procedures in source control, with SQL Database Projects or EF Core migrations, so every change is reviewed, repeatable and easy to undo."
+    },
+    {
+      "title": "Other databases: PostgreSQL, SQLite and NoSQL",
+      "text": "Your SQL carries over to PostgreSQL and SQLite almost unchanged. Then see when a document database like Azure Cosmos DB or MongoDB fits better than tables."
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "intro": "Well done! You've gone from your first `Console.WriteLine` all the way to async streams, reflection and AutoMapper. Here's what to learn next, roughly in this order. Each one builds on what you learned here.",
+  "items": [
+    {
+      "title": "SQL and databases",
+      "text": "Learn how apps store data in tables, and how to ask for it with SQL (`SELECT`, `INSERT`, `UPDATE`, `JOIN`), using SQL Server or SQLite."
+    },
+    {
+      "title": "Entity Framework Core",
+      "text": "Save and load C# objects in a database without writing SQL by hand. ShopKeeper's products could live in a real database next."
+    },
+    {
+      "title": "ASP.NET Core Web API",
+      "text": "Turn your classes into a web service that websites and phone apps can call. This is where DTOs and AutoMapper really pay off."
+    },
+    {
+      "title": "Unit testing with xUnit",
+      "text": "Write small programs that test your code automatically, so you can change it without fear of breaking something."
+    },
+    {
+      "title": "Dependency injection and logging",
+      "text": "The way real .NET apps connect their parts and record what happens. It's built into ASP.NET Core."
+    },
+    {
+      "title": "Git and GitHub",
+      "text": "Keep a history of every change to your code, undo mistakes, and work on the same project with a team."
+    },
+    {
+      "title": "A web front end: Blazor or Vue",
+      "text": "Build web pages that show your API's data: Blazor if you want to stay in C#, or Vue (like this course platform) with JavaScript."
+    },
+    {
+      "title": "Clean code: SOLID and design patterns",
+      "text": "Proven ways to organise classes so big apps stay easy to understand and change."
+    }
+  ]
+}

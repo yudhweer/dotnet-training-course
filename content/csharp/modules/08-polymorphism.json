@@ -1,0 +1,512 @@
+{
+  "goals": [
+    "By the end you can explain polymorphism and use overloading, overriding and hiding correctly.",
+    "By the end you can make your own classes print nicely, compare properly and work with `+` and `[ ]`.",
+    "By the end you can use partial classes, sealed classes and extension methods, and say when each one helps."
+  ],
+  "topics": [
+    {
+      "slug": "polymorphism",
+      "what": "**Polymorphism** means \"many forms\": the same call can behave differently depending on the object. There are two kinds. **Compile-time** polymorphism is overloading: one method name with different parameter lists, picked when the code is built. **Run-time** polymorphism is overriding: a child class replaces a parent's method, and the right version is picked while the program runs.",
+      "analogy": "Pressing \"play\" on a music app, a video app and a podcast app: same button, different result in each.",
+      "code": [
+        "Shape[] shapes = [new Circle(), new Square()];",
+        "foreach (Shape s in shapes)",
+        "    s.Draw();                          // same call, different results",
+        "",
+        "class Shape { public virtual void Draw() { Console.WriteLine(\"Shape\"); } }",
+        "class Circle : Shape",
+        "{",
+        "    public override void Draw() { Console.WriteLine(\"Drawing a circle\"); }",
+        "}",
+        "class Square : Shape",
+        "{",
+        "    public override void Draw() { Console.WriteLine(\"Drawing a square\"); }",
+        "}"
+      ],
+      "output": [
+        "Drawing a circle",
+        "Drawing a square"
+      ],
+      "why": "Polymorphism lets one loop handle many kinds of object, and you can add new kinds later without changing that loop."
+    },
+    {
+      "slug": "method-overloading",
+      "what": "**Method overloading** means writing several methods with the **same name** but different parameters: a different number of them, or different types. C# picks the right one by looking at the values you pass. The return type alone isn't enough to tell them apart.",
+      "analogy": "A shop assistant who understands \"one coffee\", \"one coffee, large\" and \"one coffee, large, no sugar\": same request, different details.",
+      "code": [
+        "Console.WriteLine(Calc.Add(2, 3));          // int version: 5",
+        "Console.WriteLine(Calc.Add(2.5, 1.25));     // double version: 3.75",
+        "Console.WriteLine(Calc.Add(1, 2, 3));       // three numbers: 6",
+        "",
+        "static class Calc",
+        "{",
+        "    public static int Add(int a, int b) { return a + b; }",
+        "    public static double Add(double a, double b) { return a + b; }",
+        "    public static int Add(int a, int b, int c) { return a + b + c; }",
+        "}"
+      ],
+      "output": [
+        "5",
+        "3.75",
+        "6"
+      ],
+      "codeNote": "Overloads must live in a class. The functions you wrote at the bottom of `Program.cs` in Module 4 can't share a name.",
+      "why": "`Console.WriteLine` itself has many overloads, one for each type, which is why it happily prints numbers, text and `bool` values."
+    },
+    {
+      "slug": "operator-overloading",
+      "what": "**Operator overloading** lets your own class work with symbols like `+`, `-` or `==`. You write a `public static` method named `operator +` that says what adding two of your objects means. Use it only when the meaning is obvious, like adding two amounts of money.",
+      "analogy": "Adding two shopping bags together into one bag: everyone understands what \"bag + bag\" means.",
+      "code": [
+        "var a = new Money(100);",
+        "var b = new Money(50);",
+        "var total = a + b;                     // uses our own + below",
+        "Console.WriteLine(total.Amount);       // 150",
+        "",
+        "class Money",
+        "{",
+        "    public decimal Amount { get; }",
+        "    public Money(decimal amount) { Amount = amount; }",
+        "    public static Money operator +(Money x, Money y)",
+        "    {",
+        "        return new Money(x.Amount + y.Amount);",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "150"
+      ],
+      "why": "It makes code that works with money, dates or measurements read naturally. .NET's own `DateTime` and `decimal` use it."
+    },
+    {
+      "slug": "method-overriding",
+      "what": "**Method overriding** lets a child class replace a parent's method with its own version. The parent marks the method `virtual` (\"may be replaced\"), and the child writes `override`. Even when a child object is stored in a parent-type variable, the child's version runs. Inside the override, `base.Method()` calls the parent's version if you still want it.",
+      "analogy": "A family recipe that your aunt makes her own way: ask anyone in the family for \"the recipe\", and her house serves her version.",
+      "code": [
+        "Animal pet = new Dog();         // a Dog stored in an Animal variable",
+        "pet.Speak();                    // Dog's version still runs",
+        "",
+        "class Animal",
+        "{",
+        "    public virtual void Speak() { Console.WriteLine(\"Some sound\"); }",
+        "}",
+        "class Dog : Animal",
+        "{",
+        "    public override void Speak()",
+        "    {",
+        "        base.Speak();                    // first the parent's version...",
+        "        Console.WriteLine(\"Woof!\");      // ...then Dog's own extra",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Some sound",
+        "Woof!"
+      ],
+      "why": "Overriding is how frameworks let you customise behaviour: you override one method, and the rest of the system calls your version."
+    },
+    {
+      "slug": "method-hiding",
+      "what": "**Method hiding** happens when a child writes a method with the same name as a parent's method that **isn't** `virtual`. You mark it with `new`. Unlike overriding, the version that runs depends on the **variable's type**, not the object's: through a parent-type variable you still get the parent's version.",
+      "analogy": "A sticker over a shop sign: people who look at the sticker see the new name, but the original sign is still there underneath.",
+      "code": [
+        "Animal a = new Dog();",
+        "Dog d = new Dog();",
+        "a.Speak();       // Animal sound: the variable's type decides",
+        "d.Speak();       // Woof!",
+        "",
+        "class Animal { public void Speak() { Console.WriteLine(\"Animal sound\"); } }",
+        "class Dog : Animal",
+        "{",
+        "    public new void Speak() { Console.WriteLine(\"Woof!\"); }  // hides it",
+        "}"
+      ],
+      "output": [
+        "Animal sound",
+        "Woof!"
+      ],
+      "why": "You'll rarely choose hiding, but you need to recognise it. When you want true replacement, use `virtual` and `override`."
+    },
+    {
+      "slug": "overriding-tostring",
+      "what": "Every class gets a `ToString()` method for free, from .NET's top parent class `object`. By default it just returns the class name, which isn't helpful. Override it to return useful text. `Console.WriteLine(item)` and `$\"{item}\"` both call `ToString()` for you.",
+      "analogy": "A name badge: instead of \"Employee\", it says \"Asha, Sales\".",
+      "code": [
+        "var p = new Product(\"Pen\", 20);",
+        "Console.WriteLine(p);                 // WriteLine calls ToString()",
+        "Console.WriteLine($\"In cart: {p}\");   // so does $\"...\" text",
+        "",
+        "class Product",
+        "{",
+        "    public string Name { get; }",
+        "    public decimal Price { get; }",
+        "    public Product(string name, decimal price)",
+        "    {",
+        "        Name = name;",
+        "        Price = price;",
+        "    }",
+        "    public override string ToString() { return $\"{Name} costs {Price}\"; }",
+        "}"
+      ],
+      "output": [
+        "Pen costs 20",
+        "In cart: Pen costs 20"
+      ],
+      "codeNote": "Without the override, both lines would print just `Product`.",
+      "why": "A good `ToString()` makes printing, logging and debugging much easier, because objects describe themselves."
+    },
+    {
+      "slug": "overriding-equals",
+      "what": "For classes, `==` and `Equals` normally ask \"is this the **same object**?\", not \"do they hold the same data?\". Override `Equals` to give your own rule, such as \"two products are equal if their codes match\". Always override `GetHashCode` too: it gives a number for each object, and collections like `Dictionary` (Module 13) use it.",
+      "analogy": "Two printed copies of the same book are different objects, but with the same ISBN number they count as the same book.",
+      "code": [
+        "var a = new Product(\"P1\");",
+        "var b = new Product(\"P1\");",
+        "Console.WriteLine(a == b);        // False: two different objects",
+        "Console.WriteLine(a.Equals(b));   // True: same code, by our rule",
+        "",
+        "class Product",
+        "{",
+        "    public string Code { get; }",
+        "    public Product(string code) { Code = code; }",
+        "    public override bool Equals(object? obj)",
+        "    {",
+        "        return obj is Product other && other.Code == Code;",
+        "    }",
+        "    public override int GetHashCode() { return Code.GetHashCode(); }",
+        "}"
+      ],
+      "output": [
+        "False",
+        "True"
+      ],
+      "codeNote": "`obj is Product other` means: \"if obj is a Product, call it `other`\". Module 21 covers this pattern matching properly.",
+      "why": "Correct equality matters whenever you search a list, remove duplicates or compare data loaded from two places."
+    },
+    {
+      "slug": "convert-tostring-vs-tostring",
+      "what": "Both turn a value into text. The difference shows up when there's **nothing** there (`null`): `Convert.ToString(value)` safely gives empty text, while `value.ToString()` stops the program with an error, because you can't ask nothing to do something. For normal values, they give the same result.",
+      "analogy": "Asking a friend to read out a letter: one friend says \"there's no letter\", the other drops the empty envelope in confusion.",
+      "code": [
+        "object? value = null;                 // nothing stored yet",
+        "Console.WriteLine($\"[{Convert.ToString(value)}]\");   // [] : safe",
+        "// Console.WriteLine(value.ToString());  // stops with an error",
+        "",
+        "int n = 42;",
+        "Console.WriteLine(n.ToString());       // 42",
+        "Console.WriteLine(Convert.ToString(n)); // 42: same for real values"
+      ],
+      "output": [
+        "[]",
+        "42",
+        "42"
+      ],
+      "why": "Data from users, files and databases is often missing. `Convert.ToString` avoids a crash when it is. (Module 11 teaches handling such errors.)"
+    },
+    {
+      "slug": "partial-classes-and-methods",
+      "what": "A **partial class** is one class split across several pieces, usually in separate files, all marked `partial`. C# joins them into one class when it builds. A **partial method** is declared in one piece and may be filled in by another; if nobody fills it in, the call simply disappears.",
+      "analogy": "One school report written by several teachers, each filling in their own section, then stapled together.",
+      "code": [
+        "var e = new Employee { Name = \"Asha\" };",
+        "e.Save();",
+        "",
+        "partial class Employee                  // piece 1",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    partial void OnSaving();            // declared: may be filled in",
+        "    public void Save() { OnSaving(); Console.WriteLine($\"{Name} saved\"); }",
+        "}",
+        "partial class Employee                  // piece 2, often another file",
+        "{",
+        "    partial void OnSaving() { Console.WriteLine(\"Checking data...\"); }",
+        "}"
+      ],
+      "output": [
+        "Checking data...",
+        "Asha saved"
+      ],
+      "codeNote": "`new Employee { Name = \"Asha\" }` creates the object and sets a property in one go (an **object initializer**).",
+      "why": "Tools that generate code (for forms, databases or web pages) put their part in one file, and you write yours in another, so nothing gets overwritten."
+    },
+    {
+      "slug": "sealed-classes-and-methods",
+      "what": "A **sealed class** can't be inherited from: it's the end of the family line. A **sealed method** is an override that no further child may override again; you write `sealed override`. Use sealing when changing the behaviour further would be unsafe or makes no sense. `string` is a sealed class.",
+      "analogy": "A sealed envelope: once it's sealed, nobody can add anything more to it.",
+      "code": [
+        "new Puppy().Sleep();               // Dog's version: the last allowed",
+        "",
+        "class Animal { public virtual void Sleep() { Console.WriteLine(\"Zzz\"); } }",
+        "class Dog : Animal",
+        "{",
+        "    public sealed override void Sleep() { Console.WriteLine(\"Dog naps\"); }",
+        "}",
+        "class Puppy : Dog { }              // can't override Sleep any more",
+        "sealed class Robot { }             // sealed class: no children at all",
+        "// class RoboDog : Robot { }       // error: Robot is sealed"
+      ],
+      "output": [
+        "Dog naps"
+      ],
+      "why": "Sealing protects important behaviour, such as security checks, from being changed by a child class."
+    },
+    {
+      "slug": "extension-methods",
+      "what": "An **extension method** adds a new method to a type you didn't write, such as `string`, without changing it or inheriting from it. You write it as a `static` method in a `static` class, and put `this` before the first parameter. Then it can be called as if it were part of that type.",
+      "analogy": "Adding a phone case with a stand: the phone itself doesn't change, but now it has a new trick.",
+      "code": [
+        "string text = \"learn csharp today\";",
+        "Console.WriteLine(text.Words());           // 3: looks built in",
+        "Console.WriteLine(\"hi\".IsShort());         // True",
+        "",
+        "static class StringExtensions",
+        "{",
+        "    // \"this string s\" means: add this method to every string",
+        "    public static int Words(this string s) { return s.Split(' ').Length; }",
+        "    public static bool IsShort(this string s) { return s.Length < 5; }",
+        "}"
+      ],
+      "output": [
+        "3",
+        "True"
+      ],
+      "why": "LINQ (Module 13), one of C#'s most loved features, is built almost entirely from extension methods."
+    },
+    {
+      "slug": "indexers",
+      "what": "An **indexer** lets people use square brackets on your object, like an array: `classroom[2]`. You write it like a property named `this`, with a `get` and a `set`. It's handy when your class holds a collection of things inside.",
+      "analogy": "A hotel's reception desk: ask for \"room 204\" and you get that room, without needing to know how the hotel stores its keys.",
+      "code": [
+        "var room = new Classroom();",
+        "room[0] = \"Asha\";                  // set, just like an array",
+        "room[1] = \"Ravi\";",
+        "Console.WriteLine(room[1]);         // get: Ravi",
+        "",
+        "class Classroom",
+        "{",
+        "    private string[] seats = new string[30];",
+        "    public string this[int seat]       // the indexer",
+        "    {",
+        "        get { return seats[seat]; }",
+        "        set { seats[seat] = value; }",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Ravi"
+      ],
+      "codeNote": "Real-world use: `Dictionary` (Module 13) uses an indexer, so you can write `prices[\"Pen\"]`.",
+      "why": "Indexers make classes that hold lists of things feel natural to use, like the built-in collections."
+    }
+  ],
+  "practice": {
+    "title": "Send notifications",
+    "task": "An app sends two kinds of notification: email and SMS. Each kind is sent in its own way, but the app wants to send them all with a single loop. Each notification should also describe itself when printed.",
+    "steps": [
+      "Create a class `Notification` with a `To` and a `Message` property, a constructor, and a `virtual void Send()` method.",
+      "Create `Email : Notification` and `Sms : Notification`. Each one overrides `Send()` with its own message.",
+      "Override `ToString()` in `Notification` so printing one gives `To: <who>`.",
+      "Put both kinds in one `Notification[]` array, and loop through it: print each one, then call `Send()`."
+    ],
+    "expected": [
+      "To: asha@mail.com",
+      "Email sent: Your order has shipped",
+      "To: 98765 43210",
+      "SMS sent: Your OTP is 4821"
+    ],
+    "hint": "Because `Send()` is `virtual` and the children `override` it, the loop calls the right version for each object. That's run-time polymorphism.",
+    "solution": [
+      "// Notifications",
+      "Notification[] outbox =",
+      "[",
+      "    new Email(\"asha@mail.com\", \"Your order has shipped\"),",
+      "    new Sms(\"98765 43210\", \"Your OTP is 4821\")",
+      "];",
+      "",
+      "foreach (Notification n in outbox)",
+      "{",
+      "    Console.WriteLine(n);      // calls our ToString()",
+      "    n.Send();                  // each kind's own version",
+      "}",
+      "",
+      "class Notification",
+      "{",
+      "    public string To { get; }",
+      "    public string Message { get; }",
+      "    public Notification(string to, string message)",
+      "    {",
+      "        To = to;",
+      "        Message = message;",
+      "    }",
+      "    public virtual void Send() { Console.WriteLine(Message); }",
+      "    public override string ToString() { return $\"To: {To}\"; }",
+      "}",
+      "",
+      "class Email : Notification",
+      "{",
+      "    public Email(string to, string message) : base(to, message) { }",
+      "    public override void Send()",
+      "    {",
+      "        Console.WriteLine($\"Email sent: {Message}\");",
+      "    }",
+      "}",
+      "",
+      "class Sms : Notification",
+      "{",
+      "    public Sms(string to, string message) : base(to, message) { }",
+      "    public override void Send()",
+      "    {",
+      "        Console.WriteLine($\"SMS sent: {Message}\");",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "To: asha@mail.com",
+      "Email sent: Your order has shipped",
+      "To: 98765 43210",
+      "SMS sent: Your OTP is 4821"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between method overloading and method overriding?",
+      "a": "Overloading is several methods with the same name but different parameters, usually in one class; C# picks one when the code is built (compile-time polymorphism). Overriding is a child class replacing a parent's `virtual` method with the same name and parameters, using `override`; the right version is picked while the program runs (run-time polymorphism).",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between `override` and `new` (method hiding)?",
+      "a": "With `override`, the child's version always runs for a child object, even through a parent-type variable. With `new`, the version depends on the variable's type: through a parent-type variable you get the parent's method.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between `Convert.ToString(x)` and `x.ToString()`?",
+      "a": "For normal values they give the same text. If `x` is `null`, `Convert.ToString(x)` returns empty text, but `x.ToString()` stops the program with an error (a NullReferenceException).",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "Animal pet = new Cat();",
+        "pet.Speak();",
+        "",
+        "class Animal",
+        "{",
+        "    public virtual void Speak() { Console.WriteLine(\"...\"); }",
+        "}",
+        "class Cat : Animal",
+        "{",
+        "    public override void Speak() { Console.WriteLine(\"Meow\"); }",
+        "}"
+      ],
+      "options": [
+        "Meow",
+        "...",
+        "...\nMeow",
+        "Animal"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "With `virtual` and `override`, C# looks at the real object while the program runs. It's a Cat, so Cat's `Speak` runs, even though the variable's type is `Animal`.",
+      "topic": "method-overriding"
+    },
+    {
+      "q": "This time Cat uses `new` instead of `override`. What does it print?",
+      "code": [
+        "Animal pet = new Cat();",
+        "pet.Speak();",
+        "",
+        "class Animal",
+        "{",
+        "    public void Speak() { Console.WriteLine(\"...\"); }",
+        "}",
+        "class Cat : Animal",
+        "{",
+        "    public new void Speak() { Console.WriteLine(\"Meow\"); }",
+        "}"
+      ],
+      "options": [
+        "...",
+        "Meow",
+        "...\nMeow",
+        "Cat"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "With `new` (method hiding), the method is chosen by the variable's type, `Animal`, so Animal's version runs. That surprise is why you usually want `override`.",
+      "topic": "method-hiding"
+    },
+    {
+      "q": "Which pair of methods are overloads of each other?",
+      "options": [
+        "`Add(int a, int b)` and `Add(double a, double b)`",
+        "`Add(int a, int b)` and `Add(int x, int y)`",
+        "`int Add(int a)` and `double Add(int a)`",
+        "`Add` in a parent class and `override Add` in a child class"
+      ],
+      "answer": 0,
+      "why": "Overloads share a name but take different parameters (a different number or different types). Only renaming the parameters, or only changing the return type, isn't enough. Replacing a parent's method is overriding.",
+      "topic": "method-overloading"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "var pen = new Product();",
+        "Console.WriteLine(pen);",
+        "",
+        "class Product",
+        "{",
+        "    public override string ToString() { return \"Pen (20)\"; }",
+        "}"
+      ],
+      "options": [
+        "Pen (20)",
+        "Product",
+        "pen",
+        "ToString"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`Console.WriteLine` calls `ToString()` on any object it prints. Without the override it would print the class name, `Product`.",
+      "topic": "overriding-tostring"
+    },
+    {
+      "q": "A variable `object? value = null;` holds nothing. What's the difference between `Convert.ToString(value)` and `value.ToString()`?",
+      "options": [
+        "`Convert.ToString` safely gives empty text; `value.ToString()` stops the program with an error",
+        "Both give the text \"null\"",
+        "Both stop the program with an error",
+        "`value.ToString()` gives empty text; `Convert.ToString` stops with an error"
+      ],
+      "answer": 0,
+      "why": "You can't ask nothing to do something, so calling a method on `null` stops the program. `Convert.ToString` checks for `null` first. For real values, both give the same text.",
+      "topic": "convert-tostring-vs-tostring"
+    },
+    {
+      "q": "What is an extension method?",
+      "options": [
+        "A static method that adds a new method to an existing type, like `\"hi\".Shout()`, without changing that type's code",
+        "Any method that is longer than 100 lines",
+        "A method that a child class must override",
+        "A method split across two partial classes"
+      ],
+      "answer": 0,
+      "why": "You write it as a `static` method in a `static` class with `this` before the first parameter. Then it looks like the type always had it.",
+      "topic": "extension-methods"
+    },
+    {
+      "q": "What does `sealed` do to a class?",
+      "options": [
+        "It stops other classes from inheriting from it",
+        "It stops anyone from creating objects of it",
+        "It makes all its fields read-only",
+        "It hides the class from other files"
+      ],
+      "answer": 0,
+      "why": "A sealed class is the end of the family line: you can still create and use its objects, but no class can inherit from it.",
+      "topic": "sealed-classes-and-methods"
+    }
+  ]
+}

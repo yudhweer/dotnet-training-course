@@ -1,0 +1,52 @@
+# Builds the public copy of the course site and puts it on GitHub Pages, on every push to main.
+# The public copy has no course server: lessons, quizzes, downloads and the recorded Run output all work;
+# running code that a learner changed, live SQL and accounts need the server (see README.md).
+#
+# One-time setup in the repository on GitHub: Settings > Pages > Source: "GitHub Actions".
+name: Publish the site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # also lets you publish by hand: Actions > Publish the site > Run workflow
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the public site
+        working-directory: frontend
+        env:
+          # The site lives in a folder named after the repository: https://<user>.github.io/<repository>/
+          PAGES_BASE: /${{ github.event.repository.name }}/
+        run: |
+          npm ci
+          npm run build:pages
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

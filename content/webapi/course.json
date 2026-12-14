@@ -1,0 +1,936 @@
+{
+  "title": "ASP.NET Core Web API: Zero to Advanced",
+  "short": "Web API",
+  "logo": "API",
+  "language": "csharp",
+  "web": true,
+  "files": [
+    "Products.cs"
+  ],
+  "subtitle": "Build the back end that websites and phone apps talk to. Create, test and protect REST APIs with ASP.NET Core, one small runnable example at a time.",
+  "schedule": {
+    "length": "About 4 to 5 months",
+    "hoursPerDay": 1.5,
+    "daysPerWeek": 5,
+    "tools": "The .NET SDK (version 10 is best) and Visual Studio 2022 or VS Code with the REST Client extension. No database server is needed until Module 13, and even then SQLite works."
+  },
+  "audience": {
+    "summary": "This course is for people who have finished the C# course and the EF Core course (or know classes, interfaces, async/await, LINQ and a little EF Core). You don't need a computer science degree or any web experience: HTTP is explained from the start.",
+    "points": [
+      "You can write C# console apps and now want to build the server side of real websites and phone apps",
+      "You know some EF Core and SQL and want to put a database behind an API",
+      "You want a .NET back-end developer job: Web APIs are in almost every .NET job description and interview"
+    ]
+  },
+  "outcomes": [
+    "Explain HTTP and build REST APIs with ASP.NET Core controllers and minimal APIs",
+    "Route requests, read their data with model binding, validate it and answer with the right status code",
+    "Use dependency injection, configuration, middleware, filters, logging and caching like a professional",
+    "Store data with EF Core, shape it with DTOs, and organise code with repositories",
+    "Protect an API with hashing, JWT tokens, roles, CORS and rate limiting",
+    "Version, document (OpenAPI) and test an API with unit and integration tests"
+  ],
+  "levels": [
+    {
+      "id": "beginner",
+      "name": "Beginner",
+      "summary": "Build your first APIs: HTTP, the parts of a project, controllers, settings, dependency injection, routing and the HTTP methods."
+    },
+    {
+      "id": "intermediate",
+      "name": "Intermediate",
+      "summary": "Answer and listen well: status codes, model binding and validation, middleware, filters, logging, caching and FluentValidation."
+    },
+    {
+      "id": "advanced",
+      "name": "Advanced",
+      "summary": "Work like a professional: EF Core, DTOs and mapping, repositories, security, JWT, versioning, minimal APIs and testing."
+    }
+  ],
+  "lessonFormat": {
+    "intro": "Every topic is short (about 2 minutes of reading) and always has the same four parts, so you always know where to look. Each module then ends with a hands-on practice, a self-check and a quiz.",
+    "parts": [
+      {
+        "key": "what",
+        "title": "What it is",
+        "text": "The idea in two or three plain sentences."
+      },
+      {
+        "key": "analogy",
+        "title": "Real-life comparison",
+        "text": "The same idea from everyday life."
+      },
+      {
+        "key": "code",
+        "title": "Tiny example",
+        "text": "A small but complete Web API, with comments. Press Run: the app starts, the requests in the requests.http tab are sent to it, and you see each response. Press Edit to try your own changes."
+      },
+      {
+        "key": "why",
+        "title": "Why it matters",
+        "text": "When a real developer uses it."
+      }
+    ],
+    "example": {
+      "title": "Your first endpoint",
+      "what": "An endpoint is one address of your API, like `/hello`. When a request arrives for that address, ASP.NET Core runs your code and sends back what it returns.",
+      "analogy": "A shop counter with a sign: \"Ask here for tea\". You go to that counter, ask, and get your tea.",
+      "code": [
+        "var app = WebApplication.Create(args);  // the web app",
+        "",
+        "app.MapGet(\"/hello\", () => \"Hello!\");  // GET /hello answers \"Hello!\"",
+        "",
+        "app.Run();                              // start and wait for requests"
+      ],
+      "why": "Every API is a set of endpoints like this one: a phone app asks one, and gets data back."
+    }
+  },
+  "modules": [
+    {
+      "number": 1,
+      "slug": "webapi-getting-started",
+      "title": "Getting Started with ASP.NET Core Web API",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "what-is-aspnet-core",
+          "title": "Introduction to ASP.NET Core"
+        },
+        {
+          "slug": "dotnet-vs-framework-web",
+          "title": ".NET vs .NET Framework for web apps",
+          "note": "The original lesson walks through how each one runs your code. C# Module 20 covers that in depth, so here it is one short topic."
+        },
+        {
+          "slug": "setting-up-tools",
+          "title": "Setting up your tools: the .NET SDK, Visual Studio, VS Code and SQL Server",
+          "note": "Six install lessons in the original course (SDK, Visual Studio, VS Code, SQL Server, SSMS, Postman and Fiddler) are one topic here, since the C# and SQL courses already walk through the installs."
+        },
+        {
+          "slug": "what-is-web-api",
+          "title": "Introduction to Web APIs"
+        },
+        {
+          "slug": "http-basics",
+          "title": "HTTP: requests and responses"
+        },
+        {
+          "slug": "first-api-cli",
+          "title": "Creating a Web API project with the .NET CLI"
+        },
+        {
+          "slug": "first-api-visual-studio",
+          "title": "Creating a Web API project in Visual Studio"
+        },
+        {
+          "slug": "testing-with-http-files",
+          "title": "Testing an API: .http files, Postman and curl",
+          "note": "The original course tests with Postman. This course uses .http files: they are built into Visual Studio and VS Code, and the Run button on this site sends them for you."
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "slug": "webapi-project-basics",
+      "title": "Inside a Web API Project",
+      "level": "beginner",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "project-files-and-folders",
+          "title": "The files and folders of a new project"
+        },
+        {
+          "slug": "project-file",
+          "title": "The project file (.csproj)"
+        },
+        {
+          "slug": "program-cs",
+          "title": "Program.cs: where the app starts"
+        },
+        {
+          "slug": "controllers",
+          "title": "Controllers"
+        },
+        {
+          "slug": "api-controller-attribute",
+          "title": "The [ApiController] attribute",
+          "note": "Moved here from the original course's \"Advanced Concepts\" section, because every controller in this course uses it."
+        },
+        {
+          "slug": "models",
+          "title": "Models"
+        },
+        {
+          "slug": "appsettings",
+          "title": "appsettings.json and configuration"
+        },
+        {
+          "slug": "environments",
+          "title": "Environments: Development and Production",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "slug": "webapi-services-di",
+      "title": "Services, Dependency Injection and Hosting",
+      "level": "beginner",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "services",
+          "title": "Services"
+        },
+        {
+          "slug": "dependency-injection",
+          "title": "Dependency injection"
+        },
+        {
+          "slug": "service-lifetimes",
+          "title": "Singleton, scoped and transient services"
+        },
+        {
+          "slug": "options-pattern",
+          "title": "Reading settings into a class (the options pattern)",
+          "tag": "added"
+        },
+        {
+          "slug": "practice-shop",
+          "title": "The practice shop (Products.cs) used by the examples",
+          "tag": "added"
+        },
+        {
+          "slug": "kestrel",
+          "title": "Kestrel, the built-in web server"
+        },
+        {
+          "slug": "hosting-models",
+          "title": "In-process and out-of-process hosting with IIS",
+          "note": "Merges the in-process, out-of-process and hosting interview lessons. The interview questions are in this module's self-check."
+        },
+        {
+          "slug": "openapi-swagger",
+          "title": "OpenAPI and Swagger"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "slug": "webapi-routing",
+      "title": "Routing",
+      "level": "beginner",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "routing",
+          "title": "Routing"
+        },
+        {
+          "slug": "route-parameters-query-strings",
+          "title": "Route parameters and query strings"
+        },
+        {
+          "slug": "multiple-urls",
+          "title": "Several URLs for one action"
+        },
+        {
+          "slug": "token-replacement",
+          "title": "Token replacement: [controller] and [action]"
+        },
+        {
+          "slug": "route-prefix",
+          "title": "Route prefixes"
+        },
+        {
+          "slug": "route-constraints",
+          "title": "Route constraints"
+        },
+        {
+          "slug": "how-routing-works",
+          "title": "How routing works"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "slug": "webapi-http-methods",
+      "title": "HTTP Methods",
+      "level": "beginner",
+      "days": 4,
+      "note": "In the original course this section comes after EF Core and AutoMapper. It is moved up because the status code, model binding and EF Core modules all use POST, PUT and DELETE.",
+      "topics": [
+        {
+          "slug": "http-methods",
+          "title": "HTTP methods"
+        },
+        {
+          "slug": "http-get",
+          "title": "GET: reading data"
+        },
+        {
+          "slug": "http-post",
+          "title": "POST: adding data"
+        },
+        {
+          "slug": "http-put",
+          "title": "PUT: replacing data"
+        },
+        {
+          "slug": "http-patch",
+          "title": "PATCH: changing part of the data"
+        },
+        {
+          "slug": "http-delete",
+          "title": "DELETE: removing data"
+        },
+        {
+          "slug": "http-head-options",
+          "title": "HEAD and OPTIONS",
+          "note": "Two short lessons in the original course, one topic here."
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "slug": "webapi-status-codes",
+      "title": "Return Types and Status Codes",
+      "level": "intermediate",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "action-return-types",
+          "title": "Action return types"
+        },
+        {
+          "slug": "status-codes",
+          "title": "HTTP status codes",
+          "note": "Also covers the five \"1XX to 5XX status codes\" lessons from the original course's \"Advanced Concepts\" section, so each code is explained once."
+        },
+        {
+          "slug": "status-200-201",
+          "title": "200 OK and 201 Created"
+        },
+        {
+          "slug": "status-202",
+          "title": "202 Accepted"
+        },
+        {
+          "slug": "status-204",
+          "title": "204 No Content"
+        },
+        {
+          "slug": "status-301-302",
+          "title": "301 and 302: redirects"
+        },
+        {
+          "slug": "status-304",
+          "title": "304 Not Modified"
+        },
+        {
+          "slug": "status-400",
+          "title": "400 Bad Request"
+        },
+        {
+          "slug": "status-401-403",
+          "title": "401 Unauthorized and 403 Forbidden"
+        },
+        {
+          "slug": "status-404",
+          "title": "404 Not Found"
+        },
+        {
+          "slug": "status-405",
+          "title": "405 Method Not Allowed",
+          "note": "Includes the original lesson on allowing only some HTTP methods for the whole app."
+        },
+        {
+          "slug": "status-500",
+          "title": "500 Internal Server Error"
+        },
+        {
+          "slug": "problem-details",
+          "title": "Problem details: errors in a standard shape",
+          "tag": "added"
+        },
+        {
+          "slug": "status-501-503-504",
+          "title": "501, 503 and 504"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "slug": "webapi-model-binding",
+      "title": "Model Binding, Content Negotiation and Validation",
+      "level": "intermediate",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "model-binding",
+          "title": "Model binding"
+        },
+        {
+          "slug": "from-route",
+          "title": "[FromRoute]"
+        },
+        {
+          "slug": "from-query",
+          "title": "[FromQuery]"
+        },
+        {
+          "slug": "from-header",
+          "title": "[FromHeader]"
+        },
+        {
+          "slug": "from-body",
+          "title": "[FromBody]"
+        },
+        {
+          "slug": "from-form",
+          "title": "[FromForm]"
+        },
+        {
+          "slug": "binding-on-properties",
+          "title": "Binding attributes on model properties"
+        },
+        {
+          "slug": "exclude-properties",
+          "title": "Keeping properties out of model binding"
+        },
+        {
+          "slug": "custom-model-binding",
+          "title": "Custom model binders"
+        },
+        {
+          "slug": "content-negotiation",
+          "title": "Content negotiation: JSON or XML"
+        },
+        {
+          "slug": "produces-consumes",
+          "title": "[Produces] and [Consumes]"
+        },
+        {
+          "slug": "data-annotations",
+          "title": "Validation with data annotations"
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "slug": "webapi-middleware",
+      "title": "Middleware and the Request Pipeline",
+      "level": "intermediate",
+      "days": 4,
+      "note": "In the original course these lessons are near the end (\"Converting a Console App to a Web API App\"). They are moved here because filters, logging, error handling and security all build on middleware.",
+      "topics": [
+        {
+          "slug": "console-to-web-api",
+          "title": "From a console app to a Web API",
+          "note": "Merges three lessons of the original course: adding the web host builder, adding a controller, and building a Web API project from scratch."
+        },
+        {
+          "slug": "startup-class",
+          "title": "The Startup class",
+          "tag": "legacy"
+        },
+        {
+          "slug": "why-dotnet-6",
+          "title": "Why .NET 6 changed Program.cs"
+        },
+        {
+          "slug": "middleware",
+          "title": "Middleware"
+        },
+        {
+          "slug": "run-use-next",
+          "title": "Run, Use and next"
+        },
+        {
+          "slug": "map-method",
+          "title": "Branching with Map"
+        },
+        {
+          "slug": "custom-middleware",
+          "title": "Your own middleware class"
+        },
+        {
+          "slug": "global-error-handling",
+          "title": "Handling errors for the whole app",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "slug": "webapi-filters",
+      "title": "Filters",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "filters",
+          "title": "Filters"
+        },
+        {
+          "slug": "authorization-filters",
+          "title": "Authorization filters (and writing your own)",
+          "note": "Two lessons in the original course, one topic here."
+        },
+        {
+          "slug": "resource-filters",
+          "title": "Resource filters"
+        },
+        {
+          "slug": "action-filters",
+          "title": "Action filters"
+        },
+        {
+          "slug": "result-filters",
+          "title": "Result filters"
+        },
+        {
+          "slug": "exception-filters",
+          "title": "Exception filters"
+        },
+        {
+          "slug": "service-filter-type-filter",
+          "title": "ServiceFilter vs TypeFilter"
+        },
+        {
+          "slug": "request-life-cycle",
+          "title": "The request life cycle"
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "slug": "webapi-logging",
+      "title": "Logging",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "logging",
+          "title": "Logging"
+        },
+        {
+          "slug": "custom-logging-provider",
+          "title": "Your own logging provider"
+        },
+        {
+          "slug": "serilog",
+          "title": "Serilog"
+        },
+        {
+          "slug": "serilog-elasticsearch-kibana",
+          "title": "Serilog with Elasticsearch and Kibana"
+        },
+        {
+          "slug": "nlog",
+          "title": "NLog"
+        },
+        {
+          "slug": "nlog-database",
+          "title": "Logging to a database with NLog"
+        },
+        {
+          "slug": "serilog-vs-nlog",
+          "title": "Serilog vs NLog"
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "slug": "webapi-caching",
+      "title": "Caching",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "caching",
+          "title": "Caching"
+        },
+        {
+          "slug": "in-memory-caching",
+          "title": "In-memory caching with IMemoryCache"
+        },
+        {
+          "slug": "custom-memory-cache",
+          "title": "Your own in-memory cache"
+        },
+        {
+          "slug": "distributed-caching-redis",
+          "title": "Distributed caching and Redis",
+          "note": "Merges the Redis lesson with \"In-memory vs distributed caching\"."
+        },
+        {
+          "slug": "ncache",
+          "title": "NCache",
+          "note": "Three NCache lessons (clusters, installing, using it) in one topic: NCache is one of several distributed caches, and it needs its own server."
+        },
+        {
+          "slug": "response-caching",
+          "title": "Response caching"
+        },
+        {
+          "slug": "output-caching",
+          "title": "Output caching",
+          "tag": "added"
+        },
+        {
+          "slug": "hybrid-cache",
+          "title": "HybridCache",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "slug": "webapi-fluentvalidation",
+      "title": "FluentValidation",
+      "level": "intermediate",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "fluentvalidation",
+          "title": "FluentValidation"
+        },
+        {
+          "slug": "fluentvalidation-async",
+          "title": "Async validators"
+        },
+        {
+          "slug": "fluentvalidation-custom",
+          "title": "Custom validators"
+        },
+        {
+          "slug": "fluentvalidation-conditional",
+          "title": "Conditional rules"
+        },
+        {
+          "slug": "fluentvalidation-nested",
+          "title": "Validating nested objects and lists"
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "slug": "webapi-efcore",
+      "title": "Using EF Core in a Web API",
+      "level": "advanced",
+      "days": 4,
+      "note": "The original course teaches EF Core again here (17 lessons). Since this platform has a full EF Core course, this module covers only what is new in a Web API and links to the EF Core course for the rest.",
+      "topics": [
+        {
+          "slug": "efcore-in-web-api",
+          "title": "Adding EF Core to a Web API"
+        },
+        {
+          "slug": "crud-with-efcore",
+          "title": "A full CRUD controller with EF Core"
+        },
+        {
+          "slug": "related-data-in-api",
+          "title": "Returning related data without loops",
+          "note": "Covers what is new for APIs in the original lazy, eager and explicit loading lessons. The loading lessons themselves are in the EF Core course, Module 5."
+        },
+        {
+          "slug": "paging-filtering-sorting",
+          "title": "Paging, filtering and sorting",
+          "tag": "added"
+        },
+        {
+          "slug": "transactions-in-api",
+          "title": "Transactions in a Web API"
+        },
+        {
+          "slug": "sql-server-and-migrations",
+          "title": "SQL Server and migrations in a Web API project"
+        },
+        {
+          "slug": "efcore-recap",
+          "title": "The rest of EF Core, and where to learn it",
+          "note": "The original course repeats much of EF Core here: entity states, conventions, data annotations, the Fluent API, inheritance, stored procedures and Database First. This course has a whole EF Core course, so this topic maps each one to its lesson there."
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "slug": "webapi-dtos-mapping",
+      "title": "DTOs and Mapping",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "dtos",
+          "title": "DTOs: choosing what the API shows",
+          "tag": "added"
+        },
+        {
+          "slug": "manual-mapping",
+          "title": "Mapping by hand",
+          "tag": "added"
+        },
+        {
+          "slug": "automapper-web-api",
+          "title": "AutoMapper in a Web API",
+          "note": "Complex type, primitive, reverse, conditional and ignore mapping are taught in C# Module 24, so this topic shows how AutoMapper fits into a Web API."
+        },
+        {
+          "slug": "automapper-extras",
+          "title": "Null substitution and other AutoMapper extras",
+          "note": "Merges \"Null substitution\" and \"Advanced concepts\". The original real-time example is this module's practice."
+        },
+        {
+          "slug": "mapperly",
+          "title": "Mapperly",
+          "note": "Two Mapperly lessons in the original course, one topic here."
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "slug": "webapi-repository",
+      "title": "The Repository Pattern and Unit of Work",
+      "level": "advanced",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "repository-pattern",
+          "title": "The repository pattern"
+        },
+        {
+          "slug": "without-repository",
+          "title": "Starting without a repository"
+        },
+        {
+          "slug": "non-generic-repository",
+          "title": "A non-generic repository"
+        },
+        {
+          "slug": "generic-repository",
+          "title": "A generic repository"
+        },
+        {
+          "slug": "combining-repositories",
+          "title": "Combining generic and non-generic repositories"
+        },
+        {
+          "slug": "unit-of-work",
+          "title": "Unit of Work"
+        }
+      ]
+    },
+    {
+      "number": 16,
+      "slug": "webapi-security",
+      "title": "Security Basics",
+      "level": "advanced",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "authentication-authorization",
+          "title": "Authentication and authorization",
+          "note": "Moved to the start of the module, because the other topics use these two words."
+        },
+        {
+          "slug": "password-hashing",
+          "title": "Storing passwords as hashes"
+        },
+        {
+          "slug": "encryption",
+          "title": "Encryption and decryption"
+        },
+        {
+          "slug": "asymmetric-encryption",
+          "title": "Asymmetric encryption"
+        },
+        {
+          "slug": "hmac-authentication",
+          "title": "HMAC authentication"
+        },
+        {
+          "slug": "basic-authentication",
+          "title": "Basic authentication"
+        },
+        {
+          "slug": "role-based-basic-auth",
+          "title": "Role-based basic authentication"
+        },
+        {
+          "slug": "cors",
+          "title": "CORS"
+        },
+        {
+          "slug": "rate-limiting",
+          "title": "Rate limiting",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 17,
+      "slug": "webapi-jwt",
+      "title": "JWT Authentication and Single Sign-On",
+      "level": "advanced",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "jwt",
+          "title": "JWT authentication",
+          "note": "The original course has a JWT lesson in both the Security and the JWT sections. It is explained once, here."
+        },
+        {
+          "slug": "jwt-resource-server-client",
+          "title": "Resource servers and client apps"
+        },
+        {
+          "slug": "refresh-tokens",
+          "title": "Refresh tokens"
+        },
+        {
+          "slug": "revoke-refresh-tokens",
+          "title": "Revoking refresh tokens"
+        },
+        {
+          "slug": "role-based-jwt",
+          "title": "Role-based JWT authentication"
+        },
+        {
+          "slug": "sso",
+          "title": "Single sign-on (SSO)",
+          "note": "The original course builds SSO in five lessons, with two ASP.NET Core MVC websites as clients. This course doesn't teach MVC websites, so SSO is one topic that shows the idea and the API side."
+        }
+      ]
+    },
+    {
+      "number": 18,
+      "slug": "webapi-versioning",
+      "title": "API Versioning",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "api-versioning",
+          "title": "API versioning"
+        },
+        {
+          "slug": "versioning-query-string",
+          "title": "Versioning with the query string"
+        },
+        {
+          "slug": "versioning-url-path",
+          "title": "Versioning with the URL path"
+        },
+        {
+          "slug": "versioning-header",
+          "title": "Versioning with a header"
+        },
+        {
+          "slug": "versioning-media-type",
+          "title": "Versioning with the media type"
+        }
+      ]
+    },
+    {
+      "number": 19,
+      "slug": "webapi-minimal-apis",
+      "title": "Minimal APIs",
+      "level": "advanced",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "minimal-apis",
+          "title": "Minimal APIs"
+        },
+        {
+          "slug": "minimal-api-errors-logging",
+          "title": "Error handling and logging in minimal APIs"
+        },
+        {
+          "slug": "minimal-api-async",
+          "title": "Async endpoints"
+        },
+        {
+          "slug": "minimal-api-efcore",
+          "title": "Minimal APIs with EF Core"
+        },
+        {
+          "slug": "endpoint-filters",
+          "title": "Endpoint filters"
+        },
+        {
+          "slug": "minimal-api-jwt",
+          "title": "JWT in minimal APIs"
+        },
+        {
+          "slug": "minimal-api-versioning",
+          "title": "Versioning minimal APIs"
+        }
+      ]
+    },
+    {
+      "number": 20,
+      "slug": "webapi-testing",
+      "title": "Unit and Integration Testing",
+      "level": "advanced",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "unit-testing",
+          "title": "Unit testing",
+          "note": "Merges the introduction with the lesson that builds the sample project to test."
+        },
+        {
+          "slug": "testing-services",
+          "title": "Testing services"
+        },
+        {
+          "slug": "testing-controllers",
+          "title": "Testing controllers"
+        },
+        {
+          "slug": "testing-repositories",
+          "title": "Testing repositories"
+        },
+        {
+          "slug": "integration-testing",
+          "title": "Integration testing"
+        },
+        {
+          "slug": "tdd",
+          "title": "Test-driven development"
+        },
+        {
+          "slug": "xunit-theory",
+          "title": "[Theory]: one test, many inputs"
+        },
+        {
+          "slug": "async-tests",
+          "title": "Testing async code"
+        },
+        {
+          "slug": "fluent-assertions",
+          "title": "Readable assertions"
+        }
+      ]
+    }
+  ],
+  "finish": {
+    "title": "The Finish Line",
+    "days": 8,
+    "items": [
+      {
+        "slug": "webapi-capstone",
+        "title": "Capstone project: a hotel booking API"
+      },
+      {
+        "slug": "webapi-next-steps",
+        "title": "What to learn next"
+      }
+    ]
+  }
+}

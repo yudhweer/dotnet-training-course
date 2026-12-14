@@ -1,0 +1,331 @@
+{
+  "goals": [
+    "By the end you can name the parts of a C# program, and write one in both the classic style and the short top-level style.",
+    "By the end you can store information in variables of the right data type, and show it on screen with Console.",
+    "By the end you can convert values between types, calculate with operators, and explain what happens when a number gets too big."
+  ],
+  "topics": [
+    {
+      "slug": "basic-structure",
+      "what": "Every classic C# program has the same shape. `using` lines at the top bring in ready-made tools, a **class** is a named box that holds your code, and **Main** inside it is where the program starts. Curly braces `{ }` show where each box begins and ends, and every instruction (a **statement**) ends with a semicolon `;`.\n\nDon't worry about the words `static` and `void` yet. Later modules explain them.",
+      "analogy": "Think of a building: the class is the building, and Main is the front door that everyone walks through first.",
+      "code": [
+        "using System;                        // bring in ready-made tools",
+        "class Program                        // a class: a box that holds code",
+        "{",
+        "    static void Main()               // Main: the program starts here",
+        "    {",
+        "        Console.WriteLine(\"Hello!\"); // a statement: ends with ;",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Hello!"
+      ],
+      "why": "You'll see this shape in older projects, many tutorials and job interviews, and it is still how every C# program works underneath."
+    },
+    {
+      "slug": "top-level-statements",
+      "what": "**Top-level statements** let you skip the class and Main, and write your instructions straight into `Program.cs`. C# quietly adds the class and Main for you when it builds the program. New projects also add the common `using` lines for you, which is why `Console` works without `using System;`.\n\nThat's why your Module 1 program was just one line. Only one file in a project can work this way.",
+      "analogy": "It's like ordering a set meal instead of naming every dish: you get the same food with far less talking.",
+      "code": [
+        "// Program.cs: this is the whole program. No class, no Main.",
+        "Console.WriteLine(\"Top-level statements\");        // runs first",
+        "Console.WriteLine(\"keep small programs short.\");  // runs next"
+      ],
+      "output": [
+        "Top-level statements",
+        "keep small programs short."
+      ],
+      "why": "New .NET projects use this style by default, and so does every example in this course from now on."
+    },
+    {
+      "slug": "console-class",
+      "what": "**Console** is a ready-made class for working with the text window. It has **methods**, which are actions written with brackets like `WriteLine()`, and **properties**, which are settings written without brackets like `ForegroundColor`.\n\n`WriteLine` prints and then moves to a new line, `Write` prints and stays on the same line, and `Clear` wipes the screen. `ReadLine` reads what the user types; Module 4 covers it.",
+      "analogy": "A TV remote: buttons do actions, like changing the channel (methods), and the settings menu holds values you can change, like the volume (properties).",
+      "code": [
+        "Console.ForegroundColor = ConsoleColor.Green; // property: text colour",
+        "Console.WriteLine(\"Saved!\");                  // method: print + new line",
+        "Console.ResetColor();                         // method: reset the colours",
+        "Console.Write(\"Same \");                       // method: print, same line",
+        "Console.WriteLine(\"line\");                    // carries on after Write"
+      ],
+      "output": [
+        "Saved!",
+        "Same line"
+      ],
+      "codeNote": "In a real terminal, **Saved!** appears in green.",
+      "why": "Every console app uses Console to talk to the user: showing messages, asking questions, and making errors stand out in red."
+    },
+    {
+      "slug": "data-types",
+      "what": "A program stores information in labelled boxes called variables. The **data type** is the kind of box: `string` for text, `int` for whole numbers, `double` for decimal numbers, `decimal` for money, `char` for a single character, and `bool` for yes/no.",
+      "analogy": "In a kitchen, milk goes in a bottle and eggs go in a tray. Each thing gets the container that suits it.",
+      "code": [
+        "string name = \"Ravi\";     // text",
+        "int age = 20;             // whole number",
+        "double height = 5.7;      // decimal number",
+        "decimal price = 49.99m;   // money (the m marks a decimal value)",
+        "char grade = 'A';         // one single character",
+        "bool passed = true;       // yes or no"
+      ],
+      "why": "The right type keeps your data correct and your program fast. For example, always use `decimal` for money.",
+      "codeNote": "If you run this, you'll see yellow **warnings** that the variables are \"assigned but never used\". That's fine: a warning is advice, not an error, and the program still runs. C# is only pointing out that we stored values without using them yet. The next topics print them.",
+      "allowWarnings": true
+    },
+    {
+      "slug": "literals",
+      "what": "A **literal** is a fixed value typed straight into your code, like `42` or `\"Ravi\"`. The way you write it tells C# its type: text goes in double quotes, one character in single quotes, yes/no is `true` or `false`, decimals have a dot, and money gets an `m` at the end. Inside text, `\\n` starts a new line.",
+      "analogy": "Literals are like the numbers printed on a price tag: fixed values written right there, not worked out.",
+      "code": [
+        "Console.WriteLine(42);            // whole-number literal (int)",
+        "Console.WriteLine(3.14);          // decimal-number literal (double)",
+        "Console.WriteLine(19.99m);        // money literal (decimal): note the m",
+        "Console.WriteLine('A');           // character literal: single quotes",
+        "Console.WriteLine(true);          // yes/no literal (bool)",
+        "Console.WriteLine(\"Hi\\nthere\");   // text literal: \\n starts a new line"
+      ],
+      "output": [
+        "42",
+        "3.14",
+        "19.99",
+        "A",
+        "True",
+        "Hi",
+        "there"
+      ],
+      "codeNote": "Notice that `true` is printed as **True**, with a capital T.",
+      "why": "You type literals all the time: starting values, messages and limits. Writing them the right way (like the `m` for money) avoids type errors."
+    },
+    {
+      "slug": "variables",
+      "what": "A **variable** is a named box that holds one value. You create it with a type, a name and a starting value, like `int score = 10;`, and later use `=` again to replace that value. To show variables inside text, put `$` before the quotes and the variable names in curly braces `{ }`.\n\nGive variables clear names that say what's inside, like `totalPrice`.",
+      "analogy": "A labelled jar in the kitchen: the label stays the same, but you can empty the jar and fill it with something new.",
+      "code": [
+        "string player = \"Asha\";    // create a text variable",
+        "int score = 10;            // create a number variable",
+        "score = 25;                // change it: 10 is replaced by 25",
+        "// $ before the quotes lets you put variables inside { }",
+        "Console.WriteLine($\"{player} has {score} points\");"
+      ],
+      "output": [
+        "Asha has 25 points"
+      ],
+      "why": "Every program keeps track of things: a user's name, a cart total, a game score. Variables are where those values live."
+    },
+    {
+      "slug": "var-keyword",
+      "what": "With `var`, C# works out the type from the starting value, so `var age = 20;` makes an `int`. The type is still fixed: `age` can never hold text later. And you must give a starting value, otherwise C# can't tell the type.",
+      "analogy": "Like a delivery app that fills in your city from your postcode: you give the value, and it fills in the type.",
+      "code": [
+        "var city = \"Pune\";     // C# sees text, so city is a string",
+        "var year = 2026;       // C# sees a whole number, so year is an int",
+        "var price = 9.99m;     // the m tells C# this is a decimal",
+        "// year = \"soon\";     // error: year is an int, it can't hold text",
+        "Console.WriteLine($\"{city}, {year}, {price}\");"
+      ],
+      "output": [
+        "Pune, 2026, 9.99"
+      ],
+      "codeNote": "Line 4 is switched off with `//`. Remove the `//` at its start and the program won't build, because `year` is an `int`.",
+      "why": "Professional C# code uses `var` a lot because it keeps lines short. Use it when the type is obvious from the value."
+    },
+    {
+      "slug": "type-casting",
+      "what": "**Type casting** means changing a value from one type to another. Going from small to big (like `int` to `double`) is safe, so C# does it for you: this is **implicit** casting. Going from big to small can lose data, so you must write the type in brackets: this is **explicit** casting, and the decimal part is cut off, not rounded.\n\nTo turn text into a number, use `int.Parse`.",
+      "analogy": "Pouring a small glass of water into a big jug is safe. Pouring a big jug into a small glass spills some, so you only do it on purpose.",
+      "code": [
+        "int apples = 7;",
+        "double average = apples;     // implicit: an int fits easily into a double",
+        "double price = 9.99;",
+        "int rupees = (int)price;     // explicit: the .99 is cut off, not rounded",
+        "int age = int.Parse(\"25\");   // the text \"25\" becomes the number 25",
+        "Console.WriteLine($\"{average} {rupees} {age + 1}\");"
+      ],
+      "output": [
+        "7 9 26"
+      ],
+      "why": "Whatever a user types arrives as text, so you'll turn text into numbers in almost every program that asks a question."
+    },
+    {
+      "slug": "operators",
+      "what": "**Operators** are symbols that work on values. `+ - * /` do maths, `%` gives the remainder, comparisons like `>` and `==` (is equal to) answer true or false, and `&&` (and) and `||` (or) combine true/false answers.\n\nWatch out: dividing two whole numbers drops the remainder, so `7 / 2` is `3`.",
+      "analogy": "Operators are the buttons on a calculator: each one does one small job with the numbers you give it.",
+      "code": [
+        "int a = 7, b = 2;                    // two variables on one line",
+        "Console.WriteLine(a + b);            // 9: add",
+        "Console.WriteLine(a / b);            // 3: whole numbers drop the remainder",
+        "Console.WriteLine(a % b);            // 1: the remainder",
+        "Console.WriteLine(a > b && b > 0);   // True: both parts are true",
+        "a += 3;                              // same as a = a + 3, so a is now 10",
+        "Console.WriteLine(a);                // 10"
+      ],
+      "output": [
+        "9",
+        "3",
+        "1",
+        "True",
+        "10"
+      ],
+      "why": "Every calculation, from a shopping-cart total to checking that a password is long enough, is built from operators."
+    },
+    {
+      "slug": "checked-and-unchecked",
+      "what": "Every number type has a limit: an `int` can't go above 2,147,483,647. If a sum goes past it, C# doesn't complain by default; the number silently **wraps around** to a big negative number (this is called an **overflow**). Put the sum inside `checked(...)` to make C# stop with an error instead, or inside `unchecked(...)` to say the wrap-around is on purpose.",
+      "analogy": "Like an old car's mileage counter rolling from 999999 back to 000000. `checked` is the warning light that tells you it happened.",
+      "code": [
+        "int big = int.MaxValue;                  // the largest int",
+        "Console.WriteLine(big);                  // 2147483647",
+        "Console.WriteLine(big + 1);              // by default: silently wraps",
+        "Console.WriteLine(unchecked(big + 1));   // same wrap, but on purpose",
+        "// Console.WriteLine(checked(big + 1));  // checked: stops with an error"
+      ],
+      "output": [
+        "2147483647",
+        "-2147483648",
+        "-2147483648"
+      ],
+      "codeNote": "Remove the `//` at the start of line 5 and the program stops with an **OverflowException**. An exception is an error that stops the program; Module 11 shows how to catch and handle one.",
+      "why": "Use `checked` where a wrong number would be dangerous, like money totals or stock counts, so a mistake stops the program instead of hiding."
+    }
+  ],
+  "practice": {
+    "title": "Print a shopping bill",
+    "task": "Write a program that prints a bill for two items. Store each item's name, price and quantity in variables, work out the line totals and the grand total, and print a neat bill with a green title.",
+    "steps": [
+      "Create variables for the first item: its name (`string`), price (`decimal`, with an `m`) and quantity (`int`). Do the same for a second item.",
+      "Work out each item's total with `*` and store it in a new variable.",
+      "Make the title green with `Console.ForegroundColor`, then reset the colour.",
+      "Print each item, the grand total and the number of items bought, using `$\"...\"` text."
+    ],
+    "expected": [
+      "====== MY BILL ======",
+      "<item 1>: <qty> x <price> = <line total>",
+      "<item 2>: <qty> x <price> = <line total>",
+      "Total to pay: <grand total>",
+      "Items bought: <total quantity>"
+    ],
+    "hint": "Multiply price by quantity with `*`, for example `decimal total1 = price1 * qty1;`. You can do maths inside the braces of `$\"...\"` text too, like `{qty1 + qty2}`.",
+    "solution": [
+      "// Shopping bill",
+      "string item1 = \"Notebook\";",
+      "decimal price1 = 45.50m;",
+      "int qty1 = 3;",
+      "string item2 = \"Pen\";",
+      "decimal price2 = 12.25m;",
+      "int qty2 = 4;",
+      "",
+      "decimal total1 = price1 * qty1;   // 3 notebooks",
+      "decimal total2 = price2 * qty2;   // 4 pens",
+      "",
+      "Console.ForegroundColor = ConsoleColor.Green;",
+      "Console.WriteLine(\"====== MY BILL ======\");",
+      "Console.ResetColor();",
+      "Console.WriteLine($\"{item1}: {qty1} x {price1} = {total1}\");",
+      "Console.WriteLine($\"{item2}: {qty2} x {price2} = {total2}\");",
+      "Console.WriteLine($\"Total to pay: {total1 + total2}\");",
+      "Console.WriteLine($\"Items bought: {qty1 + qty2}\");"
+    ],
+    "output": [
+      "====== MY BILL ======",
+      "Notebook: 3 x 45.50 = 136.50",
+      "Pen: 4 x 12.25 = 49.00",
+      "Total to pay: 185.50",
+      "Items bought: 7"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between `Console.Write` and `Console.WriteLine`?",
+      "a": "`WriteLine` prints the text and then moves to a new line. `Write` prints the text and stays on the same line, so the next output carries on right after it."
+    },
+    {
+      "q": "What is the difference between implicit and explicit casting? Give an example of each.",
+      "a": "Implicit casting happens automatically when no data can be lost, like putting an `int` into a `double`. Explicit casting must be written by you because data can be lost, like `(int)9.99`, which gives `9`: the decimal part is cut off.",
+      "interview": true
+    },
+    {
+      "q": "What does `var` do? Can a `var` variable hold a number now and text later?",
+      "a": "`var` lets C# work out the type from the starting value. The type is then fixed: `var x = 5;` makes an `int`, and `x` can never hold text later. `var` does not mean \"any type\".",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "int apples = 7;",
+        "int people = 2;",
+        "Console.WriteLine(apples / people);"
+      ],
+      "options": [
+        "3",
+        "3.5",
+        "4",
+        "3,5"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Both values are `int`, so C# does whole-number division and drops the .5 (it doesn't round up). Use `double` if you want 3.5.",
+      "topic": "operators"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "Console.WriteLine(17 % 5);"
+      ],
+      "options": [
+        "2",
+        "3",
+        "3.4",
+        "12"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`%` gives the remainder: 17 divided by 5 is 3, with 2 left over.",
+      "topic": "operators"
+    },
+    {
+      "q": "Which data type should you use for money, like a price of 49.99?",
+      "options": [
+        "`decimal`",
+        "`int`",
+        "`double`",
+        "`string`"
+      ],
+      "answer": 0,
+      "why": "`decimal` stores money exactly. `double` can be off by tiny amounts, `int` has no decimal part, and a `string` is text you can't calculate with.",
+      "topic": "data-types"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "double price = 9.99;",
+        "int whole = (int)price;",
+        "Console.WriteLine(whole);"
+      ],
+      "options": [
+        "9",
+        "10",
+        "9.99",
+        "0"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "The explicit cast `(int)` cuts off the decimal part. It doesn't round, so 9.99 becomes 9.",
+      "topic": "type-casting"
+    },
+    {
+      "q": "In `var count = 10;`, what does `var` mean?",
+      "options": [
+        "C# works out the type from the value, so `count` is an `int`",
+        "`count` can hold any type of value later, like text",
+        "`count` is a constant that can never change",
+        "`count` has no type at all"
+      ],
+      "answer": 0,
+      "why": "The type is decided when you write the line: `count` is an `int` for good. You can change its value to another number, but you can't put text in it.",
+      "topic": "var-keyword"
+    }
+  ]
+}

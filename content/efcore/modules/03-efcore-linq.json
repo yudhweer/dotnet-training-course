@@ -1,0 +1,392 @@
+{
+  "goals": [
+    "By the end you can explain how a LINQ query on a DbSet becomes one SQL statement, and when it runs",
+    "By the end you can filter, sort, pick columns, count, total, group and page rows with LINQ",
+    "By the end you can spot a query that can't become SQL and fix it"
+  ],
+  "topics": [
+    {
+      "slug": "linq-to-entities",
+      "what": "**LINQ to Entities** means using LINQ on a `DbSet`. The query is an `IQueryable`: a plan that EF Core turns into one SQL statement when it runs. You can build the plan step by step, and nothing is sent until you ask for the results.",
+      "analogy": "Ordering a pizza in an app: you add toppings one by one, and the kitchen gets the whole order only when you press \"Place order\".",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "",
+        "IQueryable<Product> query = db.Products;    // a plan, not data",
+        "query = query.Where(p => p.Stock > 50);     // add a filter",
+        "query = query.OrderBy(p => p.Name);         // add sorting",
+        "Console.WriteLine(query.ToQueryString());   // one SQL for it all",
+        "",
+        "foreach (var p in query)                    // runs it now",
+        "    Console.WriteLine(p.Name);"
+      ],
+      "output": [
+        "SELECT \"p\".\"ProductId\", \"p\".\"CategoryId\", \"p\".\"Name\", \"p\".\"Price\", \"p\".\"Stock\"",
+        "FROM \"Products\" AS \"p\"",
+        "WHERE \"p\".\"Stock\" > 50",
+        "ORDER BY \"p\".\"Name\"",
+        "Gel Pen",
+        "Gift Card",
+        "Notebook",
+        "USB Cable"
+      ],
+      "codeNote": "LINQ on a `List` (Module 13 of the C# course) runs in C#. LINQ on a `DbSet` is translated to SQL and runs in the database, so only the matching rows travel to your program.",
+      "why": "Search pages add a filter only when the user fills in a box, and it still runs as one fast SQL query."
+    },
+    {
+      "slug": "filtering-sorting",
+      "what": "`Where` keeps the rows that pass a test, and you can join tests with `&&` (and) and `||` (or). `OrderBy` and `OrderByDescending` sort the rows, and `ThenBy` adds a second sort for rows that tie. String methods such as `Contains` and `StartsWith` become SQL too.",
+      "analogy": "A clothes website: \"only shirts under 1000, size M\" (Where), \"cheapest first\" (OrderBy), then \"by brand\" when prices are equal (ThenBy).",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "",
+        "var list = db.Products",
+        "    .Where(p => p.Price >= 100 && p.CategoryId != null)",
+        "    .OrderBy(p => p.CategoryId)            // first by category",
+        "    .ThenByDescending(p => p.Price)        // then dearest first",
+        "    .ToList();",
+        "foreach (var p in list)",
+        "    Console.WriteLine($\"{p.CategoryId}  {p.Name,-16} {p.Price,5}\");",
+        "",
+        "Console.WriteLine(db.Products.Count(p => p.Name.Contains(\"Pen\")));"
+      ],
+      "output": [
+        "2  Headphones        1499",
+        "2  Wireless Mouse     650",
+        "2  USB Cable          199",
+        "3  C# for Beginners   450",
+        "3  SQL Made Simple    399",
+        "4  Water Bottle       299",
+        "2"
+      ],
+      "codeNote": "`{p.Name,-16}` pads the name to 16 characters so the prices line up. Gel Pen and Pencil Box contain \"Pen\". In SQLite, `Contains` cares about capital letters; in SQL Server it usually doesn't.",
+      "why": "Almost every screen that shows a list filters and sorts it."
+    },
+    {
+      "slug": "single-results",
+      "what": "`First` gives the first match and throws an error if there is none. `FirstOrDefault` gives `null` instead of an error. `Single` insists on exactly one match, so two matches are an error. `Find` looks up a primary key. Use `First` after `OrderBy`, so that \"first\" has a clear meaning.",
+      "analogy": "\"Send in the first person in the queue\" is different from \"send in the one person with passport number X\". If two people have that number, something is badly wrong.",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "",
+        "var oldest = db.Customers.OrderBy(c => c.JoinedOn).First();",
+        "Console.WriteLine(oldest.Name);",
+        "var goa = db.Customers.FirstOrDefault(c => c.City == \"Goa\");",
+        "Console.WriteLine(goa?.Name ?? \"No one in Goa\");",
+        "var ravi = db.Customers.Single(c => c.Email == \"ravi@example.com\");",
+        "Console.WriteLine(ravi.Name);",
+        "try { db.Customers.Single(c => c.City == \"Delhi\"); }  // two match",
+        "catch (InvalidOperationException) { Console.WriteLine(\"Not one!\"); }"
+      ],
+      "output": [
+        "Asha Rao",
+        "No one in Goa",
+        "Ravi Kumar",
+        "Not one!"
+      ],
+      "codeNote": "`?.` and `??` (Module 22 of the C# course) print a message when `FirstOrDefault` returns `null`.",
+      "why": "Details pages load exactly one row. Choosing `Single` turns bad data (two customers with one email) into a clear error instead of a wrong answer."
+    },
+    {
+      "slug": "projection",
+      "what": "`Select` picks the values you want from each row, often into a new anonymous object (an object with no class name, from `new { ... }`). EF Core then reads only those columns, not the whole row. This is called **projection**, and you can calculate new values in it too.",
+      "analogy": "Asking a friend for just the phone number, not their whole address book.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "",
+        "var query = db.Products",
+        "    .Where(p => p.CategoryId == 2)",
+        "    .Select(p => new { p.Name, Worth = p.Price * p.Stock });",
+        "Console.WriteLine(query.ToQueryString());   // only 2 columns",
+        "foreach (var row in query)",
+        "    Console.WriteLine($\"{row.Name}: stock worth {row.Worth}\");"
+      ],
+      "output": [
+        "SELECT \"p\".\"Name\", \"p\".\"Price\" * CAST(\"p\".\"Stock\" AS REAL) AS \"Worth\"",
+        "FROM \"Products\" AS \"p\"",
+        "WHERE \"p\".\"CategoryId\" = 2",
+        "Wireless Mouse: stock worth 19500",
+        "USB Cable: stock worth 15920",
+        "Headphones: stock worth 17988"
+      ],
+      "codeNote": "The SQL reads `Name`, and calculates `Price * Stock` in the database. Projected objects are never tracked, because they aren't whole rows.",
+      "why": "Reading only the columns a screen needs is one of the easiest ways to make an app faster."
+    },
+    {
+      "slug": "aggregates-grouping",
+      "what": "`Count`, `Sum`, `Average`, `Min` and `Max` turn many rows into one number, calculated in the database. `GroupBy` puts rows with the same value together, and a `Select` after it gives one result per group, with the group's `Key` and its totals.",
+      "analogy": "Counting votes: first put the slips in one pile per candidate (GroupBy), then count each pile (Count).",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "",
+        "var avg = db.Products.Average(p => p.Price);",
+        "Console.WriteLine($\"Average price: {avg:0.00}\");",
+        "",
+        "var byStatus = db.Orders",
+        "    .GroupBy(o => o.Status)                   // a pile per status",
+        "    .Select(g => new { Status = g.Key, Count = g.Count() })",
+        "    .OrderByDescending(x => x.Count).ThenBy(x => x.Status)",
+        "    .ToList();",
+        "foreach (var s in byStatus)",
+        "    Console.WriteLine($\"{s.Status}: {s.Count}\");"
+      ],
+      "output": [
+        "Average price: 417.10",
+        "Delivered: 5",
+        "Pending: 2",
+        "Shipped: 2",
+        "Cancelled: 1"
+      ],
+      "codeNote": "This becomes one SQL query with `GROUP BY \"o\".\"Status\"`, so the database counts and only 4 small rows come back. `:0.00` shows two decimal places.",
+      "why": "Dashboards and reports (\"orders per status\", \"sales per month\") are built from aggregates and groups."
+    },
+    {
+      "slug": "paging",
+      "what": "Paging shows a long list a few rows at a time. `Skip(n)` jumps over the first n rows and `Take(n)` keeps the next n. Always sort first with `OrderBy`, or the database may return the rows in a different order each time.",
+      "analogy": "A search engine shows 10 results per page. Page 3 skips the first 20 results and shows the next 10.",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "",
+        "int pageSize = 4;",
+        "for (int page = 1; page <= 3; page++)",
+        "{",
+        "    var names = db.Products",
+        "        .OrderBy(p => p.ProductId)         // always sort first",
+        "        .Skip((page - 1) * pageSize)       // jump over earlier pages",
+        "        .Take(pageSize)                    // one page of rows",
+        "        .Select(p => p.Name)",
+        "        .ToList();",
+        "    Console.WriteLine($\"Page {page}: {string.Join(\", \", names)}\");",
+        "}"
+      ],
+      "output": [
+        "Page 1: Notebook, Gel Pen, Pencil Box, Wireless Mouse",
+        "Page 2: USB Cable, Headphones, C# for Beginners, SQL Made Simple",
+        "Page 3: Water Bottle, Gift Card"
+      ],
+      "codeNote": "In SQL this becomes `LIMIT` and `OFFSET` for SQLite, or `OFFSET ... FETCH` for SQL Server.",
+      "why": "Lists of products, orders and search results are paged, so the app never loads thousands of rows at once."
+    },
+    {
+      "slug": "client-evaluation",
+      "what": "EF Core must turn your whole query into SQL. If you call your own C# method inside `Where`, it can't, so it throws an error instead of quietly loading every row. The fix: filter as much as you can in the database, then call `AsEnumerable()` and do the rest in C#.",
+      "analogy": "You can't ask a shop assistant to \"pick the ones I'll like\". You ask for \"blue shirts in M\", then choose your favourite yourself at home.",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "",
+        "try { db.Products.Where(p => Rules.IsCheap(p.Price)).ToList(); }",
+        "catch (InvalidOperationException)",
+        "{",
+        "    Console.WriteLine(\"EF Core can't turn IsCheap into SQL\");",
+        "}",
+        "",
+        "var cheap = db.Products",
+        "    .Where(p => p.Stock > 0)       // SQL: runs in the database",
+        "    .AsEnumerable()                // after this: plain C#",
+        "    .Where(p => Rules.IsCheap(p.Price))",
+        "    .Select(p => p.Name);",
+        "Console.WriteLine(string.Join(\", \", cheap));",
+        "",
+        "static class Rules",
+        "{",
+        "    public static bool IsCheap(decimal price) => price < 100;",
+        "}"
+      ],
+      "output": [
+        "EF Core can't turn IsCheap into SQL",
+        "Notebook, Gel Pen, Pencil Box"
+      ],
+      "codeNote": "Your own methods are allowed only in the very last `Select`, because by then the rows are already loaded. Old EF Core versions (before 3.0) silently ran such queries in C#, which made apps very slow.",
+      "why": "This error appears in real projects all the time, and the fix is always the same: filter in the database first, then finish the work in C#."
+    }
+  ],
+  "practice": {
+    "title": "A quick sales report",
+    "task": "Write three small LINQ queries on the practice shop and print a report: the three dearest products that are in stock, the number of customers in each city, and page 2 of the customer list.",
+    "steps": [
+      "Top 3: keep products with `Stock > 0`, sort by `Price` from high to low, `Take(3)`, and print each name and price.",
+      "Cities: skip customers with no city, group by `City`, select the city and its count, sort by count (high to low) and then by city name.",
+      "Page 2: sort customers by `Name`, skip the first 3, take 3, and print their names on one line."
+    ],
+    "starter": [
+      "// A quick sales report",
+      "using var db = ShopContext.Fresh();",
+      "",
+      "// 1. The three dearest products in stock",
+      "// 2. Customers per city",
+      "// 3. Page 2 of the customers (3 per page), sorted by name"
+    ],
+    "expected": [
+      "Top 3 in stock:",
+      "  Headphones 1499",
+      "  Wireless Mouse 650",
+      "  Gift Card 500",
+      "Customers per city:",
+      "  Delhi 2",
+      "  Mumbai 2",
+      "  Chennai 1",
+      "  Jaipur 1",
+      "  Pune 1",
+      "Page 2: Meera Shah, Neha Gupta, Priya Nair"
+    ],
+    "hint": "For the cities, write `.Where(c => c.City != null)` before `.GroupBy(c => c.City)`. In the `Select`, `g.Key` is the city and `g.Count()` is how many customers live there.",
+    "solution": [
+      "// A quick sales report",
+      "using var db = ShopContext.Fresh();",
+      "",
+      "Console.WriteLine(\"Top 3 in stock:\");",
+      "var top = db.Products",
+      "    .Where(p => p.Stock > 0)",
+      "    .OrderByDescending(p => p.Price)",
+      "    .Take(3)",
+      "    .ToList();",
+      "foreach (var p in top)",
+      "    Console.WriteLine($\"  {p.Name} {p.Price}\");",
+      "",
+      "Console.WriteLine(\"Customers per city:\");",
+      "var cities = db.Customers",
+      "    .Where(c => c.City != null)",
+      "    .GroupBy(c => c.City)",
+      "    .Select(g => new { City = g.Key, Count = g.Count() })",
+      "    .OrderByDescending(x => x.Count).ThenBy(x => x.City)",
+      "    .ToList();",
+      "foreach (var c in cities)",
+      "    Console.WriteLine($\"  {c.City} {c.Count}\");",
+      "",
+      "var page2 = db.Customers",
+      "    .OrderBy(c => c.Name)",
+      "    .Skip(3).Take(3)",
+      "    .Select(c => c.Name)",
+      "    .ToList();",
+      "Console.WriteLine($\"Page 2: {string.Join(\", \", page2)}\");"
+    ],
+    "output": [
+      "Top 3 in stock:",
+      "  Headphones 1499",
+      "  Wireless Mouse 650",
+      "  Gift Card 500",
+      "Customers per city:",
+      "  Delhi 2",
+      "  Mumbai 2",
+      "  Chennai 1",
+      "  Jaipur 1",
+      "  Pune 1",
+      "Page 2: Meera Shah, Neha Gupta, Priya Nair"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between `IQueryable` and `IEnumerable`?",
+      "a": "An `IQueryable` (like a query on a `DbSet`) is a plan that EF Core turns into SQL, so filtering and sorting happen in the database. An `IEnumerable` (like a `List`, or after `AsEnumerable()`) works on objects already in memory, in C#. Filtering an `IQueryable` loads only the matching rows; filtering an `IEnumerable` means all rows were loaded first.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between `First`, `FirstOrDefault`, `Single` and `Find`?",
+      "a": "`First` returns the first match and throws if there is none. `FirstOrDefault` returns `null` instead. `Single` throws unless there is exactly one match. `Find` looks up the primary key, and first checks the objects that are already tracked, so it may not need the database at all.",
+      "interview": true
+    },
+    {
+      "q": "Why should you always use `OrderBy` before `Skip` and `Take`?",
+      "a": "A database doesn't promise any order unless you ask for one. Without `OrderBy`, page 2 could repeat a row from page 1, or miss one, because the rows can come back in a different order each time."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "When is the SQL of a LINQ to Entities query sent to the database?",
+      "options": [
+        "When you ask for results, for example with `ToList()`, `foreach` or `Count()`",
+        "As soon as you write `db.Products.Where(...)`",
+        "When the program starts",
+        "Only when you call `SaveChanges()`"
+      ],
+      "answer": 0,
+      "why": "Until then the query is only a plan (`IQueryable`), so you can keep adding to it.",
+      "topic": "linq-to-entities"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "var names = db.Customers",
+        "    .Where(c => c.City == \"Mumbai\")",
+        "    .OrderBy(c => c.Name)",
+        "    .Select(c => c.Name);",
+        "Console.WriteLine(string.Join(\", \", names));"
+      ],
+      "options": [
+        "Arjun Singh, Asha Rao",
+        "Asha Rao, Arjun Singh",
+        "Asha Rao",
+        "Arjun Singh, Asha Rao, Ravi Kumar"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Two customers live in Mumbai, and \"Arjun\" comes before \"Asha\" in alphabetical order.",
+      "topic": "filtering-sorting"
+    },
+    {
+      "q": "Two customers live in Delhi. What does `db.Customers.Single(c => c.City == \"Delhi\")` do?",
+      "options": [
+        "It throws an error, because Single needs exactly one match",
+        "It returns the first of the two",
+        "It returns null",
+        "It returns both customers"
+      ],
+      "answer": 0,
+      "why": "`Single` checks that there is exactly one match. Use `First` (with `OrderBy`) when several rows may match.",
+      "topic": "single-results"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "Console.WriteLine(db.Orders.GroupBy(o => o.CustomerId).Count());"
+      ],
+      "options": [
+        "6",
+        "10",
+        "8",
+        "5"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "It counts the groups, one per customer who has ordered. Six of the eight customers have orders.",
+      "topic": "aggregates-grouping"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "var page = db.Products.OrderBy(p => p.ProductId)",
+        "    .Skip(4).Take(2).Select(p => p.Name);",
+        "Console.WriteLine(string.Join(\", \", page));"
+      ],
+      "options": [
+        "USB Cable, Headphones",
+        "Wireless Mouse, USB Cable",
+        "Headphones, C# for Beginners",
+        "Notebook, Gel Pen"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`Skip(4)` jumps over products 1 to 4, and `Take(2)` keeps products 5 and 6: USB Cable and Headphones.",
+      "topic": "paging"
+    },
+    {
+      "q": "What happens when a `Where` on a `DbSet` calls your own C# method, like `IsCheap(p.Price)`?",
+      "options": [
+        "EF Core throws an error, because it can't turn the method into SQL",
+        "EF Core quietly loads every row and filters them in C#",
+        "The method is copied into the database",
+        "The `Where` is skipped"
+      ],
+      "answer": 0,
+      "why": "Since EF Core 3.0, a query that can't become SQL throws instead of silently loading the whole table. Filter in SQL first, then use `AsEnumerable()`.",
+      "topic": "client-evaluation"
+    }
+  ]
+}

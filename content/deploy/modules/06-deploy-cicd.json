@@ -1,0 +1,378 @@
+{
+  "goals": [
+    "By the end you can explain CI and CD, and write a GitHub Actions workflow that builds and tests every change",
+    "By the end you can deploy from a workflow to Azure without storing passwords, and build and push container images",
+    "By the end you can add approvals before production and release new versions safely"
+  ],
+  "topics": [
+    {
+      "slug": "what-is-cicd",
+      "what": "**Continuous integration** (CI) means every change pushed to Git is built and tested automatically, so mistakes are caught within minutes. **Continuous delivery** (CD) goes on to deploy the tested version, first to a test environment, then to production. A **pipeline** is the list of steps; on GitHub it is a **workflow**.",
+      "analogy": "A factory line with quality checks at each station: a faulty part is stopped before it reaches the shop.",
+      "lang": "text",
+      "filename": "A pipeline",
+      "fragment": true,
+      "code": [
+        "git push ──▶ build ──▶ test ──▶ deploy to ──▶ approve ──▶ deploy to",
+        "                                staging                   production",
+        "          └──────── CI ───────┘ └──────────────── CD ───────────────┘"
+      ],
+      "codeNote": "If any step fails, the steps after it don't run, and you get an email. So a change that breaks the tests never reaches your users.",
+      "why": "Releasing becomes a boring, repeatable button press instead of a risky evening of copying files."
+    },
+    {
+      "slug": "first-workflow",
+      "what": "A GitHub Actions **workflow** is a YAML file in `.github/workflows/`. `on` says when it runs, such as on every push to `main` and every pull request. A **job** runs on a fresh **runner** (a computer GitHub lends you), and its **steps** run in order: `uses` runs a ready-made action, and `run` runs a command.",
+      "analogy": "A recipe card pinned to the kitchen wall that the night shift follows exactly, every single time.",
+      "lang": "yaml",
+      "filename": ".github/workflows/build.yml",
+      "fragment": true,
+      "code": [
+        "name: Build and test",
+        "",
+        "on:",
+        "  push:",
+        "    branches: [main]",
+        "  pull_request:",
+        "",
+        "jobs:",
+        "  build:",
+        "    runs-on: ubuntu-latest",
+        "    steps:",
+        "      - uses: actions/checkout@v7          # get the code",
+        "      - uses: actions/setup-dotnet@v6      # install .NET",
+        "        with:",
+        "          dotnet-version: 10.0.x",
+        "      - run: dotnet restore",
+        "      - run: dotnet build --no-restore -c Release",
+        "      - run: dotnet test --no-build -c Release"
+      ],
+      "codeNote": "Commit the file and push it: the run appears in the repository's **Actions** tab, with a green tick or a red cross and every step's log. On a pull request, the result shows up before anyone merges. GitHub gives public repositories free minutes, and private ones a free monthly amount.",
+      "why": "From now on, nobody has to remember to run the tests: every change is checked the same way."
+    },
+    {
+      "slug": "workflow-secrets",
+      "what": "Passwords and keys go in the repository's **Settings → Secrets and variables → Actions**. A workflow reads them as `${{ secrets.NAME }}`, and GitHub hides their values in the logs. Even better is **OpenID Connect** (OIDC): Azure trusts tokens that GitHub creates for this repository, so no Azure password is stored anywhere.",
+      "analogy": "Instead of hiding a spare key under the mat, the building recognises your face at the door.",
+      "lang": "yaml",
+      "filename": ".github/workflows/deploy.yml (part)",
+      "fragment": true,
+      "code": [
+        "permissions:",
+        "  id-token: write     # sign in to Azure without a stored password",
+        "  contents: read",
+        "",
+        "    steps:",
+        "      - uses: azure/login@v3",
+        "        with:",
+        "          client-id: ${{ secrets.AZURE_CLIENT_ID }}",
+        "          tenant-id: ${{ secrets.AZURE_TENANT_ID }}",
+        "          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+      ],
+      "codeNote": "These three ids aren't passwords, just \"which app and which account\". The trust is set up once in Azure: an app registration with a **federated credential** for your repository and branch, given a role on the resource group. Microsoft's \"Use GitHub Actions to connect to Azure\" guide walks through it.",
+      "why": "Leaked deployment passwords are a common way in for attackers. With OIDC there is nothing to leak."
+    },
+    {
+      "slug": "deploy-from-actions",
+      "what": "A deploy workflow runs the tests, publishes the app into the runner's temporary folder, signs in to Azure and uploads the files to App Service with `azure/webapps-deploy`. Because it runs on every push to `main`, merging a pull request is enough to release it.",
+      "analogy": "A delivery van that leaves the moment the parcel passes inspection, without anyone having to call it.",
+      "lang": "yaml",
+      "filename": ".github/workflows/deploy.yml",
+      "fragment": true,
+      "code": [
+        "name: Deploy to Azure",
+        "",
+        "on:",
+        "  push:",
+        "    branches: [main]",
+        "",
+        "permissions:",
+        "  id-token: write     # sign in to Azure without a stored password",
+        "  contents: read",
+        "",
+        "jobs:",
+        "  deploy:",
+        "    runs-on: ubuntu-latest",
+        "    steps:",
+        "      - uses: actions/checkout@v7",
+        "      - uses: actions/setup-dotnet@v6",
+        "        with:",
+        "          dotnet-version: 10.0.x",
+        "      - run: dotnet test -c Release",
+        "      - run: dotnet publish ShopApi -c Release -o ${{ runner.temp }}/app",
+        "      - uses: azure/login@v3",
+        "        with:",
+        "          client-id: ${{ secrets.AZURE_CLIENT_ID }}",
+        "          tenant-id: ${{ secrets.AZURE_TENANT_ID }}",
+        "          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}",
+        "      - uses: azure/webapps-deploy@v3",
+        "        with:",
+        "          app-name: asha-shopapi",
+        "          package: ${{ runner.temp }}/app"
+      ],
+      "codeNote": "`ShopApi` is the project folder, so `dotnet publish ShopApi` finds `ShopApi.csproj` there. `${{ runner.temp }}` is a scratch folder on the runner, outside your code. If `dotnet test` fails, the job stops and nothing is deployed.",
+      "why": "Every release is built the same clean way from Git, not from whatever happens to be on someone's laptop."
+    },
+    {
+      "slug": "container-pipeline",
+      "what": "For container hosting, the pipeline builds the image with your Dockerfile and pushes it to a registry, tagged with the **commit id** (`github.sha`). GitHub's own registry, `ghcr.io`, needs no extra secret: the built-in `GITHUB_TOKEN` may push there when the workflow has `packages: write`.",
+      "analogy": "Every batch from the bakery gets a stamped date code, so you always know exactly which batch is on the shelf.",
+      "lang": "yaml",
+      "filename": ".github/workflows/container.yml",
+      "fragment": true,
+      "code": [
+        "name: Build the image",
+        "",
+        "on:",
+        "  push:",
+        "    branches: [main]",
+        "",
+        "permissions:",
+        "  contents: read",
+        "  packages: write     # push to GitHub Container Registry",
+        "",
+        "jobs:",
+        "  image:",
+        "    runs-on: ubuntu-latest",
+        "    steps:",
+        "      - uses: actions/checkout@v7",
+        "      - uses: docker/login-action@v4",
+        "        with:",
+        "          registry: ghcr.io",
+        "          username: ${{ github.actor }}",
+        "          password: ${{ secrets.GITHUB_TOKEN }}",
+        "      - uses: docker/build-push-action@v7",
+        "        with:",
+        "          context: .",
+        "          push: true",
+        "          tags: ghcr.io/asha/shopapi:${{ github.sha }}"
+      ],
+      "codeNote": "Image names on ghcr.io must be lowercase. A later step, or another workflow, can then run `az containerapp update --image ghcr.io/asha/shopapi:<commit id>` to release that exact image.",
+      "why": "The commit id tag links every running container back to the exact code it was built from."
+    },
+    {
+      "slug": "environments-approvals",
+      "what": "GitHub **environments** (repository **Settings → Environments**) such as `staging` and `production` can have their own secrets and **protection rules**, like \"a reviewer must approve\". `needs` makes jobs run in order, and the build is uploaded once as an **artifact**, so staging and production get exactly the same files.",
+      "analogy": "A rocket launch: the countdown runs automatically, but someone must press \"go\" before lift-off.",
+      "lang": "yaml",
+      "filename": ".github/workflows/release.yml",
+      "fragment": true,
+      "code": [
+        "name: Release",
+        "",
+        "on:",
+        "  push:",
+        "    branches: [main]",
+        "",
+        "permissions:",
+        "  id-token: write",
+        "  contents: read",
+        "",
+        "jobs:",
+        "  build:",
+        "    runs-on: ubuntu-latest",
+        "    steps:",
+        "      - uses: actions/checkout@v7",
+        "      - uses: actions/setup-dotnet@v6",
+        "        with:",
+        "          dotnet-version: 10.0.x",
+        "      - run: dotnet test -c Release",
+        "      - run: dotnet publish ShopApi -c Release -o app",
+        "      - uses: actions/upload-artifact@v7    # keep the files for later jobs",
+        "        with:",
+        "          name: app",
+        "          path: app",
+        "",
+        "  staging:",
+        "    needs: build                  # only after build succeeds",
+        "    runs-on: ubuntu-latest",
+        "    environment: staging",
+        "    steps:",
+        "      - uses: actions/download-artifact@v8",
+        "        with:",
+        "          name: app",
+        "          path: app",
+        "      - uses: azure/login@v3",
+        "        with:",
+        "          client-id: ${{ secrets.AZURE_CLIENT_ID }}",
+        "          tenant-id: ${{ secrets.AZURE_TENANT_ID }}",
+        "          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}",
+        "      - uses: azure/webapps-deploy@v3",
+        "        with:",
+        "          app-name: asha-shopapi-staging",
+        "          package: app",
+        "",
+        "  production:",
+        "    needs: staging",
+        "    runs-on: ubuntu-latest",
+        "    environment: production       # waits for a reviewer to approve",
+        "    steps:",
+        "      - uses: actions/download-artifact@v8",
+        "        with:",
+        "          name: app",
+        "          path: app",
+        "      - uses: azure/login@v3",
+        "        with:",
+        "          client-id: ${{ secrets.AZURE_CLIENT_ID }}",
+        "          tenant-id: ${{ secrets.AZURE_TENANT_ID }}",
+        "          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}",
+        "      - uses: azure/webapps-deploy@v3",
+        "        with:",
+        "          app-name: asha-shopapi",
+        "          package: app"
+      ],
+      "codeNote": "When the run reaches `production`, it pauses with \"Waiting for review\", and the chosen reviewers get an email. After someone approves, the job deploys. If nobody approves within 30 days, it is cancelled.",
+      "why": "Testers can check staging first, and nothing reaches real customers without a person saying yes."
+    },
+    {
+      "slug": "safe-releases",
+      "what": "Even tested releases can go wrong, so plan the way back. App Service **deployment slots** let you deploy to a `staging` slot, warm it up and check it, then **swap** it into production in seconds. If something breaks, swap back. A **health check** endpoint (see the Health Checks, Metrics and Tracing course) lets the platform spot and replace a sick copy.",
+      "analogy": "A theatre's understudy, fully dressed in the wings: if anything goes wrong, the swap takes seconds.",
+      "lang": "powershell",
+      "fragment": true,
+      "code": [
+        "az webapp deployment slot create -g shop-rg -n asha-shopapi --slot staging",
+        "# ... deploy the new version to the staging slot and check it ...",
+        "az webapp deployment slot swap -g shop-rg -n asha-shopapi `",
+        "    --slot staging --target-slot production"
+      ],
+      "codeNote": "Slots need the Standard plan or higher, not B1. With containers, rolling back means pointing the app at the previous image tag. Database changes must work with both the old and the new code during the swap, so add new columns first and remove old ones in a later release.",
+      "why": "A release you can undo in seconds is a release you aren't afraid to make."
+    }
+  ],
+  "practice": {
+    "title": "Check every pull request of the booking API",
+    "task": "The booking API's team wants every pull request to `main` built and tested before it can be merged. Write the workflow file. It only needs to run on pull requests, not on pushes.",
+    "steps": [
+      "Name the workflow and make it run `on` pull requests to the `main` branch.",
+      "Add one job, `test`, that runs on `ubuntu-latest`.",
+      "Its steps: check out the code, install .NET 10 with `actions/setup-dotnet@v6`, build in Release, then test without building again.",
+      "Optional: check the file with **actionlint** (a free checker for workflow files) before you push it."
+    ],
+    "lang": "yaml",
+    "filename": ".github/workflows/checks.yml",
+    "fragment": true,
+    "starter": [
+      "name: Booking API checks",
+      "",
+      "# TODO: run on pull requests to main",
+      "",
+      "jobs:",
+      "  # TODO: a \"test\" job on ubuntu-latest",
+      "  # TODO: checkout, setup .NET 10, build, test"
+    ],
+    "hint": "Start from the first workflow topic. Under `on`, use `pull_request:` with `branches: [main]` instead of `push`. YAML cares about spaces: steps are indented under `steps:`, each starting with `- `.",
+    "solution": [
+      "name: Booking API checks",
+      "",
+      "on:",
+      "  pull_request:",
+      "    branches: [main]",
+      "",
+      "jobs:",
+      "  test:",
+      "    runs-on: ubuntu-latest",
+      "    steps:",
+      "      - uses: actions/checkout@v7",
+      "      - uses: actions/setup-dotnet@v6",
+      "        with:",
+      "          dotnet-version: 10.0.x",
+      "      - run: dotnet build -c Release",
+      "      - run: dotnet test -c Release --no-build"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between continuous integration and continuous delivery?",
+      "a": "**Continuous integration** builds and tests every change automatically as soon as it is pushed, so problems are found early. **Continuous delivery** takes each change that passes and deploys it automatically to an environment, so it is always ready to release. Teams that also release to production with no manual step call it continuous *deployment*.",
+      "interview": true
+    },
+    {
+      "q": "Why is signing in to Azure with OpenID Connect safer than storing a client secret in GitHub?",
+      "a": "With a stored secret, anyone who gets it can use it from anywhere until it expires. With OIDC there is no secret: GitHub creates a short-lived token for each run, and Azure only accepts it for your repository and branch, as set up in the federated credential.",
+      "interview": true
+    },
+    {
+      "q": "Why does the release workflow upload the build as an artifact instead of building again in each job?",
+      "a": "So staging and production get exactly the same files. Building again could pick up a different library version or a newer commit, and then the thing you tested isn't the thing you release."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Where does GitHub look for workflow files?",
+      "options": [
+        ".github/workflows/ in the repository",
+        "The root folder of the repository",
+        "The repository's Settings page",
+        ".vscode/tasks.json"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Every YAML file in `.github/workflows/` is a workflow, and GitHub runs it when its `on` events happen.",
+      "topic": "first-workflow"
+    },
+    {
+      "q": "In a workflow step, what is the difference between `uses` and `run`?",
+      "options": [
+        "uses runs a ready-made action; run runs a command in the runner's terminal",
+        "uses runs on Windows; run runs on Linux",
+        "uses is for secrets; run is for code",
+        "They are two names for the same thing"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "`uses: actions/setup-dotnet@v6` runs an action someone published, while `run: dotnet test` runs a shell command.",
+      "topic": "first-workflow"
+    },
+    {
+      "q": "A step prints a secret by mistake. What appears in the log?",
+      "options": [
+        "*** instead of the value",
+        "The secret in plain text",
+        "An error, and the run stops",
+        "Nothing, the step is skipped"
+      ],
+      "answer": 0,
+      "why": "GitHub masks the values of secrets in logs. Don't rely on it alone, though: a changed or encoded value isn't masked.",
+      "topic": "workflow-secrets"
+    },
+    {
+      "q": "What does `needs: staging` do on the production job?",
+      "options": [
+        "Production only starts after the staging job has succeeded",
+        "Production copies the staging secrets",
+        "Production deploys to the staging app",
+        "Production runs at the same time as staging"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Jobs run in parallel unless `needs` says otherwise. With `needs`, a job waits, and it is skipped if the job it needs fails.",
+      "topic": "environments-approvals"
+    },
+    {
+      "q": "Why tag the image with `github.sha` (the commit id)?",
+      "options": [
+        "Every image points to the exact code it was built from",
+        "Because ghcr.io doesn't allow other tags",
+        "It makes the image build faster",
+        "It keeps the image private"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "A commit id never changes, so you always know which code is running and can go back to any earlier image.",
+      "topic": "container-pipeline"
+    },
+    {
+      "q": "What does swapping an App Service deployment slot do?",
+      "options": [
+        "Switches the staging and production versions in seconds, and can be switched back",
+        "Copies the database to staging",
+        "Deletes the old version",
+        "Moves the app to a bigger plan"
+      ],
+      "answer": 0,
+      "why": "The swap exchanges the two slots, which are already running and warmed up, so the new version goes live with no downtime and an easy way back.",
+      "topic": "safe-releases"
+    }
+  ]
+}

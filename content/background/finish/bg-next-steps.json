@@ -1,0 +1,33 @@
+{
+  "intro": "Well done! Your API now hands slow work to background services, runs jobs on a schedule, and sends messages that survive crashes, duplicates and a broker going down. Here is what to learn next. The first ones are short courses on this site.",
+  "items": [
+    {
+      "title": "Identity providers",
+      "text": "Workers and services need to prove who they are too. Learn to hand logins to **Microsoft Entra ID** or Keycloak, and how one service gets a token to call another."
+    },
+    {
+      "title": "Real-time updates with SignalR",
+      "text": "Instead of a guest refreshing the page to see whether their booking is confirmed, a background worker can **push** the news to their browser the moment it happens."
+    },
+    {
+      "title": "MassTransit or Wolverine",
+      "text": "These libraries sit on top of RabbitMQ or Azure Service Bus and give you consumers, retries, dead letters, an outbox and **sagas** (long processes made of several messages) without writing the plumbing yourself."
+    },
+    {
+      "title": "Event-driven architecture",
+      "text": "Designing whole systems around events: event-carried state, **choreography** versus orchestration, and how services stay consistent without sharing a database. Martin Fowler's article *What do you mean by \"Event-Driven\"?* is a good start."
+    },
+    {
+      "title": "Kafka and event streaming",
+      "text": "**Apache Kafka** and Azure Event Hubs keep messages as a long, replayable log instead of a queue, for very high volumes and for reading the same history again. The Confluent.Kafka package is the .NET client."
+    },
+    {
+      "title": "Azure Functions and serverless workers",
+      "text": "Let the cloud run your background code only when a message, timer or file arrives, and scale it for you. A Service Bus–triggered function is a worker service with no server to manage."
+    },
+    {
+      "title": "Enterprise Integration Patterns",
+      "text": "The classic book by Gregor Hohpe and Bobby Woolf names the patterns behind every message broker: channels, routers, dead letters, idempotent receivers and more. Its website summarises each pattern for free."
+    }
+  ]
+}

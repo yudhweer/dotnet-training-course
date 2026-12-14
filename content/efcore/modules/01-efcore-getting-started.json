@@ -1,0 +1,316 @@
+{
+  "goals": [
+    "By the end you can explain what EF Core is and why .NET developers use it",
+    "By the end you can install EF Core and write a DbContext with a DbSet for each table",
+    "By the end you can run the course examples and see the SQL that EF Core sends"
+  ],
+  "topics": [
+    {
+      "slug": "what-is-ef-core",
+      "what": "**Entity Framework Core** (EF Core) is a free library from Microsoft that lets a C# program work with a database. You use normal C# objects and LINQ, and EF Core writes the SQL for you. A tool like this is called an **ORM** (object-relational mapper: it matches tables to classes and rows to objects).",
+      "analogy": "A translator at a meeting: you speak C#, the database speaks SQL, and EF Core translates in both directions.",
+      "code": [
+        "using var db = ShopContext.Fresh();   // open the practice shop",
+        "",
+        "var lowStock = db.Products            // the Products table",
+        "    .Where(p => p.Stock < 25)         // LINQ, just like on a List",
+        "    .ToList();                        // EF Core runs the SQL here",
+        "",
+        "foreach (var p in lowStock)           // each row is a C# object",
+        "    Console.WriteLine($\"{p.Name}: {p.Stock} left\");"
+      ],
+      "output": [
+        "Headphones: 12 left",
+        "C# for Beginners: 20 left",
+        "Water Bottle: 0 left"
+      ],
+      "codeNote": "`ShopContext` comes from the **Shop.cs** tab, the practice shop that every example shares. The topic \"The practice shop\" later in this module explains it.",
+      "why": "Most .NET business apps (online shops, banks, school systems) keep their data in a database, and most of them use EF Core to work with it."
+    },
+    {
+      "slug": "installing-ef-core",
+      "what": "EF Core comes as NuGet packages (libraries you add to a project, as in Module 24 of the C# course). You add one **provider** package for your kind of database: `Microsoft.EntityFrameworkCore.Sqlite` for SQLite or `Microsoft.EntityFrameworkCore.SqlServer` for SQL Server. The provider brings EF Core itself along with it.",
+      "analogy": "A phone charger: the phone (EF Core) is the same everywhere, but you need the plug (the provider) that fits your wall socket (your database).",
+      "lang": "shellscript",
+      "filename": "Terminal",
+      "code": [
+        "dotnet new console -o ShopApp       # a new console app",
+        "cd ShopApp",
+        "dotnet add package Microsoft.EntityFrameworkCore.Sqlite --version 10.0.16",
+        "dotnet add package Microsoft.EntityFrameworkCore.Design --version 10.0.16",
+        "dotnet tool install --global dotnet-ef   # the \"dotnet ef\" command"
+      ],
+      "codeNote": "The first package is EF Core for SQLite. The `Design` package and the `dotnet-ef` tool are for migrations, which you meet in Module 4. Give EF Core's packages the same version as your .NET: `--version 10.0.16` for .NET 10. Without it, `dotnet add package` picks the newest EF Core, version 11, which needs .NET 11, so the command fails. The same goes for Microsoft's ASP.NET Core packages. (`dotnet add package Name@10.0.16` is a shorter way to write the same thing.)",
+      "why": "Every EF Core project starts with these commands, and choosing the provider is your first decision."
+    },
+    {
+      "slug": "dbcontext",
+      "what": "A **DbContext** is the class that connects your program to a database. You write your own class that inherits from `DbContext`, with one `DbSet<T>` property for each table. `OnConfiguring` says which database to use, and `SaveChanges()` writes your changes to it.",
+      "analogy": "A shop counter: you ask there for what you want (queries) and hand in what you bring (saving). You never walk into the storeroom yourself.",
+      "shared": false,
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = new NotesContext();",
+        "db.Database.EnsureDeleted();          // start fresh (for practice)",
+        "db.Database.EnsureCreated();          // make notes.db and the table",
+        "db.Notes.Add(new Note { Text = \"Buy milk\" });  // a new row, in memory",
+        "db.SaveChanges();                     // now it is in the database",
+        "Console.WriteLine($\"Notes: {db.Notes.Count()}\");",
+        "",
+        "class Note",
+        "{",
+        "    public int Id { get; set; }        // the primary key",
+        "    public string Text { get; set; } = \"\";",
+        "}",
+        "",
+        "class NotesContext : DbContext",
+        "{",
+        "    public DbSet<Note> Notes => Set<Note>();   // the Notes table",
+        "",
+        "    protected override void OnConfiguring(DbContextOptionsBuilder o)",
+        "        => o.UseSqlite(\"Data Source=notes.db\"); // which database",
+        "}"
+      ],
+      "output": [
+        "Notes: 1"
+      ],
+      "codeNote": "`EnsureCreated()` makes the database and its tables if they don't exist yet. It is handy for practice. Real apps use migrations instead (Module 4). A property called `Id` becomes the primary key automatically.",
+      "why": "Every EF Core app has a DbContext. It is the first class you write and the one you use on every screen."
+    },
+    {
+      "slug": "connection-strings",
+      "what": "A **connection string** is a short piece of text that tells EF Core where the database is and how to get in. For SQLite it is just a file name. For SQL Server it names the server, the database and how you log in.",
+      "analogy": "A full postal address with a door code: the street (server), the flat (database) and how you get in (the login).",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = new ShopContext();              // from Shop.cs",
+        "Console.WriteLine(db.Database.GetConnectionString());",
+        "Console.WriteLine(db.Database.ProviderName);   // which database type",
+        "",
+        "// The same shop on SQL Server (LocalDB on your own computer):",
+        "var sqlServer = @\"Server=(localdb)\\MSSQLLocalDB;Database=ShopDB;\"",
+        "    + \"Trusted_Connection=True;TrustServerCertificate=True\";",
+        "Console.WriteLine(sqlServer);"
+      ],
+      "output": [
+        "Data Source=shop.db",
+        "Microsoft.EntityFrameworkCore.Sqlite",
+        "Server=(localdb)\\MSSQLLocalDB;Database=ShopDB;Trusted_Connection=True;TrustServerCertificate=True"
+      ],
+      "codeNote": "`Trusted_Connection=True` means \"log in with my Windows account\". In a real app, the connection string is kept in a settings file (`appsettings.json`), not in the code, so you can change it without rebuilding. Module 15 shows how.",
+      "why": "A wrong connection string is the most common reason an app \"can't reach the database\", so you will read and fix many of them."
+    },
+    {
+      "slug": "practice-shop",
+      "what": "The examples in this course share a **practice shop**: open the **Shop.cs** tab next to Program.cs to see it. It has the same tables and rows as the SQL course: categories, products, customers, orders with their items, and employees. `ShopContext.Fresh()` makes a brand-new copy every time, so every example starts from the same data.",
+      "analogy": "A flight simulator: crash as often as you like, and the next flight starts with a brand-new plane.",
+      "code": [
+        "using var db = ShopContext.Fresh();   // a fresh copy of the shop",
+        "",
+        "Console.WriteLine($\"Categories: {db.Categories.Count()}\");",
+        "Console.WriteLine($\"Products:   {db.Products.Count()}\");",
+        "Console.WriteLine($\"Customers:  {db.Customers.Count()}\");",
+        "Console.WriteLine($\"Orders:     {db.Orders.Count()}\");",
+        "Console.WriteLine($\"Employees:  {db.Employees.Count()}\");"
+      ],
+      "output": [
+        "Categories: 5",
+        "Products:   10",
+        "Customers:  8",
+        "Orders:     10",
+        "Employees:  8"
+      ],
+      "codeNote": "To run an example on your own computer, click **Download**. The zip has Program.cs, Shop.cs and a project file with the EF Core package, so `dotnet run` just works. Don't worry about the code inside Shop.cs yet: you will learn every part of it in this course.",
+      "why": "Practising on small data you already know makes it easy to check that your answer is right."
+    },
+    {
+      "slug": "seeing-the-sql",
+      "what": "EF Core turns your C# into SQL, and you can look at that SQL. `ToQueryString()` shows the SQL of a query without running it. **Logging** (`LogTo`) prints each command as EF Core sends it. In this course, `ShopContext.Fresh(showSql: true)` turns that printing on.",
+      "analogy": "Turning on subtitles: the film is the same, but now you can read every word that is said.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;              // for ToQueryString",
+        "",
+        "using var db = ShopContext.Fresh(showSql: true);  // print the SQL",
+        "",
+        "var query = db.Customers.Where(c => c.City == \"Delhi\");",
+        "Console.WriteLine(query.ToQueryString());  // the SQL, not run yet",
+        "Console.WriteLine(\"---\");",
+        "int count = query.Count();                 // runs it: SQL printed",
+        "Console.WriteLine($\"{count} customers in Delhi\");"
+      ],
+      "output": [
+        "SELECT \"c\".\"CustomerId\", \"c\".\"City\", \"c\".\"Email\", \"c\".\"JoinedOn\", \"c\".\"Name\"",
+        "FROM \"Customers\" AS \"c\"",
+        "WHERE \"c\".\"City\" = 'Delhi'",
+        "---",
+        "SELECT COUNT(*)",
+        "FROM \"Customers\" AS \"c\"",
+        "WHERE \"c\".\"City\" = 'Delhi'",
+        "",
+        "2 customers in Delhi"
+      ],
+      "codeNote": "Look inside Shop.cs to see how `LogTo` is set up. EF Core writes names in \"double quotes\" for SQLite, and in [square brackets] for SQL Server.",
+      "why": "When a page is slow or a result looks wrong, the first thing a developer checks is the SQL that EF Core sent."
+    }
+  ],
+  "practice": {
+    "title": "Your own BooksContext",
+    "task": "Build a tiny book list with your own DbContext, without Shop.cs. Make a `Book` class and a `BooksContext` that uses the SQLite file `books.db`. Start with an empty database, add three books, save them, and print how many books there are and where the database is.",
+    "steps": [
+      "Write a `Book` class with `Id`, `Title` and `Author` properties.",
+      "Write `BooksContext : DbContext` with a `DbSet<Book> Books` property, and use `UseSqlite(\"Data Source=books.db\")` in `OnConfiguring`.",
+      "In the main code, call `EnsureDeleted()` and `EnsureCreated()`, then `Add` three books and call `SaveChanges()` once.",
+      "Print the number of books with `Count()`, then the connection string with `db.Database.GetConnectionString()`."
+    ],
+    "starter": [
+      "// Your own BooksContext",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "// 1. Make the context and a fresh database",
+      "// 2. Add three books and save them",
+      "// 3. Print the count and the connection string",
+      "",
+      "// Write the Book class here",
+      "",
+      "// Write the BooksContext class here"
+    ],
+    "expected": [
+      "Books saved: 3",
+      "Database: Data Source=books.db"
+    ],
+    "hint": "One `SaveChanges()` after the three `Add` calls saves all three books at once. A property named `Id` becomes the primary key, so you never set it yourself: the database numbers the books 1, 2, 3.",
+    "solution": [
+      "// Your own BooksContext",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "using var db = new BooksContext();",
+      "db.Database.EnsureDeleted();",
+      "db.Database.EnsureCreated();",
+      "",
+      "db.Books.Add(new Book { Title = \"Wings of Fire\", Author = \"Abdul Kalam\" });",
+      "db.Books.Add(new Book { Title = \"The Guide\", Author = \"R. K. Narayan\" });",
+      "db.Books.Add(new Book { Title = \"Malgudi Days\", Author = \"R. K. Narayan\" });",
+      "db.SaveChanges();",
+      "",
+      "Console.WriteLine($\"Books saved: {db.Books.Count()}\");",
+      "Console.WriteLine($\"Database: {db.Database.GetConnectionString()}\");",
+      "",
+      "class Book",
+      "{",
+      "    public int Id { get; set; }",
+      "    public string Title { get; set; } = \"\";",
+      "    public string Author { get; set; } = \"\";",
+      "}",
+      "",
+      "class BooksContext : DbContext",
+      "{",
+      "    public DbSet<Book> Books => Set<Book>();",
+      "",
+      "    protected override void OnConfiguring(DbContextOptionsBuilder o)",
+      "        => o.UseSqlite(\"Data Source=books.db\");",
+      "}"
+    ],
+    "output": [
+      "Books saved: 3",
+      "Database: Data Source=books.db"
+    ],
+    "shared": false
+  },
+  "selfCheck": [
+    {
+      "q": "What is an ORM, and what does EF Core do for you?",
+      "a": "An ORM (object-relational mapper) matches database tables to C# classes and rows to objects. EF Core is .NET's ORM: you query with LINQ and save by changing objects, and it writes and runs the SQL for you. You can still see that SQL, or write your own when you need to.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between a DbContext and a DbSet?",
+      "a": "The DbContext is your connection to one database: it knows the tables, tracks your changes and saves them with `SaveChanges()`. A `DbSet<T>` is one table inside it: you query it with LINQ and `Add` or `Remove` rows through it.",
+      "interview": true
+    },
+    {
+      "q": "What is a provider, and which package would you add for SQL Server?",
+      "a": "A provider is the package that lets EF Core talk to one kind of database: it knows that database's SQL. For SQL Server you add `Microsoft.EntityFrameworkCore.SqlServer`; for SQLite, `Microsoft.EntityFrameworkCore.Sqlite`. Your C# code stays almost the same."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does EF Core do?",
+      "options": [
+        "It lets you work with a database using C# objects and LINQ, and writes the SQL for you",
+        "It is a database engine that stores data, like SQL Server",
+        "It turns C# code into JavaScript",
+        "It designs the screens of your app"
+      ],
+      "answer": 0,
+      "why": "EF Core is an ORM: a library between your C# code and the database. The database itself (SQLite, SQL Server) still stores the data.",
+      "topic": "what-is-ef-core"
+    },
+    {
+      "q": "In a DbContext, what does a `DbSet<Product>` property stand for?",
+      "options": [
+        "The Products table, which you can query and add rows to",
+        "One single product",
+        "The connection string",
+        "A list of products held only in memory"
+      ],
+      "answer": 0,
+      "why": "Each `DbSet<T>` is a table. LINQ on it becomes SQL, and `Add` on it becomes an `INSERT` when you call `SaveChanges()`.",
+      "topic": "dbcontext"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "Console.WriteLine(db.Products.Count(p => p.CategoryId == 2));"
+      ],
+      "options": [
+        "3",
+        "4",
+        "10",
+        "0"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Category 2 is Electronics, with three products: Wireless Mouse, USB Cable and Headphones.",
+      "topic": "practice-shop"
+    },
+    {
+      "q": "Which package do you add to use EF Core with SQL Server?",
+      "options": [
+        "`Microsoft.EntityFrameworkCore.SqlServer`",
+        "`Microsoft.EntityFrameworkCore.Sqlite`",
+        "`System.Data.SqlServerTools`",
+        "No package: EF Core is built into C#"
+      ],
+      "answer": 0,
+      "why": "Each database has its own provider package. The SqlServer one brings EF Core along with it.",
+      "topic": "installing-ef-core"
+    },
+    {
+      "q": "What does `ToQueryString()` do?",
+      "options": [
+        "It shows the SQL that a query would send, without running it",
+        "It runs the query and returns the rows as text",
+        "It turns a SQL string into a LINQ query",
+        "It saves the query in the database"
+      ],
+      "answer": 0,
+      "why": "It is a quick way to check what EF Core will send. Logging (`LogTo`) instead prints the SQL when it really runs.",
+      "topic": "seeing-the-sql"
+    },
+    {
+      "q": "Why does every example in this course start with `ShopContext.Fresh()`?",
+      "options": [
+        "It makes a brand-new practice shop with the sample rows, so every run starts from the same data",
+        "EF Core can't open a database without it",
+        "It makes the queries run faster",
+        "It deletes Shop.cs after the run"
+      ],
+      "answer": 0,
+      "why": "An example that deletes or changes rows would otherwise change the data for the next one. A fresh copy keeps every result the same.",
+      "topic": "practice-shop"
+    }
+  ]
+}

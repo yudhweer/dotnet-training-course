@@ -1,0 +1,449 @@
+{
+  "goals": [
+    "By the end you can explain what deploying means and what changes when an app leaves your laptop",
+    "By the end you can make an app behave differently in Development and Production, using settings files and environment variables",
+    "By the end you can keep secrets out of your code and show strangers a short error instead of a stack trace"
+  ],
+  "topics": [
+    {
+      "slug": "what-is-deployment",
+      "what": "**Deploying** means copying your app to a computer that stays switched on, so other people can use it. That computer is a **server**: a rented computer in a data centre, or a cloud service like Azure that runs your app for you. On your laptop, the API stops when you close the lid. On a server it answers requests day and night, at a real web address.",
+      "analogy": "Cooking at home versus opening a restaurant: the recipe is the same, but now the kitchen must be open every day, clean, safe and ready for strangers.",
+      "why": "An API helps nobody while it lives only on your laptop. Each module in this course is one step of the journey to a real server."
+    },
+    {
+      "slug": "environments",
+      "what": "ASP.NET Core always knows which **environment** it runs in: usually **Development** on your laptop and **Production** on the live server. Some teams add **Staging**, a test copy of production. The name comes from the `ASPNETCORE_ENVIRONMENT` setting, and it is **Production** when nothing is set. `app.Environment.IsDevelopment()` lets your code act differently in each one.",
+      "analogy": "A theatre has rehearsals and the real show. Same actors and script, but only during rehearsals can the director stop the play and shout notes.",
+      "code": [
+        "// Pretend this runs on the live server. Normally the server",
+        "// sets the environment for you (ASPNETCORE_ENVIRONMENT).",
+        "var builder = WebApplication.CreateBuilder(new WebApplicationOptions",
+        "{",
+        "    Args = args,",
+        "    EnvironmentName = \"Production\",",
+        "});",
+        "var app = builder.Build();",
+        "",
+        "app.MapGet(\"/\", () => $\"Environment: {app.Environment.EnvironmentName}\");",
+        "",
+        "// A page with test data that only exists while developing",
+        "if (app.Environment.IsDevelopment())",
+        "    app.MapGet(\"/test-data\", () => \"Asha, Ravi, Meera\");",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "GET http://localhost:5000/",
+        "",
+        "###",
+        "",
+        "GET http://localhost:5000/test-data"
+      ],
+      "output": [
+        "> GET http://localhost:5000/",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Environment: Production",
+        "",
+        "> GET http://localhost:5000/test-data",
+        "HTTP/1.1 404 Not Found"
+      ],
+      "codeNote": "Click **Edit**, change `\"Production\"` to `\"Development\"` and run it again: now `/test-data` answers. On your laptop you never write this line, because `dotnet run` and Visual Studio read `Properties/launchSettings.json`, which sets Development for you.",
+      "why": "Test pages, detailed errors and sample data must never reach the live site. Checking the environment is how real apps keep them out."
+    },
+    {
+      "slug": "settings-per-environment",
+      "what": "ASP.NET Core reads `appsettings.json` first, then `appsettings.{Environment}.json`, like `appsettings.Production.json`. A value in the second file **replaces** the same value from the first, and everything else is kept. So shared settings live once in `appsettings.json`, and each environment file holds only what is different, like the log level or the database address.",
+      "analogy": "A school uniform with a winter jacket: everyone wears the same uniform, and in winter you add one layer on top without changing the rest.",
+      "lang": "json",
+      "filename": "appsettings.Production.json",
+      "fragment": true,
+      "code": [
+        "{",
+        "  \"Logging\": {",
+        "    \"LogLevel\": {",
+        "      \"Default\": \"Warning\"",
+        "    }",
+        "  },",
+        "  \"Shop\": {",
+        "    \"Name\": \"Asha's Shop\"",
+        "  }",
+        "}"
+      ],
+      "codeNote": "On the live server this file turns most logging down to warnings and gives the shop its real name. Everything it doesn't mention (like `AllowedHosts`) still comes from `appsettings.json`. A new project already has `appsettings.Development.json`, which works the same way on your laptop.",
+      "why": "The same build runs everywhere, and only the settings change. You never edit code to deploy."
+    },
+    {
+      "slug": "environment-variables",
+      "what": "An **environment variable** is a named value that a computer gives to every program it starts. ASP.NET Core reads them **after** the JSON files, so they win. A double underscore stands for each level: `Shop__Name` sets `Shop:Name`. Azure, Docker and Linux servers all let you set them, which is how live settings reach your app without changing any file.",
+      "analogy": "A sticky note on the fridge: \"Tonight, use the big pot.\" It overrides the usual recipe for today, and nobody rewrites the cookbook.",
+      "code": [
+        "// Pretend the server set this variable. On a real server you set it",
+        "// in the hosting panel, a Dockerfile or the terminal.",
+        "Environment.SetEnvironmentVariable(\"Shop__Name\", \"Asha's Live Shop\");",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "var app = builder.Build();",
+        "",
+        "// Shop:Name comes from the variable, Shop:MaxItems from the JSON file",
+        "app.MapGet(\"/\", (IConfiguration config) =>",
+        "    $\"{config[\"Shop:Name\"]}, up to {config[\"Shop:MaxItems\"]} items\");",
+        "",
+        "app.Run();"
+      ],
+      "appsettings": [
+        "{",
+        "  \"Shop\": {",
+        "    \"Name\": \"Test Shop\",",
+        "    \"MaxItems\": 5",
+        "  },",
+        "  \"Logging\": {",
+        "    \"LogLevel\": {",
+        "      \"Default\": \"Information\",",
+        "      \"Microsoft.AspNetCore\": \"Warning\"",
+        "    }",
+        "  },",
+        "  \"AllowedHosts\": \"*\"",
+        "}"
+      ],
+      "requests": [
+        "GET http://localhost:5000/"
+      ],
+      "output": [
+        "> GET http://localhost:5000/",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Asha's Live Shop, up to 5 items"
+      ],
+      "codeNote": "The order, from weakest to strongest: `appsettings.json`, `appsettings.{Environment}.json`, user secrets (Development only), environment variables, and finally command line arguments like `--Shop:Name=Pop-up`.",
+      "why": "Every hosting service passes settings this way. When a setting \"won't change\" on a server, an environment variable is usually the reason."
+    },
+    {
+      "slug": "keeping-secrets",
+      "what": "A **secret** is a value that opens something: a database password, a payment key, a token signing key. Secrets must never be in your code or in `appsettings.json`, because those files end up in Git, where everyone with the code can read them. While developing, keep them in **user secrets**: a file in your user profile, outside the project folder. On the server, use environment variables or a vault (Module 5).",
+      "analogy": "You don't write your bank PIN on your bank card. The PIN stays in your head, away from the card.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "dotnet user-secrets init      # give this project a secret store",
+        "dotnet user-secrets set \"Payments:ApiKey\" \"test-key-123\"",
+        "dotnet user-secrets list      # show what is stored"
+      ],
+      "output": [
+        "Set UserSecretsId to 'aba75178-8dd3-4809-94c9-324729d3daea' for MSBuild project 'C:\\Practice\\ShopApi\\ShopApi.csproj'.",
+        "Successfully saved Payments:ApiKey to the secret store.",
+        "Payments:ApiKey = test-key-123"
+      ],
+      "codeNote": "Your code reads it like any other setting: `builder.Configuration[\"Payments:ApiKey\"]`. User secrets load only in Development, so the server must get the value another way. The id is different for every project.",
+      "why": "Leaked keys are one of the most common and expensive security mistakes: bots scan public code on GitHub for them within minutes."
+    },
+    {
+      "slug": "production-errors",
+      "what": "When code throws an exception, Development shows a **developer exception page** with the stack trace and lines of your code. On a live site that is a gift to attackers. In Production, `app.UseExceptionHandler()` catches the error, logs it for you, and sends the caller only a short **ProblemDetails** answer: status 500 and a trace id to find the full error in your logs.",
+      "analogy": "When the kitchen burns a dish, the waiter says \"Sorry, there's a problem with your order\", not the full story of who dropped what.",
+      "code": [
+        "// Pretend this runs on the live server",
+        "var builder = WebApplication.CreateBuilder(new WebApplicationOptions",
+        "{",
+        "    Args = args,",
+        "    EnvironmentName = \"Production\",",
+        "});",
+        "builder.Services.AddProblemDetails();   // errors as short, standard JSON",
+        "var app = builder.Build();",
+        "",
+        "if (!app.Environment.IsDevelopment())",
+        "    app.UseExceptionHandler();          // catch errors, hide the details",
+        "",
+        "app.MapGet(\"/orders/{id}\", (int id) =>",
+        "{",
+        "    if (id == 7) throw new InvalidOperationException(\"Order 7 is broken\");",
+        "    return $\"Order {id}\";",
+        "});",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "GET http://localhost:5000/orders/7"
+      ],
+      "output": [
+        "> GET http://localhost:5000/orders/7",
+        "fail: Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware[1]",
+        "      An unhandled exception has occurred while executing the request.",
+        "      System.InvalidOperationException: Order 7 is broken",
+        "   (the stack trace is left out on this site)",
+        "HTTP/1.1 500 Internal Server Error",
+        "Cache-Control: no-store, no-cache",
+        "Content-Type: application/problem+json",
+        "Expires: -1",
+        "Pragma: no-cache",
+        "",
+        "{",
+        "  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.6.1\",",
+        "  \"title\": \"An error occurred while processing your request.\",",
+        "  \"status\": 500,",
+        "  \"traceId\": \"00-f717a1a5e8489ca9cba6f242f62ea028-440a0680e15194e8-00\"",
+        "}"
+      ],
+      "codeNote": "The log lines above the response are what you see on the server: the real message, \"Order 7 is broken\". The caller only gets status 500 and a `traceId`: an id for this one request, which a good logging setup records too, so a complaint can be matched to the error.",
+      "why": "Every live API needs this: users get a polite answer, attackers learn nothing, and you still get the full error in your logs."
+    }
+  ],
+  "practice": {
+    "title": "Get the shop API ready for the server",
+    "task": "This shop API works on a laptop. Make it safe for the live server: the welcome text must come from settings (so the server can change it), the test page must exist only in Development, and errors must give strangers a short ProblemDetails answer.",
+    "steps": [
+      "In `/`, read the shop name from settings (`Shop:Name`) instead of the fixed text. Ask for `IConfiguration` in the lambda.",
+      "Map `/test-data` only when `app.Environment.IsDevelopment()` is true.",
+      "Register `AddProblemDetails()`, and call `app.UseExceptionHandler()` when the app is not in Development.",
+      "Run it: the welcome uses the name from the environment variable, `/test-data` answers 404, and `/orders/0` answers a 500 problem without a stack trace."
+    ],
+    "starter": [
+      "// Pretend the server set these two things",
+      "Environment.SetEnvironmentVariable(\"Shop__Name\", \"Asha's Live Shop\");",
+      "var builder = WebApplication.CreateBuilder(new WebApplicationOptions",
+      "{",
+      "    Args = args,",
+      "    EnvironmentName = \"Production\",",
+      "});",
+      "// TODO 3: register ProblemDetails",
+      "var app = builder.Build();",
+      "// TODO 3: use the exception handler outside Development",
+      "",
+      "// TODO 1: read the name from settings (\"Shop:Name\")",
+      "app.MapGet(\"/\", () => \"Welcome to Test Shop\");",
+      "",
+      "// TODO 2: only while developing",
+      "app.MapGet(\"/test-data\", () => \"Asha, Ravi, Meera\");",
+      "",
+      "app.MapGet(\"/orders/{id}\", (int id) =>",
+      "    id > 0 ? $\"Order {id}\" : throw new ArgumentException(\"Ids start at 1\"));",
+      "",
+      "app.Run();"
+    ],
+    "requests": [
+      "GET http://localhost:5000/",
+      "",
+      "###",
+      "",
+      "GET http://localhost:5000/test-data",
+      "",
+      "###",
+      "",
+      "GET http://localhost:5000/orders/0"
+    ],
+    "appsettings": [
+      "{",
+      "  \"Shop\": {",
+      "    \"Name\": \"Test Shop\",",
+      "    \"MaxItems\": 5",
+      "  },",
+      "  \"Logging\": {",
+      "    \"LogLevel\": {",
+      "      \"Default\": \"Information\",",
+      "      \"Microsoft.AspNetCore\": \"Warning\"",
+      "    }",
+      "  },",
+      "  \"AllowedHosts\": \"*\"",
+      "}"
+    ],
+    "expected": [
+      "> GET http://localhost:5000/",
+      "HTTP/1.1 200 OK",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "Welcome to Asha's Live Shop",
+      "",
+      "> GET http://localhost:5000/test-data",
+      "HTTP/1.1 404 Not Found",
+      "",
+      "> GET http://localhost:5000/orders/0",
+      "fail: Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware[1]",
+      "      An unhandled exception has occurred while executing the request.",
+      "      System.ArgumentException: Ids start at 1",
+      "   (the stack trace is left out on this site)",
+      "HTTP/1.1 500 Internal Server Error",
+      "Cache-Control: no-store, no-cache",
+      "Content-Type: application/problem+json",
+      "Expires: -1",
+      "Pragma: no-cache",
+      "",
+      "{",
+      "  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.6.1\",",
+      "  \"title\": \"An error occurred while processing your request.\",",
+      "  \"status\": 500,",
+      "  \"traceId\": \"00-f00133c486a5910a9fc81717a184f418-261ac543a98dbbf3-00\"",
+      "}"
+    ],
+    "hint": "The lambda for `/` can take `(IConfiguration config)` and return `$\"Welcome to {config[\"Shop:Name\"]}\"`. Put the `/test-data` line inside `if (app.Environment.IsDevelopment())`, the same way as the exception handler but without the `!`.",
+    "solution": [
+      "// Pretend the server set these two things",
+      "Environment.SetEnvironmentVariable(\"Shop__Name\", \"Asha's Live Shop\");",
+      "var builder = WebApplication.CreateBuilder(new WebApplicationOptions",
+      "{",
+      "    Args = args,",
+      "    EnvironmentName = \"Production\",",
+      "});",
+      "builder.Services.AddProblemDetails();",
+      "var app = builder.Build();",
+      "if (!app.Environment.IsDevelopment())",
+      "    app.UseExceptionHandler();",
+      "",
+      "app.MapGet(\"/\", (IConfiguration config) =>",
+      "    $\"Welcome to {config[\"Shop:Name\"]}\");",
+      "",
+      "if (app.Environment.IsDevelopment())",
+      "    app.MapGet(\"/test-data\", () => \"Asha, Ravi, Meera\");",
+      "",
+      "app.MapGet(\"/orders/{id}\", (int id) =>",
+      "    id > 0 ? $\"Order {id}\" : throw new ArgumentException(\"Ids start at 1\"));",
+      "",
+      "app.Run();"
+    ],
+    "output": [
+      "> GET http://localhost:5000/",
+      "HTTP/1.1 200 OK",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "Welcome to Asha's Live Shop",
+      "",
+      "> GET http://localhost:5000/test-data",
+      "HTTP/1.1 404 Not Found",
+      "",
+      "> GET http://localhost:5000/orders/0",
+      "fail: Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware[1]",
+      "      An unhandled exception has occurred while executing the request.",
+      "      System.ArgumentException: Ids start at 1",
+      "   (the stack trace is left out on this site)",
+      "HTTP/1.1 500 Internal Server Error",
+      "Cache-Control: no-store, no-cache",
+      "Content-Type: application/problem+json",
+      "Expires: -1",
+      "Pragma: no-cache",
+      "",
+      "{",
+      "  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.6.1\",",
+      "  \"title\": \"An error occurred while processing your request.\",",
+      "  \"status\": 500,",
+      "  \"traceId\": \"00-f00133c486a5910a9fc81717a184f418-261ac543a98dbbf3-00\"",
+      "}"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "Which environment is an ASP.NET Core app in when `ASPNETCORE_ENVIRONMENT` isn't set at all?",
+      "a": "**Production.** That is the safe default: if someone forgets to set it on a server, the app still hides its developer pages and detailed errors. On your laptop, `launchSettings.json` sets Development for you.",
+      "interview": true
+    },
+    {
+      "q": "`appsettings.json` says `Shop:Name` is \"Test Shop\", and the server has an environment variable `Shop__Name` set to \"Live Shop\". Which name does the app use, and why?",
+      "a": "\"Live Shop\". Configuration sources are read in order, and a later source replaces earlier values for the same key. Environment variables come after the JSON files. The double underscore stands for the colon between levels."
+    },
+    {
+      "q": "Why shouldn't a database password go in `appsettings.json`, and where should it go instead?",
+      "a": "`appsettings.json` is part of the project, so it ends up in Git, where everyone who can see the code can read it, and bots scan public code for keys. While developing, use **user secrets** (stored in your user profile). On the server, use environment variables or a vault like Azure Key Vault.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What status does each request get?",
+      "code": [
+        "var builder = WebApplication.CreateBuilder(new WebApplicationOptions",
+        "{",
+        "    Args = args,",
+        "    EnvironmentName = \"Production\",",
+        "});",
+        "var app = builder.Build();",
+        "",
+        "app.MapGet(\"/\", () => \"Hello!\");",
+        "if (app.Environment.IsDevelopment())",
+        "    app.MapGet(\"/admin\", () => \"Secret admin page\");",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "GET http://localhost:5000/",
+        "",
+        "###",
+        "",
+        "GET http://localhost:5000/admin"
+      ],
+      "options": [
+        "200 OK\n404 Not Found",
+        "200 OK\n200 OK",
+        "200 OK\n403 Forbidden",
+        "200 OK\n500 Internal Server Error"
+      ],
+      "answer": 0,
+      "runs": true,
+      "status": true,
+      "mono": true,
+      "why": "The app is in Production, so the `if` is false and `/admin` is never mapped. A path with no endpoint answers 404 Not Found.",
+      "topic": "environments"
+    },
+    {
+      "q": "The same key is in `appsettings.json`, in `appsettings.Production.json` and in an environment variable. The app runs in Production. Which value does it use?",
+      "options": [
+        "The environment variable's",
+        "The one in appsettings.Production.json",
+        "The one in appsettings.json",
+        "The app stops with an error about duplicate settings"
+      ],
+      "answer": 0,
+      "why": "Sources are read in order (appsettings.json, then the environment file, then environment variables) and the last one wins.",
+      "topic": "environment-variables"
+    },
+    {
+      "q": "Which environment variable sets the setting `Logging:LogLevel:Default`?",
+      "options": [
+        "Logging__LogLevel__Default",
+        "Logging.LogLevel.Default",
+        "LOGGING-LOGLEVEL-DEFAULT",
+        "Settings can only come from JSON files"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "A double underscore stands for each colon, and it works on every operating system (Linux doesn't allow colons in variable names).",
+      "topic": "environment-variables"
+    },
+    {
+      "q": "Where does `dotnet user-secrets` keep your secrets?",
+      "options": [
+        "In a file in your user profile, outside the project folder",
+        "Encrypted inside appsettings.json",
+        "In the .csproj file",
+        "On a Microsoft server in the cloud"
+      ],
+      "answer": 0,
+      "why": "The secrets file lives in your user profile, so it never gets into Git with the project. The project only stores an id (`UserSecretsId`) that points to it.",
+      "topic": "keeping-secrets"
+    },
+    {
+      "q": "An endpoint throws an exception on the live server. The app uses `AddProblemDetails()` and `UseExceptionHandler()`. What does the caller get?",
+      "options": [
+        "Status 500 with a short JSON problem and a trace id, no stack trace",
+        "The developer exception page with the stack trace",
+        "Status 200 with an empty body",
+        "The app stops, and the caller waits until it times out"
+      ],
+      "answer": 0,
+      "why": "The exception handler catches the error, logs the details on the server, and answers with a short ProblemDetails body. The trace id links the answer to the log line.",
+      "topic": "production-errors"
+    },
+    {
+      "q": "What does \"deploying\" an API mean?",
+      "options": [
+        "Copying it to a computer that stays on, so others can use it at a real address",
+        "Building it in Release mode on your laptop",
+        "Writing its documentation with OpenAPI",
+        "Pushing its code to GitHub"
+      ],
+      "answer": 0,
+      "why": "Deploying puts the app on a server that keeps running. Building, documenting and pushing code are all steps along the way, but they don't make it reachable.",
+      "topic": "what-is-deployment"
+    }
+  ]
+}

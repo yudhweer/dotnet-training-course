@@ -1,0 +1,366 @@
+{
+  "goals": [
+    "By the end you can spread heavy work across all processor cores with Parallel.For, Parallel.ForEach, Parallel.Invoke and PLINQ.",
+    "By the end you can limit and cancel parallel work, and keep shared data correct with atomic operations, Interlocked and lock.",
+    "By the end you can choose between multithreading, async and parallel programming for a given job."
+  ],
+  "topics": [
+    {
+      "slug": "task-parallel-library",
+      "what": "The **Task Parallel Library** (TPL) is .NET's toolkit for doing work on many cores at once. It includes `Task` (Module 17), the `Parallel` class for loops, and PLINQ for queries. You describe the work; the TPL splits it into pieces, spreads them over pool threads, and waits until every piece is done. Because the pieces run side by side, they finish in no fixed order.",
+      "analogy": "A team leader who splits a big pile of envelopes between everyone in the office, then waits until the whole pile is stuffed.",
+      "code": [
+        "string[] photos = [\"a.jpg\", \"b.jpg\", \"c.jpg\", \"d.jpg\"];",
+        "Parallel.ForEach(photos, photo =>            // spread across the cores",
+        "    Console.WriteLine($\"Resized {photo}\"));",
+        "Console.WriteLine(\"All photos done\");        // only after every one"
+      ],
+      "output": [
+        "Resized a.jpg",
+        "Resized b.jpg",
+        "Resized c.jpg",
+        "Resized d.jpg",
+        "All photos done"
+      ],
+      "anyOrder": true,
+      "why": "Modern processors have many cores. The TPL lets heavy work, like image processing or reports, use all of them with very little code."
+    },
+    {
+      "slug": "parallel-for",
+      "what": "`Parallel.For(from, to, i => ...)` works like a `for` loop (`from` is included, `to` isn't), but runs different values of `i` on different cores at the same time. It's safe when each step works on its own data, like writing to its own slot of an array, and it returns only when every step has finished.",
+      "analogy": "Ten exam papers marked by five teachers at once, each writing the mark next to that paper's own number.",
+      "code": [
+        "int[] squares = new int[10];",
+        "Parallel.For(0, 10, i =>            // i from 0 to 9, spread out",
+        "{",
+        "    squares[i] = i * i;              // each step writes its OWN slot",
+        "});",
+        "Console.WriteLine(string.Join(\" \", squares));"
+      ],
+      "output": [
+        "0 1 4 9 16 25 36 49 64 81"
+      ],
+      "why": "Number crunching over big arrays (prices, pixels, measurements) gets close to N times faster on N cores."
+    },
+    {
+      "slug": "parallel-foreach",
+      "what": "`Parallel.ForEach(collection, item => ...)` is the parallel version of `foreach`: each item may be handled on a different core. If the steps store results in a shared place, use a thread-safe collection (Module 16) such as a `ConcurrentDictionary`.",
+      "analogy": "Several checkout tills open at once, each serving the next customer in the queue.",
+      "code": [
+        "using System.Collections.Concurrent;",
+        "",
+        "string[] words = [\"apple\", \"kiwi\", \"banana\", \"fig\"];",
+        "var lengths = new ConcurrentDictionary<string, int>();",
+        "Parallel.ForEach(words, word => lengths[word] = word.Length);",
+        "foreach (var pair in lengths.OrderBy(p => p.Key))",
+        "    Console.WriteLine($\"{pair.Key}: {pair.Value}\");"
+      ],
+      "output": [
+        "apple: 5",
+        "banana: 6",
+        "fig: 3",
+        "kiwi: 4"
+      ],
+      "why": "Processing every file in a folder, every row in an import or every image in an album is exactly what `Parallel.ForEach` is for."
+    },
+    {
+      "slug": "parallel-invoke",
+      "what": "`Parallel.Invoke(...)` runs several **different** actions at the same time, and returns when all of them have finished. Pass each action as a lambda or method name. It's useful when you have a few independent jobs, not one job repeated many times.",
+      "analogy": "One person vacuums, another washes up and a third takes the bins out: the house is clean when all three are done.",
+      "code": [
+        "Parallel.Invoke(",
+        "    () => Console.WriteLine(\"Backing up the database\"),",
+        "    () => Console.WriteLine(\"Compressing old logs\"),",
+        "    () => Console.WriteLine(\"Emailing the daily report\"));",
+        "Console.WriteLine(\"Night jobs finished\");    // after all three"
+      ],
+      "output": [
+        "Backing up the database",
+        "Compressing old logs",
+        "Emailing the daily report",
+        "Night jobs finished"
+      ],
+      "anyOrder": true,
+      "why": "Running independent start-up or maintenance jobs together shortens the total wait to the time of the slowest one."
+    },
+    {
+      "slug": "max-degree-of-parallelism",
+      "what": "By default, the `Parallel` methods use as many threads as they think helps. `ParallelOptions.MaxDegreeOfParallelism` sets an upper limit, for example 2, to leave cores free for other work or to avoid overloading something shared, like a database. Pass the options as the extra argument.",
+      "analogy": "Opening only two checkout tills during a quiet hour, even though the shop has eight.",
+      "code": [
+        "var options = new ParallelOptions { MaxDegreeOfParallelism = 2 };",
+        "var key = new Lock();",
+        "int running = 0, most = 0;",
+        "Parallel.For(0, 8, options, i =>",
+        "{",
+        "    lock (key) { running++; if (running > most) most = running; }",
+        "    Thread.Sleep(50);                       // some work",
+        "    lock (key) { running--; }",
+        "});",
+        "Console.WriteLine($\"Most at once: {most}\");   // never more than 2"
+      ],
+      "output": [
+        "Most at once: 2"
+      ],
+      "why": "Unlimited parallelism can starve the rest of the app or flood a server. A sensible limit keeps everything healthy."
+    },
+    {
+      "slug": "cancelling-parallel-operations",
+      "what": "Give `ParallelOptions` a `CancellationToken`, and the loop stops starting new steps once the token is cancelled. The `Parallel` method then throws an `OperationCanceledException`, which you catch. Steps that were already running finish first.",
+      "analogy": "Calling \"stop, everyone!\" during a big clean-up: people finish the item in their hands, but nobody starts a new one.",
+      "code": [
+        "var cts = new CancellationTokenSource(100);      // cancel after 0.1 s",
+        "var options = new ParallelOptions { CancellationToken = cts.Token };",
+        "try",
+        "{",
+        "    Parallel.For(0, 1000, options, i => Thread.Sleep(10));  // lots of work",
+        "}",
+        "catch (OperationCanceledException)",
+        "{",
+        "    Console.WriteLine(\"Cancelled before finishing\");",
+        "}"
+      ],
+      "output": [
+        "Cancelled before finishing"
+      ],
+      "why": "Long batch jobs need a stop button, for when the user changes their mind or the app is shutting down."
+    },
+    {
+      "slug": "race-conditions",
+      "what": "You met **race conditions** in Module 15: threads interrupting each other's updates. An **atomic** operation happens as one indivisible step, so no other thread can sneak in halfway. A **thread-safe** method is one that's safe to call from many threads at once. A \"check, then act\" pair like `if (!ContainsKey(k)) Add(...)` isn't atomic, but `TryAdd` is.",
+      "analogy": "Grabbing the last concert ticket: \"check it's free, then take it\" must be one action, or two people end up with the same seat.",
+      "code": [
+        "using System.Collections.Concurrent;",
+        "",
+        "var seats = new ConcurrentDictionary<int, string>();",
+        "Parallel.For(0, 10, i =>              // 10 customers want seat 1",
+        "{",
+        "    // NOT atomic: if (!seats.ContainsKey(1)) seats[1] = ...",
+        "    // two customers could both pass the check",
+        "    if (seats.TryAdd(1, $\"Customer {i}\"))   // atomic: check + add",
+        "        Console.WriteLine(\"Seat 1 booked\");",
+        "});",
+        "Console.WriteLine($\"Bookings for seat 1: {seats.Count}\");"
+      ],
+      "output": [
+        "Seat 1 booked",
+        "Bookings for seat 1: 1"
+      ],
+      "why": "Double bookings, duplicate orders and wrong totals in busy apps usually come from non-atomic check-then-act code."
+    },
+    {
+      "slug": "interlocked-vs-lock",
+      "what": "The `Interlocked` class makes simple changes to a single number atomic, with no lock needed: `Increment`, `Decrement`, `Add` and `Exchange`. It's faster than `lock`, but it only covers one variable and one operation. When several values must change together, use `lock`.",
+      "analogy": "A turnstile counter clicks up by one, safely and instantly. Updating the till and the stock book together needs the manager's key (a lock).",
+      "code": [
+        "int visits = 0;",
+        "Parallel.For(0, 100000, i => Interlocked.Increment(ref visits));",
+        "Console.WriteLine(visits);                 // always 100000",
+        "",
+        "var key = new Lock();",
+        "int total = 0, biggest = 0;",
+        "Parallel.For(1, 101, i =>",
+        "{",
+        "    lock (key) { total += i; if (i > biggest) biggest = i; }  // together",
+        "});",
+        "Console.WriteLine($\"Total {total}, biggest {biggest}\");"
+      ],
+      "output": [
+        "100000",
+        "Total 5050, biggest 100"
+      ],
+      "why": "Counters and statistics in busy servers use `Interlocked` for speed. Anything involving more than one value uses `lock`."
+    },
+    {
+      "slug": "plinq",
+      "what": "**PLINQ** (Parallel LINQ) runs a LINQ query on several cores at once: just add `.AsParallel()` before the query. Results may come back in any order; add `.AsOrdered()` when order matters. It shines on big collections with heavy work per item, and can be slower than normal LINQ for small, quick jobs.",
+      "analogy": "Instead of one person searching every shelf in a library, the shelves are split between several helpers.",
+      "code": [
+        "var numbers = Enumerable.Range(1, 1000000);       // 1 to 1,000,000",
+        "long evenSum = numbers.AsParallel()",
+        "                      .Where(n => n % 2 == 0)",
+        "                      .Sum(n => (long)n);",
+        "Console.WriteLine(evenSum);",
+        "var firstFive = numbers.AsParallel().AsOrdered()",
+        "                       .Where(n => n % 7 == 0).Take(5);",
+        "Console.WriteLine(string.Join(\", \", firstFive));   // in order"
+      ],
+      "output": [
+        "250000500000",
+        "7, 14, 21, 28, 35"
+      ],
+      "codeNote": "`Enumerable.Range(1, 1000000)` makes the numbers 1, 2, 3 … 1,000,000. `(long)n` adds them up as `long`, because the total is too big for an `int`.",
+      "why": "PLINQ gives a big speed-up for heavy data processing with almost no change to queries you already know."
+    },
+    {
+      "slug": "threading-vs-async-vs-parallel",
+      "what": "**Multithreading** means managing threads yourself, which gives full control but needs the most care. **Async** (`async`/`await`) is for **waiting** efficiently on input and output, like web calls, files and databases, using no thread while it waits. **Parallel** (the TPL, PLINQ) is for **heavy calculation**, split across cores. Rule of thumb: waiting means async, calculating means parallel.",
+      "analogy": "A chef waiting for the oven reads the next recipe (async); a big catering order gets split between several chefs (parallel).",
+      "code": [
+        "int[] squares = new int[5];",
+        "Parallel.For(0, 5, i => squares[i] = i * i);    // parallel: CPU work",
+        "await Task.Delay(100);                          // async: just waiting",
+        "var worker = new Thread(() => Console.WriteLine(\"Thread: my own worker\"));",
+        "worker.Start();                                 // multithreading",
+        "worker.Join();",
+        "Console.WriteLine($\"Parallel: {string.Join(\" \", squares)}\");",
+        "Console.WriteLine(\"Async: download finished\");"
+      ],
+      "output": [
+        "Thread: my own worker",
+        "Parallel: 0 1 4 9 16",
+        "Async: download finished"
+      ],
+      "why": "Picking the right tool is a classic interview question, and it decides whether your app scales or struggles."
+    }
+  ],
+  "practice": {
+    "title": "Prime counter, three ways",
+    "task": "Count the prime numbers below 200,000 in three ways: a normal loop, `Parallel.For`, and PLINQ. All three must give the same answer. (A prime is a whole number above 1 that divides evenly only by 1 and itself.)",
+    "steps": [
+      "Write `bool IsPrime(int n)`: return `false` below 2, then try dividing by every number from 2 while `d * d <= n`.",
+      "Count the primes from 2 to 199,999 with a normal `for` loop.",
+      "Count them again with `Parallel.For`, using `Interlocked.Increment` for the shared count.",
+      "Count them a third time with `Enumerable.Range(2, limit - 2).AsParallel().Count(IsPrime)`, and print whether all three agree."
+    ],
+    "expected": [
+      "Normal loop: 17984 primes",
+      "Parallel.For: 17984 primes",
+      "PLINQ: 17984 primes",
+      "All three agree: True"
+    ],
+    "hint": "Want to see the speed difference? Wrap each count in a `Stopwatch` (Module 15) and run it with `dotnet run -c Release`. The times change on every computer, so they aren't in the expected output.",
+    "solution": [
+      "// Prime counter, three ways",
+      "int limit = 200000;",
+      "",
+      "int normal = 0;",
+      "for (int n = 2; n < limit; n++)",
+      "    if (IsPrime(n)) normal++;",
+      "",
+      "int parallel = 0;",
+      "Parallel.For(2, limit, n =>",
+      "{",
+      "    if (IsPrime(n)) Interlocked.Increment(ref parallel);",
+      "});",
+      "",
+      "int plinq = Enumerable.Range(2, limit - 2).AsParallel().Count(IsPrime);",
+      "",
+      "Console.WriteLine($\"Normal loop: {normal} primes\");",
+      "Console.WriteLine($\"Parallel.For: {parallel} primes\");",
+      "Console.WriteLine($\"PLINQ: {plinq} primes\");",
+      "bool agree = normal == parallel && parallel == plinq;",
+      "Console.WriteLine($\"All three agree: {agree}\");",
+      "",
+      "bool IsPrime(int n)",
+      "{",
+      "    if (n < 2) return false;",
+      "    for (int d = 2; d * d <= n; d++)",
+      "        if (n % d == 0) return false;",
+      "    return true;",
+      "}"
+    ],
+    "output": [
+      "Normal loop: 17984 primes",
+      "Parallel.For: 17984 primes",
+      "PLINQ: 17984 primes",
+      "All three agree: True"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between parallel programming and asynchronous programming?",
+      "a": "Parallel programming splits CPU-heavy work across several cores so it finishes sooner. Asynchronous programming avoids wasting threads while waiting for slow input and output (web calls, files, databases). Use parallel for calculating, async for waiting.",
+      "interview": true
+    },
+    {
+      "q": "When would you use `Interlocked` instead of `lock`?",
+      "a": "For a simple atomic change to a single number, like adding 1 to a counter. It's faster and needs no lock object. When several values must change together, or the change takes more than one step, use `lock`.",
+      "interview": true
+    },
+    {
+      "q": "What does `MaxDegreeOfParallelism` do, and why would you set it?",
+      "a": "It caps how many steps of a `Parallel` loop run at the same time. You set it to leave cores free for other work, or to avoid overwhelming something shared, like a database or a web API that allows only a few calls at once."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "When does `Parallel.For` make a program faster?",
+      "options": [
+        "When there's a lot of calculating, and each item can be worked on independently of the others",
+        "When the work is mostly waiting for the internet",
+        "When the steps must happen in a fixed order",
+        "For a loop of only 3 quick items"
+      ],
+      "answer": 0,
+      "why": "`Parallel.For` shares the items across CPU cores. That helps with heavy calculations, not with waiting, and it's not worth the setup for tiny loops.",
+      "topic": "parallel-for"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "int count = 0;",
+        "Parallel.For(0, 1000, i => Interlocked.Increment(ref count));",
+        "Console.WriteLine(count);"
+      ],
+      "options": [
+        "1000",
+        "A number under 1000 that's different every run",
+        "0",
+        "999"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`Interlocked.Increment` adds 1 in one unbreakable (atomic) step, so no additions get lost. A plain `count++` from many threads would often end up below 1000.",
+      "topic": "interlocked-vs-lock"
+    },
+    {
+      "q": "What is a race condition?",
+      "options": [
+        "When the result depends on the timing of threads, like two threads both reading 5, adding 1, and both writing 6",
+        "When one thread is faster than another",
+        "When a loop runs too many times",
+        "When two programs use the same file name"
+      ],
+      "answer": 0,
+      "why": "Each thread did its job \"correctly\", but they got in each other's way, so one update was lost. Locks or `Interlocked` prevent it.",
+      "topic": "race-conditions"
+    },
+    {
+      "q": "What does `MaxDegreeOfParallelism = 2` in `ParallelOptions` do?",
+      "options": [
+        "It limits the parallel loop to at most 2 items being worked on at the same time",
+        "It runs the whole loop twice",
+        "It makes each item run twice as fast",
+        "It splits the data into two halves"
+      ],
+      "answer": 0,
+      "why": "Useful when you don't want a parallel loop to take over every CPU core, or when the thing you call can only handle a few requests at once.",
+      "topic": "max-degree-of-parallelism"
+    },
+    {
+      "q": "What does `.AsParallel()` do in a LINQ query?",
+      "options": [
+        "It turns it into a PLINQ query, so the work is spread across several CPU cores",
+        "It sorts the results",
+        "It delays the query until later",
+        "It makes the query work with `await`"
+      ],
+      "answer": 0,
+      "why": "PLINQ (Parallel LINQ) is a one-word change for heavy queries over large data. Add `.AsOrdered()` if the order of the results matters.",
+      "topic": "plinq"
+    },
+    {
+      "q": "You need to download 10 web pages. Which approach fits best?",
+      "options": [
+        "async/await with `Task.WhenAll`, because the work is mostly waiting, not calculating",
+        "`Parallel.For` with one thread per page",
+        "A normal loop that downloads one page after another",
+        "A `lock` around every download"
+      ],
+      "answer": 0,
+      "why": "Downloading is waiting for the network (I/O), which is what async is for: no threads sit idle. Parallel programming is for heavy CPU work.",
+      "topic": "threading-vs-async-vs-parallel"
+    }
+  ]
+}

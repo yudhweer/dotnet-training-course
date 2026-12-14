@@ -1,0 +1,309 @@
+{
+  "title": "Clean Architecture: Keeping a Growing API Easy to Change",
+  "short": "Clean Arch",
+  "logo": "CA",
+  "language": "csharp",
+  "web": true,
+  "subtitle": "Split an API into layers so the business rules stay simple, testable and free of EF Core and ASP.NET Core details: domain, application, infrastructure and web, in one solution you can grow for years.",
+  "schedule": {
+    "length": "About 5 weeks",
+    "hoursPerDay": 1.5,
+    "daysPerWeek": 5,
+    "tools": "The .NET 10 SDK and VS Code or Visual Studio. Every example runs right here on the site; Module 6 and the capstone build a real multi-project solution on your own computer."
+  },
+  "audience": {
+    "summary": "This course is for people who have finished the ASP.NET Core Web API course, or can build an API with EF Core, dependency injection and DTOs. You don't need to know any design patterns: each one is explained with a small example first.",
+    "points": [
+      "Your Program.cs has grown to hundreds of lines and every change breaks something else",
+      "You join a team whose solution has Domain, Application and Infrastructure projects, and want to know why",
+      "You want to test your business rules without a database or a web server"
+    ]
+  },
+  "outcomes": [
+    "Explain why big apps are split into layers, and the one rule that keeps them clean: dependencies point inwards",
+    "Model business rules in a domain layer with entities, value objects, aggregates and results instead of exceptions",
+    "Write use cases in an application layer that talk to the outside world only through interfaces",
+    "Implement those interfaces with EF Core and other services in an infrastructure layer",
+    "Keep endpoints thin, turn results into HTTP answers, and wire everything up in one place",
+    "Build a real multi-project solution where the compiler and tests guard the layers"
+  ],
+  "levels": [
+    {
+      "id": "beginner",
+      "name": "See the problem",
+      "summary": "Why a growing API gets hard to change, and the main idea that fixes it."
+    },
+    {
+      "id": "intermediate",
+      "name": "Build the layers",
+      "summary": "Domain, application, infrastructure and web, one layer at a time, in small runnable examples."
+    },
+    {
+      "id": "advanced",
+      "name": "Make it real",
+      "summary": "A real solution with one project per layer, tests that guard it, and when to choose something simpler."
+    }
+  ],
+  "lessonFormat": {
+    "intro": "Every topic is short (about 2 minutes of reading) and always has the same four parts, so you always know where to look. Each module then ends with a hands-on practice, a self-check and a quiz.",
+    "parts": [
+      {
+        "key": "what",
+        "title": "What it is",
+        "text": "The idea in two or three plain sentences."
+      },
+      {
+        "key": "analogy",
+        "title": "Real-life comparison",
+        "text": "The same idea from everyday life."
+      },
+      {
+        "key": "code",
+        "title": "Tiny example",
+        "text": "A small program you can Run right here. Each layer is a namespace in one file, so you can see them all at once."
+      },
+      {
+        "key": "why",
+        "title": "Why it matters",
+        "text": "When a real developer uses it."
+      }
+    ],
+    "example": {
+      "title": "An entity that protects its own rules",
+      "what": "Instead of letting any code change an order's fields, the **Order** class has methods like `AddLine`, and checks its rules itself. No endpoint, service or test can put it in a broken state.",
+      "analogy": "A cash machine checks your balance itself; it doesn't trust you to type in the right amount.",
+      "code": [
+        "var order = new Order(\"Asha\");",
+        "order.AddLine(\"Tea\", 2);",
+        "Console.WriteLine($\"{order.Customer} ordered {order.Items} items\");",
+        "",
+        "public class Order(string customer)",
+        "{",
+        "    public string Customer { get; } = customer;",
+        "    public int Items { get; private set; }     // only Order changes it",
+        "",
+        "    public void AddLine(string product, int quantity)",
+        "    {",
+        "        if (quantity < 1) throw new ArgumentException(\"At least 1\");",
+        "        Items += quantity;",
+        "    }",
+        "}"
+      ],
+      "why": "When every rule lives in one place, a change to the rule is one edit, and it can't be skipped by accident."
+    }
+  },
+  "modules": [
+    {
+      "number": 1,
+      "slug": "cleanarch-why",
+      "title": "Why Structure Matters",
+      "level": "beginner",
+      "days": 2,
+      "topics": [
+        {
+          "slug": "big-program-cs",
+          "title": "The problem: one file that does everything"
+        },
+        {
+          "slug": "separation-of-concerns",
+          "title": "Separation of concerns"
+        },
+        {
+          "slug": "the-layers",
+          "title": "The four layers"
+        },
+        {
+          "slug": "dependency-rule",
+          "title": "The dependency rule: point inwards"
+        },
+        {
+          "slug": "dependency-inversion",
+          "title": "Dependency inversion: the inner layer owns the interface"
+        },
+        {
+          "slug": "when-not-to",
+          "title": "When you don't need it"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "slug": "cleanarch-domain",
+      "title": "The Domain Layer",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "rich-entities",
+          "title": "Entities with behaviour"
+        },
+        {
+          "slug": "guard-clauses",
+          "title": "Guard clauses: never a broken object"
+        },
+        {
+          "slug": "value-objects",
+          "title": "Value objects: Money, Email and friends"
+        },
+        {
+          "slug": "aggregates",
+          "title": "Aggregates: change it through the root"
+        },
+        {
+          "slug": "result-pattern",
+          "title": "Results instead of exceptions"
+        },
+        {
+          "slug": "domain-events",
+          "title": "Domain events: \"something happened\""
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "slug": "cleanarch-application",
+      "title": "The Application Layer",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "use-cases",
+          "title": "Use cases: one class per job"
+        },
+        {
+          "slug": "ports",
+          "title": "Ports: interfaces for the outside world"
+        },
+        {
+          "slug": "commands-queries",
+          "title": "Commands and queries"
+        },
+        {
+          "slug": "application-dtos",
+          "title": "What goes in and what comes out"
+        },
+        {
+          "slug": "application-validation",
+          "title": "Checking the input"
+        },
+        {
+          "slug": "unit-of-work",
+          "title": "Saving once: the unit of work"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "slug": "cleanarch-infrastructure",
+      "title": "The Infrastructure Layer",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "ef-repository",
+          "title": "A repository with EF Core"
+        },
+        {
+          "slug": "entity-configuration",
+          "title": "Mapping without attributes"
+        },
+        {
+          "slug": "mapping-value-objects",
+          "title": "Storing value objects"
+        },
+        {
+          "slug": "adapters",
+          "title": "Adapters for email, clocks and other services"
+        },
+        {
+          "slug": "di-extensions",
+          "title": "One line per layer: AddInfrastructure"
+        },
+        {
+          "slug": "read-side",
+          "title": "Fast reads straight from the database"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "slug": "cleanarch-web",
+      "title": "The Web Layer",
+      "level": "intermediate",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "thin-endpoints",
+          "title": "Thin endpoints"
+        },
+        {
+          "slug": "results-to-http",
+          "title": "Turning results into HTTP answers"
+        },
+        {
+          "slug": "composition-root",
+          "title": "The composition root"
+        },
+        {
+          "slug": "endpoints-per-feature",
+          "title": "Endpoints grouped by feature"
+        },
+        {
+          "slug": "web-concerns",
+          "title": "What stays in the web layer"
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "slug": "cleanarch-real-solution",
+      "title": "A Real Solution, Tests and Trade-offs",
+      "level": "advanced",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "solution-structure",
+          "title": "One project per layer"
+        },
+        {
+          "slug": "compiler-guards",
+          "title": "Let the compiler guard the layers"
+        },
+        {
+          "slug": "testing-domain",
+          "title": "Testing the domain: no database needed"
+        },
+        {
+          "slug": "testing-use-cases",
+          "title": "Testing use cases with fakes"
+        },
+        {
+          "slug": "architecture-tests",
+          "title": "Architecture tests"
+        },
+        {
+          "slug": "vertical-slices",
+          "title": "Another way: vertical slices"
+        },
+        {
+          "slug": "choosing",
+          "title": "Choosing what fits"
+        }
+      ]
+    }
+  ],
+  "finish": {
+    "title": "The Finish Line",
+    "days": 3,
+    "items": [
+      {
+        "slug": "cleanarch-capstone",
+        "title": "Capstone project: give the hotel API clean layers"
+      },
+      {
+        "slug": "cleanarch-next-steps",
+        "title": "What to learn next"
+      }
+    ]
+  }
+}

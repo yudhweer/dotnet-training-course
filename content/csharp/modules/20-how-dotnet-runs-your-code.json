@@ -1,0 +1,282 @@
+{
+  "goals": [
+    "By the end you can describe the journey from C# source code, through IL, to machine code running on the CLR.",
+    "By the end you can explain the CTS, CLS, managed code and assemblies in simple words, as interviews often ask.",
+    "By the end you can say how modern .NET replaced older .NET Framework ideas like AppDomains, the GAC and DLL Hell."
+  ],
+  "topics": [
+    {
+      "slug": "dotnet-framework-overview",
+      "what": "\".NET\" is a whole platform, not just a language. It has a **runtime** that runs your programs (the CLR), a large **class library** of ready-made code (like `Console`, `List<T>` and `File`), **languages** (C#, F#, Visual Basic) and **tools** (the `dotnet` command, Visual Studio). The old Windows-only **.NET Framework** stops at version 4.8.1; modern, cross-platform **.NET** (5, 6 … 10) is where new work happens.",
+      "analogy": "A games console: the console itself (runtime), a library of ready-made parts (class library), and controllers you choose (languages).",
+      "code": [
+        "using System.Runtime.InteropServices;",
+        "",
+        "Console.WriteLine(RuntimeInformation.FrameworkDescription);  // .NET 10.0.1",
+        "Console.WriteLine(RuntimeInformation.OSDescription);         // your system"
+      ],
+      "codeNote": "Run it to see which .NET version and operating system your program is running on. The answer differs from computer to computer, so there's no preview.",
+      "why": "Knowing the parts of the platform helps you understand job adverts, error messages and the rest of this module."
+    },
+    {
+      "slug": "clr",
+      "what": "The **Common Language Runtime** (CLR) is the engine that runs every .NET program. It turns compiled code into instructions your processor understands (JIT compiling, next topics), manages memory with the garbage collector (Module 10), checks types are used safely, handles exceptions (Module 11) and manages threads (Module 15).",
+      "analogy": "The CLR is like a theatre's backstage crew: the audience sees the play (your program), while the crew runs the lights, scenery and safety.",
+      "why": "Most of what makes .NET safe and productive, like automatic memory cleanup and clear exceptions instead of mysterious crashes, comes from the CLR."
+    },
+    {
+      "slug": "execution-process",
+      "what": "Running a .NET program takes two steps. First, **building**: the C# compiler turns your source code into **Intermediate Language** (IL), stored in a `.dll` file. Second, **running**: the CLR loads that file, and its **JIT compiler** (\"just in time\") turns each method's IL into real machine code the first time the method is called, then runs it.",
+      "analogy": "A recipe written in a universal shorthand (IL), which each kitchen translates into its own steps (machine code) just before cooking.",
+      "code": [
+        "dotnet build                       # step 1: C# -> IL, saved in a .dll",
+        "dotnet bin/Debug/net10.0/MyApp.dll # step 2: the CLR runs the IL",
+        "dotnet run                         # both steps in one command"
+      ],
+      "lang": "shellscript",
+      "filename": "Terminal",
+      "codeNote": "Replace `MyApp` with your project's name. After `dotnet build`, look in the `bin/Debug/net10.0` folder to find your `.dll`.",
+      "why": "Understanding the two steps explains build errors versus run-time errors, and why the first call of a method can be slightly slower."
+    },
+    {
+      "slug": "intermediate-language",
+      "what": "**Intermediate Language** (IL, also called CIL or MSIL) is the simple, processor-independent instruction set that every .NET language compiles to. On Windows, **ILDASM** (included with Visual Studio's Developer Command Prompt) shows the IL inside a `.dll`, and **ILASM** turns IL text back into a `.dll`. Today most developers use the free tool **ILSpy**, which also works on Mac and Linux.",
+      "analogy": "IL is like sheet music: any orchestra (any processor) can play it, once someone reads it out.",
+      "code": [
+        "// C#:  static int Add(int a, int b) { return a + b; }",
+        "// The IL the compiler produces for it (Release build):",
+        ".method private hidebysig static int32 Add(int32 a, int32 b) cil managed",
+        "{",
+        "  ldarg.0    // push a onto the stack",
+        "  ldarg.1    // push b onto the stack",
+        "  add        // add the top two values",
+        "  ret        // return the result",
+        "}"
+      ],
+      "lang": "text",
+      "filename": "Add.il",
+      "why": "Looking at IL shows what your C# really becomes, which helps when studying performance or how features like `async` work."
+    },
+    {
+      "slug": "common-type-system",
+      "what": "The **Common Type System** (CTS) is the shared set of types that every .NET language uses. C#'s `int` is really `System.Int32`, and Visual Basic's `Integer` is the very same type, so the two languages can exchange data with no conversion. The CTS also defines the two kinds of type: **value types** and **reference types** (Module 10).",
+      "analogy": "The metric system: whether you speak Hindi or English, a kilogram is the same kilogram.",
+      "code": [
+        "int a = 5;",
+        "System.Int32 b = 5;                           // its full .NET name",
+        "Console.WriteLine(a.GetType() == b.GetType()); // True: the same type",
+        "Console.WriteLine(a.GetType());               // System.Int32",
+        "Console.WriteLine(typeof(string));            // System.String",
+        "Console.WriteLine(typeof(bool).IsValueType);  // True: a value type"
+      ],
+      "output": [
+        "True",
+        "System.Int32",
+        "System.String",
+        "True"
+      ],
+      "why": "The CTS is why a library written in one .NET language works perfectly from another."
+    },
+    {
+      "slug": "common-language-specification",
+      "what": "The **Common Language Specification** (CLS) is a set of rules, a subset of the CTS, that a library follows so **every** .NET language can use it. For example, public members shouldn't use unsigned types like `uint` (some languages don't have them), and two public names shouldn't differ only in capital letters. Adding `[assembly: CLSCompliant(true)]` makes the compiler warn you about any rule you break.",
+      "analogy": "Writing a notice in plain, simple English so that everyone in an international office can read it.",
+      "why": "If you publish a library others will use (for example on NuGet), following the CLS makes it usable from every .NET language."
+    },
+    {
+      "slug": "managed-vs-unmanaged-code",
+      "what": "**Managed code** runs under the CLR's care: memory is cleaned up automatically, types are checked, and errors become clear exceptions. All the C# you've written is managed. **Unmanaged code** runs directly on the operating system, like C or C++ programs and many Windows system files, and must manage its own memory. .NET can call unmanaged code when needed, through a feature called **P/Invoke**.",
+      "analogy": "Managed code is a guided tour with a safety team. Unmanaged code is exploring on your own: total freedom, but you clean up after yourself.",
+      "why": "It explains why C# programs rarely have memory-corruption crashes, and what changes when you talk to native libraries or hardware."
+    },
+    {
+      "slug": "assemblies-dll-and-exe",
+      "what": "An **assembly** is the unit .NET builds and runs: a file containing IL plus **metadata** (a description of every type inside, and the assembly's name, version and the other assemblies it needs). A **library** assembly is a `.dll`. In modern .NET, your app itself is also a `.dll`, and on Windows a small `.exe` launcher is created next to it, so you can double-click it.",
+      "analogy": "A shipping container: the goods (IL) plus a printed manifest saying exactly what's inside and where it came from.",
+      "code": [
+        "using System.Reflection;",
+        "",
+        "Assembly core = typeof(string).Assembly;        // where string lives",
+        "Console.WriteLine(core.GetName().Name);         // System.Private.CoreLib",
+        "Console.WriteLine(core.Location.EndsWith(\".dll\"));   // True",
+        "Assembly mine = Assembly.GetExecutingAssembly();  // your own program",
+        "Console.WriteLine(mine.GetName().Version);      // 1.0.0.0 by default"
+      ],
+      "output": [
+        "System.Private.CoreLib",
+        "True",
+        "1.0.0.0"
+      ],
+      "why": "Every NuGet package, project reference and deployment you'll ever do is about moving assemblies around."
+    },
+    {
+      "slug": "app-domain",
+      "what": "In the old .NET Framework, an **AppDomain** was an isolated compartment inside one process: you could load code into a separate AppDomain, run it safely apart, and unload it later. **Modern .NET** has just one AppDomain per process. To load and unload plugins it uses `AssemblyLoadContext`; for real isolation, it runs code in separate processes or containers.",
+      "analogy": "Separate rooms in one house, used to keep guests apart. Modern .NET gives each guest their own house instead.",
+      "why": "You'll see AppDomains in older code and interview questions. Knowing the modern replacements helps when upgrading old apps."
+    },
+    {
+      "slug": "strong-and-weak-assemblies",
+      "what": "In the .NET Framework, a **strong-named** assembly was signed with a key, giving it a unique identity (name, version, culture and public key token); a **weak** one had only a name. Strong names were required to share assemblies through the GAC. **Modern .NET** doesn't rely on strong names for identity or security; NuGet package names and version numbers do that job.",
+      "analogy": "A passport (strong name) compared with just a name badge (weak name). Modern .NET checks your ticket number (package version) instead.",
+      "why": "You may still need to strong-name a library so old .NET Framework apps can use it. Otherwise, it's history worth recognising."
+    },
+    {
+      "slug": "gac",
+      "what": "The **Global Assembly Cache** (GAC) was a shared, machine-wide folder in the .NET Framework where strong-named assemblies were installed (with `gacutil -i MyLibrary.dll`) so many apps could share them. **Modern .NET** has no GAC: each app carries its own dependencies, restored from NuGet into its own folder, and the .NET runtime itself is installed as a shared framework.",
+      "analogy": "A shared office printer everyone depended on, replaced by each team having its own.",
+      "why": "Knowing the GAC explains how old Windows servers were set up, and why modern deployment is simply \"copy the app's folder\"."
+    },
+    {
+      "slug": "dll-hell",
+      "what": "**DLL Hell** happened when installing one app replaced a shared DLL with a different version, and other apps that needed the old version broke. The .NET Framework eased it with strong names and side-by-side versions in the GAC. **Modern .NET** solves it fully: every app keeps its own copy of each dependency at the exact version it was tested with, so apps can't break each other.",
+      "analogy": "One family changing the shared fridge's shelves and ruining the neighbours' food, until everyone gets their own fridge.",
+      "why": "DLL Hell is a classic interview question, and the reason modern .NET apps are so easy to deploy side by side."
+    }
+  ],
+  "practice": {
+    "title": "Peek inside your own program",
+    "task": "Use what you've learned to look inside your own assembly while it runs. Write a small `Calculator` class, then use reflection to print your program's version, the calculator's type name and its methods. Finally, print the CTS names behind some C# types.",
+    "steps": [
+      "Create a console app with a `Calculator` class that has two public methods, `Add` and `Multiply`.",
+      "Use `Assembly.GetExecutingAssembly()` to print your program's version.",
+      "Find the `Calculator` type with `typeof(Calculator)`, and print its name and the methods it declares itself.",
+      "Print the full CTS names of `int`, `string` and `decimal` with `typeof(...).FullName`.",
+      "Bonus: run `dotnet build`, find your `.dll` in `bin/Debug`, and open it in ILSpy to see the IL of `Add`."
+    ],
+    "expected": [
+      "Version: 1.0.0.0",
+      "Type: Calculator",
+      "  Method: Add",
+      "  Method: Multiply",
+      "int is really System.Int32",
+      "string is really System.String",
+      "decimal is really System.Decimal"
+    ],
+    "hint": "`type.GetMethods()` also returns methods inherited from `object`, like `ToString`. Pass `BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly` to get only the class's own public methods (`|` combines the options).",
+    "solution": [
+      "// Peek inside your own program",
+      "using System.Reflection;",
+      "",
+      "Assembly me = Assembly.GetExecutingAssembly();",
+      "Console.WriteLine($\"Version: {me.GetName().Version}\");",
+      "",
+      "Type calc = typeof(Calculator);",
+      "Console.WriteLine($\"Type: {calc.Name}\");",
+      "var flags = BindingFlags.Public | BindingFlags.Instance",
+      "          | BindingFlags.DeclaredOnly;",
+      "foreach (MethodInfo method in calc.GetMethods(flags))",
+      "    Console.WriteLine($\"  Method: {method.Name}\");",
+      "",
+      "Console.WriteLine($\"int is really {typeof(int).FullName}\");",
+      "Console.WriteLine($\"string is really {typeof(string).FullName}\");",
+      "Console.WriteLine($\"decimal is really {typeof(decimal).FullName}\");",
+      "",
+      "class Calculator",
+      "{",
+      "    public int Add(int a, int b) { return a + b; }",
+      "    public int Multiply(int a, int b) { return a * b; }",
+      "}"
+    ],
+    "output": [
+      "Version: 1.0.0.0",
+      "Type: Calculator",
+      "  Method: Add",
+      "  Method: Multiply",
+      "int is really System.Int32",
+      "string is really System.String",
+      "decimal is really System.Decimal"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the CLR, and what does it do?",
+      "a": "The Common Language Runtime is the engine that runs .NET programs. It JIT-compiles IL into machine code, manages memory with the garbage collector, enforces type safety, handles exceptions and manages threads.",
+      "interview": true
+    },
+    {
+      "q": "Explain how a C# program goes from source code to running.",
+      "a": "The C# compiler turns the source code into Intermediate Language (IL), stored in an assembly (a `.dll`). When the program runs, the CLR loads the assembly, and the JIT compiler turns each method's IL into machine code for the current processor the first time it's called. Then that machine code runs.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between managed and unmanaged code?",
+      "a": "Managed code runs under the CLR, which handles memory, type safety and exceptions; all normal C# is managed. Unmanaged code, like C and C++ or native Windows libraries, runs directly on the operating system and must manage its own memory. .NET can call it through P/Invoke.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does the CLR (Common Language Runtime) do?",
+      "options": [
+        "It runs your built program: it turns IL into machine code (JIT), manages memory with the garbage collector, and handles exceptions",
+        "It writes C# code for you",
+        "It's the code editor",
+        "It's the store where NuGet packages live"
+      ],
+      "answer": 0,
+      "why": "The CLR is the engine of .NET. Your program never talks to the processor directly; the CLR runs it and looks after it.",
+      "topic": "clr"
+    },
+    {
+      "q": "When you build a C# project, what's inside the DLL or EXE?",
+      "options": [
+        "Intermediate Language (IL), which the CLR turns into machine code while the program runs",
+        "Your C# source code, as text",
+        "Finished machine code for one kind of processor",
+        "A copy of the .NET SDK"
+      ],
+      "answer": 0,
+      "why": "C# is compiled in two steps: to IL when you build, and from IL to machine code by the JIT when it runs. That's how one DLL works on different computers.",
+      "topic": "execution-process"
+    },
+    {
+      "q": "What is managed code?",
+      "options": [
+        "Code that runs under the CLR, which looks after its memory and safety",
+        "Code written by a manager",
+        "Code that has comments",
+        "Code that runs without an operating system"
+      ],
+      "answer": 0,
+      "why": "All your C# is managed code. Unmanaged code, like C++ or Windows' own DLLs, runs directly on the machine and must clean up after itself.",
+      "topic": "managed-vs-unmanaged-code"
+    },
+    {
+      "q": "Why can a C# `int` and a VB.NET `Integer` work together?",
+      "options": [
+        "Both are the same Common Type System type: `System.Int32`",
+        "VB.NET turns all numbers into text first",
+        "They can't: .NET languages can't share code",
+        "C# copies VB.NET's types when it builds"
+      ],
+      "answer": 0,
+      "why": "The CTS is the shared list of types for every .NET language. Each language has its own keyword, but underneath it's the same type.",
+      "topic": "common-type-system"
+    },
+    {
+      "q": "In modern .NET, what replaced the GAC (Global Assembly Cache) for sharing libraries?",
+      "options": [
+        "NuGet packages: each app keeps its own copy of the exact versions it needs",
+        "Copying DLLs into the Windows folder",
+        "App domains",
+        "Strong-named assemblies"
+      ],
+      "answer": 0,
+      "why": "Modern .NET has no GAC. Each app's dependencies are restored from NuGet into its own folder, so one app can't break another.",
+      "topic": "gac"
+    },
+    {
+      "q": "What was DLL Hell?",
+      "options": [
+        "Installing one program replaced a shared DLL with a different version and broke other programs that needed the old one",
+        "A virus that deleted DLL files",
+        "A program with too many DLLs to load",
+        "A DLL that couldn't be opened in Notepad"
+      ],
+      "answer": 0,
+      "why": "Everyone shared one copy of each DLL, so one update could break other apps. Versioned assemblies, and now app-local NuGet packages, solved it.",
+      "topic": "dll-hell"
+    }
+  ]
+}

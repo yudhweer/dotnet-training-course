@@ -1,0 +1,438 @@
+{
+  "goals": [
+    "By the end you can write shorter code with out variables, discards, tuples and deconstruction.",
+    "By the end you can use pattern matching in `is` checks and `switch` statements.",
+    "By the end you can use expression-bodied members, throw expressions, local functions and ref returns, and recognise async Main."
+  ],
+  "topics": [
+    {
+      "slug": "csharp-7-overview",
+      "what": "C# 7 (versions 7.0 to 7.3) was a big \"less typing, clearer code\" update. It brought out variables, tuples, pattern matching, digit separators, local functions, more places to use `=>`, throw expressions, and `async Main`. You'll find these features in almost every modern C# project, and this module covers each one.",
+      "analogy": "A kitchen upgrade: the same cooking, but with better knives and a dishwasher, so everything takes less effort.",
+      "code": [
+        "if (int.TryParse(\"42\", out int number))   // out variable",
+        "    Console.WriteLine(number);",
+        "var (low, high) = (1_000, 9_999);        // tuple + digit separators",
+        "Console.WriteLine($\"{low} to {high}\");"
+      ],
+      "output": [
+        "42",
+        "1000 to 9999"
+      ],
+      "why": "Reading modern code (and passing interviews) means knowing these features, even though you've already used a few without noticing."
+    },
+    {
+      "slug": "out-variables",
+      "what": "Before C# 7, you had to declare a variable on its own line before passing it as `out`. Now you can declare it **right in the call**: `int.TryParse(text, out int age)`. If you don't need the value at all, write `out _`; the `_` is called a **discard**, and means \"ignore this\".",
+      "analogy": "Filling in the box for your answer right on the question sheet, instead of on a separate page first.",
+      "code": [
+        "string text = \"25\";",
+        "if (int.TryParse(text, out int age))         // declared right here",
+        "    Console.WriteLine($\"Next year: {age + 1}\");",
+        "bool isNumber = int.TryParse(\"abc\", out _);  // _ : don't need it",
+        "Console.WriteLine(isNumber);"
+      ],
+      "output": [
+        "Next year: 26",
+        "False"
+      ],
+      "why": "`TryParse` and `TryGetValue` are everywhere, and inline `out` makes every one of them a line shorter and clearer."
+    },
+    {
+      "slug": "pattern-matching",
+      "what": "**Pattern matching** checks a value's shape and pulls out what you need in one step. `obj is int n` checks whether `obj` is an `int` and, if so, names it `n` (you saw this in Module 8). In a `switch`, `case` can test the **type**, and `when` adds an extra condition.",
+      "analogy": "A post-room sorter: letters in one tray, parcels in another, and heavy parcels over 5 kg in a third.",
+      "code": [
+        "object[] items = [42, \"hello\", 3.5, true];",
+        "foreach (object item in items)",
+        "{",
+        "    switch (item)",
+        "    {",
+        "        case int n when n > 10: Console.WriteLine($\"Big number {n}\"); break;",
+        "        case string s: Console.WriteLine($\"Text: {s}\"); break;",
+        "        case double d: Console.WriteLine($\"Decimal {d}\"); break;",
+        "        default: Console.WriteLine($\"Something else: {item}\"); break;",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Big number 42",
+        "Text: hello",
+        "Decimal 3.5",
+        "Something else: True"
+      ],
+      "codeNote": "C# 8 and later made patterns even more powerful (Module 22).",
+      "why": "Pattern matching replaces long chains of `if`, type checks and casts with short, readable code."
+    },
+    {
+      "slug": "digit-separators",
+      "what": "You can put underscores inside number literals to group digits: `1_000_000` is easier to read than `1000000`. The underscores are only for people; the number itself doesn't change. C# 7 also added **binary literals**, written with `0b`, like `0b1010` for 10.",
+      "analogy": "The commas in \"1,000,000\" on a bank statement: they don't change the amount, they just make it readable.",
+      "code": [
+        "int population = 1_400_000_000;    // far easier to read",
+        "long toMoonKm = 384_400;",
+        "int flags = 0b0000_1010;           // binary literal: 10",
+        "Console.WriteLine(population);     // printed without underscores",
+        "Console.WriteLine(toMoonKm + flags);"
+      ],
+      "output": [
+        "1400000000",
+        "384410"
+      ],
+      "why": "Big numbers like prices, limits and sizes are easy to misread. Separators prevent costly mistakes, like an extra zero."
+    },
+    {
+      "slug": "tuples",
+      "what": "A **tuple** groups a few values together without writing a class: `(\"Asha\", 20)`. You can name the parts, like `(string Name, int Age)`, and read them as `.Name` and `.Age`. Tuples are perfect for returning **several values** from one method.",
+      "analogy": "A meal combo: burger, fries and a drink handed over together on one tray, with no need for a special box.",
+      "code": [
+        "var stats = GetStats([4, 8, 15, 16]);",
+        "Console.WriteLine($\"Min {stats.Min}, max {stats.Max}, avg {stats.Average}\");",
+        "",
+        "(int Min, int Max, double Average) GetStats(int[] numbers)   // 3 values",
+        "{",
+        "    return (numbers.Min(), numbers.Max(), numbers.Average());",
+        "}"
+      ],
+      "output": [
+        "Min 4, max 16, avg 10.75"
+      ],
+      "why": "Before tuples, returning two or three values meant `out` parameters or a throw-away class. Tuples make it one clean line."
+    },
+    {
+      "slug": "deconstructing-tuples",
+      "what": "**Deconstruction** splits a tuple straight into separate variables: `var (name, age) = person;`. Use `_` for parts you don't need. It also gives you a one-line swap. Your own classes can be deconstructed too, by adding a `Deconstruct` method with `out` parameters.",
+      "analogy": "Unpacking that meal combo tray: burger here, fries there, drink over there.",
+      "code": [
+        "var (name, age) = (\"Asha\", 20);       // split into two variables",
+        "Console.WriteLine($\"{name} is {age}\");",
+        "int x = 1, y = 2;",
+        "(x, y) = (y, x);                       // swap in one line",
+        "Console.WriteLine($\"x = {x}, y = {y}\");",
+        "var (px, _) = new Point(3, 4);          // uses Deconstruct; _ ignores y",
+        "Console.WriteLine(px);",
+        "",
+        "class Point",
+        "{",
+        "    public int X, Y;",
+        "    public Point(int x, int y) { X = x; Y = y; }",
+        "    public void Deconstruct(out int x, out int y) { x = X; y = Y; }",
+        "}"
+      ],
+      "output": [
+        "Asha is 20",
+        "x = 2, y = 1",
+        "3"
+      ],
+      "why": "Deconstruction makes code that works with tuples, dictionary pairs and small data classes much tidier."
+    },
+    {
+      "slug": "local-functions",
+      "what": "A **local function** is a function declared **inside** another method, usable only there. Surprise: you've been writing them since Module 4. The functions at the bottom of `Program.cs` are local functions of the hidden main method! Inside a class, use them for small helpers that only one method needs.",
+      "analogy": "A sticky note of instructions kept inside one recipe card, because no other recipe needs it.",
+      "code": [
+        "Console.WriteLine(Bill.Total([120, 80, 45]));",
+        "",
+        "static class Bill",
+        "{",
+        "    public static decimal Total(decimal[] prices)",
+        "    {",
+        "        decimal sum = 0;",
+        "        foreach (decimal p in prices) sum += WithTax(p);",
+        "        return sum;",
+        "",
+        "        decimal WithTax(decimal price) { return price * 1.18m; }  // local",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "289.10"
+      ],
+      "why": "Local functions keep helpers right next to the only code that uses them, so classes stay tidy."
+    },
+    {
+      "slug": "ref-returns-and-ref-locals",
+      "what": "Normally a method returns a **copy** of a value. With `ref` returns, a method can return a **reference to the variable itself**, such as one slot in an array. Store it in a `ref` local, and changing that local changes the original slot. It's a specialist tool for performance-critical code.",
+      "analogy": "Being given the actual key to locker 7, rather than a photo of what's inside it.",
+      "code": [
+        "int[] scores = [50, 70, 90];",
+        "ref int best = ref Highest(scores);    // a reference to the slot",
+        "best = 100;                            // changes the array itself!",
+        "Console.WriteLine(string.Join(\", \", scores));",
+        "",
+        "ref int Highest(int[] numbers)",
+        "{",
+        "    int index = 0;",
+        "    for (int i = 1; i < numbers.Length; i++)",
+        "        if (numbers[i] > numbers[index]) index = i;",
+        "    return ref numbers[index];         // return the slot, not a copy",
+        "}"
+      ],
+      "output": [
+        "50, 70, 100"
+      ],
+      "why": "Games, graphics and high-speed libraries use `ref` returns to change large data in place without copying it."
+    },
+    {
+      "slug": "generalized-async-return-types",
+      "what": "Before C# 7, an `async` method could only return `void`, `Task` or `Task<T>`. C# 7 allowed **any** task-like type, as long as it follows certain rules. That change is what made `ValueTask<T>` possible, the lighter task type you met in Module 17.",
+      "analogy": "A delivery service that used to accept only its own boxes, and now accepts any box that meets the size rules.",
+      "code": [
+        "Console.WriteLine(await GetCountAsync());   // 7",
+        "",
+        "async ValueTask<int> GetCountAsync()      // not a Task: allowed since C# 7",
+        "{",
+        "    await Task.Delay(50);",
+        "    return 7;",
+        "}"
+      ],
+      "output": [
+        "7"
+      ],
+      "why": "You'll mostly use `Task`, but this is why `ValueTask` works with `async` and `await`, and why interviews ask about it."
+    },
+    {
+      "slug": "expression-bodied-members",
+      "what": "When a member's body is a single expression, you can write it after `=>` instead of using `{ return ...; }`. C# 6 allowed this for methods and read-only properties; C# 7 added constructors, property setters and finalizers. It's the same `=>` arrow as in lambdas (Module 12).",
+      "analogy": "Writing \"Tea, 2 sugars\" on the order slip instead of a full sentence.",
+      "code": [
+        "var c = new Circle(2);",
+        "Console.WriteLine(c.Area);",
+        "Console.WriteLine(c.Describe());",
+        "",
+        "class Circle",
+        "{",
+        "    private double radius;",
+        "    // a constructor, a property and a method, each on one line:",
+        "    public Circle(double r) => radius = r;",
+        "    public double Area => Math.Round(Math.PI * radius * radius, 2);",
+        "    public string Describe() => $\"Circle with radius {radius}\";",
+        "}"
+      ],
+      "output": [
+        "12.57",
+        "Circle with radius 2"
+      ],
+      "codeNote": "`Math.Round(value, 2)` rounds to two decimal places.",
+      "why": "Short members become one readable line each. You'll see this style in nearly every modern C# codebase."
+    },
+    {
+      "slug": "throw-expressions",
+      "what": "Before C# 7, `throw` had to be a statement of its own. Now it can also sit **inside an expression**: after `=>`, in the `??` operator, or in a conditional `condition ? a : b` (\"`a` if the condition is true, otherwise `b`\"). Checks and their errors fit on one line.",
+      "analogy": "A bouncer who checks your ID as part of handing over your ticket, instead of at a separate desk.",
+      "code": [
+        "Console.WriteLine(Divide(10, 2));",
+        "try { Divide(1, 0); }",
+        "catch (ArgumentException ex) { Console.WriteLine(ex.Message); }",
+        "",
+        "int Divide(int a, int b) =>",
+        "    b != 0 ? a / b : throw new ArgumentException(\"Can't divide by zero\");"
+      ],
+      "output": [
+        "5",
+        "Can't divide by zero"
+      ],
+      "why": "Guarding against bad input is constant work. Throw expressions keep those guards short without hiding them."
+    },
+    {
+      "slug": "async-main",
+      "what": "In the classic program style, `Main` is the method where a program starts. Since C# 7.1, it can be `static async Task Main()`, so you can `await` right from the start. With top-level statements (Module 2), this happens automatically, which is why you could write `await` directly in `Program.cs` in Module 17.",
+      "analogy": "Being allowed to wait for the kettle right from the moment you walk into the kitchen.",
+      "code": [
+        "class Program",
+        "{",
+        "    static async Task Main()             // classic style, made async",
+        "    {",
+        "        Console.WriteLine(\"Starting...\");",
+        "        await Task.Delay(100);",
+        "        Console.WriteLine(\"Finished\");",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Starting...",
+        "Finished"
+      ],
+      "why": "Older projects and many tutorials use the classic `Main`. Knowing it can be `async` lets you modernise them easily."
+    }
+  ],
+  "practice": {
+    "title": "Receipt with C# 7 features",
+    "task": "Read shopping lines like `\"Pen,20,3\"` (name, price, quantity), skipping any line with a bad number. Work out the subtotal, 5% tax and total with a method that returns a tuple, deconstruct it, and print a thank-you message that depends on the total, chosen with pattern matching.",
+    "steps": [
+      "Loop through the lines, `Split(',')` each one, and use `TryParse` with **out variables** to read the price and quantity. Skip bad lines with a message.",
+      "Store good items in a `List<(string Name, decimal Price, int Qty)>`, a list of **tuples**.",
+      "Write `Totals(...)`, which returns `(decimal Subtotal, decimal Tax, decimal Total)`, using an **expression-bodied local function** for each line total. **Deconstruct** the result.",
+      "Write `Message(decimal total)` with a `switch` and `when` cases, using `1_000` (a **digit separator**) for the top band."
+    ],
+    "expected": [
+      "Skipped bad line: Eraser,abc,2",
+      "Subtotal 1000, tax 50.00, total 1050.00",
+      "You get 10% off next time!"
+    ],
+    "hint": "`Math.Round(subtotal * 0.05m, 2)` gives the tax rounded to two decimal places.",
+    "solution": [
+      "// Receipt with C# 7 features",
+      "string[] lines = [\"Pen,20,3\", \"Notebook,45,2\", \"Bag,850,1\", \"Eraser,abc,2\"];",
+      "var items = new List<(string Name, decimal Price, int Qty)>();",
+      "",
+      "foreach (string line in lines)",
+      "{",
+      "    string[] p = line.Split(',');",
+      "    if (decimal.TryParse(p[1], out decimal price) &&",
+      "        int.TryParse(p[2], out int qty))",
+      "        items.Add((p[0], price, qty));",
+      "    else",
+      "        Console.WriteLine($\"Skipped bad line: {line}\");",
+      "}",
+      "",
+      "var (subtotal, tax, total) = Totals(items);",
+      "Console.WriteLine($\"Subtotal {subtotal}, tax {tax}, total {total}\");",
+      "Console.WriteLine(Message(total));",
+      "",
+      "(decimal Subtotal, decimal Tax, decimal Total) Totals(",
+      "    List<(string Name, decimal Price, int Qty)> list)",
+      "{",
+      "    decimal sub = 0;",
+      "    foreach (var item in list) sub += LineTotal(item.Price, item.Qty);",
+      "    decimal t = Math.Round(sub * 0.05m, 2);",
+      "    return (sub, t, sub + t);",
+      "",
+      "    decimal LineTotal(decimal price, int qty) => price * qty;",
+      "}",
+      "",
+      "string Message(decimal amount)",
+      "{",
+      "    switch (amount)",
+      "    {",
+      "        case decimal a when a >= 1_000: return \"You get 10% off next time!\";",
+      "        case decimal a when a >= 500: return \"You get 5% off next time!\";",
+      "        default: return \"Thanks for shopping!\";",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "Skipped bad line: Eraser,abc,2",
+      "Subtotal 1000, tax 50.00, total 1050.00",
+      "You get 10% off next time!"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is a tuple, and when would you use one instead of a class?",
+      "a": "A tuple groups a few values together without declaring a type, like `(string Name, int Age)`. Use one for short-lived groupings, especially returning several values from a method. If the data is used widely, has behaviour, or needs a clear name, write a class (or a record, Module 23).",
+      "interview": true
+    },
+    {
+      "q": "What is pattern matching? Give an example.",
+      "a": "Testing a value's shape and extracting parts of it in one step. For example, `if (obj is string s) Console.WriteLine(s.Length);` checks the type and gives you a typed variable, and `case int n when n > 10:` in a `switch` matches only `int`s bigger than 10.",
+      "interview": true
+    },
+    {
+      "q": "What does `out _` mean in `int.TryParse(text, out _)`?",
+      "a": "`_` is a discard: it tells C# you don't need that out value, so no variable is created. Here you only want to know whether `text` is a valid number (the `true` or `false` result), not the number itself."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "if (int.TryParse(\"42\", out int number))",
+        "    Console.WriteLine(number + 1);"
+      ],
+      "options": [
+        "43",
+        "421",
+        "42",
+        "True"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`out int number` declares the variable right inside the call (an out variable). The text \"42\" becomes the number 42, and 42 + 1 is 43.",
+      "topic": "out-variables"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "var result = MinMax([4, 9, 1, 7]);",
+        "Console.WriteLine($\"{result.Min} {result.Max}\");",
+        "",
+        "(int Min, int Max) MinMax(int[] numbers)",
+        "{",
+        "    return (numbers.Min(), numbers.Max());",
+        "}"
+      ],
+      "options": [
+        "1 9",
+        "4 7",
+        "9 1",
+        "(1, 9)"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "A tuple lets one method return two values at once, and the names `Min` and `Max` make them easy to read.",
+      "topic": "tuples"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "object item = 42;",
+        "if (item is int n && n > 10)",
+        "    Console.WriteLine($\"Big number: {n}\");",
+        "else",
+        "    Console.WriteLine(\"Something else\");"
+      ],
+      "options": [
+        "Big number: 42",
+        "Something else",
+        "Big number: item",
+        "Big number: n"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`item is int n` checks the type and, if it matches, gives you the value as a new `int` variable `n`, ready to use.",
+      "topic": "pattern-matching"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "var (city, people) = (\"Pune\", 3_100_000);",
+        "Console.WriteLine($\"{city}: {people}\");"
+      ],
+      "options": [
+        "Pune: 3100000",
+        "Pune: 3_100_000",
+        "city: people",
+        "Pune: 3,100,000"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "The tuple is split (deconstructed) into two variables. The underscores in `3_100_000` are digit separators: they only make the number easier to read in code, and they're never printed.",
+      "topic": "deconstructing-tuples"
+    },
+    {
+      "q": "What is a local function?",
+      "options": [
+        "A function written inside another method, which only that method can use",
+        "Any function in Program.cs",
+        "A function that only works on your own computer",
+        "A function with no parameters"
+      ],
+      "answer": 0,
+      "why": "It keeps a small helper right next to the only code that needs it, without cluttering the class.",
+      "topic": "local-functions"
+    },
+    {
+      "q": "What is an expression-bodied member, like `public string FullName => $\"{First} {Last}\";`?",
+      "options": [
+        "A short member written with `=>` when its body is a single expression",
+        "A property that has no getter",
+        "A method that always throws an exception",
+        "A member that's only used in tests"
+      ],
+      "answer": 0,
+      "why": "`=>` replaces `{ return ...; }` for one-line members, which makes small methods and properties much shorter to read.",
+      "topic": "expression-bodied-members"
+    }
+  ]
+}

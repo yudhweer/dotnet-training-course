@@ -1,0 +1,408 @@
+{
+  "goals": [
+    "By the end you can explain why a growing API gets hard to change when everything lives in one place",
+    "By the end you can name the four layers and what belongs in each",
+    "By the end you can apply the dependency rule, using an interface owned by the inner layer"
+  ],
+  "topics": [
+    {
+      "slug": "big-program-cs",
+      "what": "Most APIs start with everything in the endpoints: reading the request, checking it, the business rules, saving, sending emails. That is fine for ten lines. But as the app grows, a rule like \"free delivery over 50\" ends up copied into three endpoints, and nobody can test it without starting the whole web app.",
+      "analogy": "A kitchen drawer where the cutlery, batteries, takeaway menus and tape all live together: fine at first, a nightmare to find anything later.",
+      "code": [
+        "var orders = new List<string>();",
+        "var app = WebApplication.Create(args);",
+        "",
+        "app.MapPost(\"/orders\", (OrderRequest req) =>",
+        "{",
+        "    if (req.Quantity < 1) return Results.BadRequest(\"Quantity?\");",
+        "    var total = req.Quantity * 12.50m;            // price rule",
+        "    var delivery = total >= 50 ? 0 : 4.99m;       // delivery rule",
+        "    orders.Add($\"{req.Customer}: {total + delivery}\");   // saving",
+        "    Console.WriteLine($\"Email to {req.Customer}: thanks!\"); // email",
+        "    return Results.Ok(new { total, delivery });",
+        "});",
+        "",
+        "app.Run();",
+        "",
+        "record OrderRequest(string Customer, int Quantity);"
+      ],
+      "requests": [
+        "POST http://localhost:5000/orders",
+        "Content-Type: application/json",
+        "",
+        "{ \"customer\": \"Asha\", \"quantity\": 4 }"
+      ],
+      "output": [
+        "> POST http://localhost:5000/orders",
+        "Email to Asha: thanks!",
+        "HTTP/1.1 200 OK",
+        "Content-Type: application/json; charset=utf-8",
+        "",
+        "{",
+        "  \"total\": 50.00,",
+        "  \"delivery\": 0",
+        "}"
+      ],
+      "codeNote": "It works, and for a tiny app it is the right choice. But four different jobs are mixed in one block: checking input, business rules, saving and sending email. Each one is hard to change or test on its own.",
+      "why": "Knowing what goes wrong is the reason for everything else in this course."
+    },
+    {
+      "slug": "separation-of-concerns",
+      "what": "A **concern** is one job, like \"work out the delivery cost\" or \"save the order\". **Separation of concerns** means each job lives in its own place, with a clear name. Then the delivery rule can be read, changed and tested without touching the web code or the database.",
+      "analogy": "In a restaurant, the waiter takes orders, the chef cooks and the cashier takes money. Nobody does all three at once.",
+      "code": [
+        "Console.WriteLine(Delivery.CostFor(30m));    // a small order",
+        "Console.WriteLine(Delivery.CostFor(50m));    // free from 50",
+        "",
+        "// The delivery rule, in one place, with a name",
+        "static class Delivery",
+        "{",
+        "    public const decimal FreeFrom = 50m;",
+        "    public static decimal CostFor(decimal total) =>",
+        "        total >= FreeFrom ? 0 : 4.99m;",
+        "}"
+      ],
+      "output": [
+        "4.99",
+        "0"
+      ],
+      "codeNote": "No web server, no database: just the rule. Any endpoint can call `Delivery.CostFor`, and when the free-delivery limit changes, there is exactly one line to edit.",
+      "why": "Code with one job is easy to find, easy to test and safe to change."
+    },
+    {
+      "slug": "the-layers",
+      "what": "Clean Architecture groups the code into four **layers**. **Domain**: the business rules and the things they are about (orders, money). **Application**: the jobs the app does (place an order). **Infrastructure**: talking to the outside world (EF Core, email). **Web**: endpoints that turn HTTP into calls to the application.",
+      "analogy": "A company: the rules of the business, the departments that do the work, the suppliers it uses, and the front desk that meets customers.",
+      "lang": "text",
+      "filename": "The layers",
+      "fragment": true,
+      "code": [
+        "┌──────────────────────────────────────────────┐",
+        "│ Web: endpoints, HTTP, JSON                   │",
+        "│ Infrastructure: EF Core, email, files, clock │",
+        "│   ┌──────────────────────────────────────┐   │",
+        "│   │ Application: use cases (\"jobs\")      │   │",
+        "│   │   ┌──────────────────────────────┐   │   │",
+        "│   │   │ Domain: entities and rules   │   │   │",
+        "│   │   └──────────────────────────────┘   │   │",
+        "│   └──────────────────────────────────────┘   │",
+        "└──────────────────────────────────────────────┘"
+      ],
+      "codeNote": "The inner circles are the most important and change the least. The outer circle is details: you could swap SQLite for SQL Server, or minimal APIs for controllers, without touching the inside.",
+      "why": "Every Clean Architecture solution you meet at work follows this picture, whatever the project names are."
+    },
+    {
+      "slug": "dependency-rule",
+      "what": "The one rule that makes it work: **code may only depend on layers further in**. The web layer can use the application, the application can use the domain, but the domain uses nobody. So the domain never mentions EF Core, HTTP or email, and nothing on the outside can break it.",
+      "analogy": "A house's foundation doesn't depend on the wallpaper. You can redecorate as often as you like; the foundation never notices.",
+      "code": [
+        "using Shop.Application;",
+        "",
+        "// Web: uses the application layer only",
+        "var placeOrder = new PlaceOrder();",
+        "Console.WriteLine(placeOrder.Run(\"Asha\", 30m));",
+        "",
+        "namespace Shop.Domain        // uses nothing else",
+        "{",
+        "    public record Order(string Customer, decimal Total)",
+        "    {",
+        "        public decimal Delivery => Total >= 50 ? 0 : 4.99m;",
+        "    }",
+        "}",
+        "",
+        "namespace Shop.Application   // uses the domain",
+        "{",
+        "    using Shop.Domain;",
+        "",
+        "    public class PlaceOrder",
+        "    {",
+        "        public string Run(string customer, decimal total)",
+        "        {",
+        "            var order = new Order(customer, total);",
+        "            return $\"{order.Customer} pays {order.Total + order.Delivery}\";",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Asha pays 34.99"
+      ],
+      "codeNote": "Each namespace stands for a layer, so you can see them all in one file. Look at the `using` lines: they only ever point inwards. In Module 6, each layer becomes its own project, and then the compiler enforces the rule.",
+      "why": "When the inside depends on nothing, you can test it, reuse it and change the outside freely."
+    },
+    {
+      "slug": "dependency-inversion",
+      "what": "But a use case must save orders, and saving is infrastructure. The trick is **dependency inversion**: the application layer writes an **interface** saying what it needs (`IOrderStore`), and the infrastructure layer implements it. At start-up the outer layer plugs the two together, so the arrow still points inwards.",
+      "analogy": "A wall socket is a standard the house defines. Any appliance that fits it can be plugged in, and the house never needs to know the brand.",
+      "code": [
+        "using Shop.Application;",
+        "using Shop.Infrastructure;",
+        "",
+        "// The outer layer plugs the pieces together",
+        "var placeOrder = new PlaceOrder(new ListOrderStore());",
+        "placeOrder.Run(\"Asha\", 30m);",
+        "placeOrder.Run(\"Ravi\", 60m);",
+        "",
+        "namespace Shop.Application",
+        "{",
+        "    public interface IOrderStore              // what the app needs",
+        "    {",
+        "        void Save(string customer, decimal total);",
+        "    }",
+        "",
+        "    public class PlaceOrder(IOrderStore store)",
+        "    {",
+        "        public void Run(string customer, decimal total) =>",
+        "            store.Save(customer, total);",
+        "    }",
+        "}",
+        "",
+        "namespace Shop.Infrastructure                 // how it is done",
+        "{",
+        "    using Shop.Application;",
+        "",
+        "    public class ListOrderStore : IOrderStore",
+        "    {",
+        "        private readonly List<string> _rows = [];",
+        "        public void Save(string customer, decimal total)",
+        "        {",
+        "            _rows.Add(customer);",
+        "            Console.WriteLine($\"Saved #{_rows.Count}: {customer}, {total}\");",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Saved #1: Asha, 30",
+        "Saved #2: Ravi, 60"
+      ],
+      "codeNote": "`PlaceOrder` only knows `IOrderStore`. Swapping the list for EF Core (Module 4) or a fake in a test (Module 6) means writing another class, and `PlaceOrder` doesn't change at all. This is the \"D\" in SOLID.",
+      "why": "It is what lets the inner layers use databases and email without depending on them."
+    },
+    {
+      "slug": "when-not-to",
+      "what": "Layers cost something: more files, more names, more jumping between projects. A small API with a few endpoints and simple rules is often best as one project, maybe with a few folders. Clean Architecture pays off when the rules are real, the app will live for years, and several people work on it.",
+      "analogy": "You don't hire an architect to build a garden shed. You do for a hospital.",
+      "lang": "text",
+      "filename": "Is it worth it?",
+      "fragment": true,
+      "code": [
+        "Probably not yet                     Probably yes",
+        "──────────────────────────────────   ──────────────────────────────────",
+        "a prototype or a weekend project     the app will live for years",
+        "mostly reading and saving data       real business rules (prices, stock,",
+        "  (\"CRUD\" with few rules)              bookings, permissions)",
+        "one developer, a few endpoints       a team, many features"
+      ],
+      "codeNote": "You can also start simple and move towards layers when the pain begins. The ideas in this course (rules in one place, interfaces at the edges) help even in a single project.",
+      "why": "Good developers choose the structure that fits the problem, not the most impressive one."
+    }
+  ],
+  "practice": {
+    "title": "Give the café three layers",
+    "task": "This café program has everything in one place: the loyalty rule (every 5th coffee free), the use case and the saving. Split it into three namespaces, `Cafe.Domain`, `Cafe.Application` and `Cafe.Infrastructure`, so that the dependencies point inwards. The output must stay the same.",
+    "steps": [
+      "In `Cafe.Domain`, write `Loyalty.PriceFor(int coffeeNumber)`: every 5th coffee costs 0, the others 3.",
+      "In `Cafe.Application`, write the interface `ISaleStore` with `void Save(string customer, int number, decimal price)`, and a `SellCoffee` class that takes an `ISaleStore`.",
+      "In `Cafe.Infrastructure`, write `ConsoleSaleStore`, which implements `ISaleStore` by printing the sale.",
+      "At the top, create `SellCoffee` with a `ConsoleSaleStore` and sell coffees 1 to 5 to Meera."
+    ],
+    "starter": [
+      "// Everything in one place: split it into layers",
+      "for (var n = 1; n <= 5; n++)",
+      "{",
+      "    var price = n % 5 == 0 ? 0 : 3m;        // the loyalty rule",
+      "    Console.WriteLine($\"Sold coffee {n} to Meera for {price}\"); // saving",
+      "}"
+    ],
+    "expected": [
+      "Sold coffee 1 to Meera for 3",
+      "Sold coffee 2 to Meera for 3",
+      "Sold coffee 3 to Meera for 3",
+      "Sold coffee 4 to Meera for 3",
+      "Sold coffee 5 to Meera for 0"
+    ],
+    "hint": "Copy the shape of the dependency inversion topic. `SellCoffee` needs a method like `Run(string customer, int number)` that asks `Loyalty` for the price and then calls `store.Save`. The domain namespace must not have any `using` of the other two.",
+    "solution": [
+      "using Cafe.Application;",
+      "using Cafe.Infrastructure;",
+      "",
+      "var sell = new SellCoffee(new ConsoleSaleStore());",
+      "for (var n = 1; n <= 5; n++) sell.Run(\"Meera\", n);",
+      "",
+      "namespace Cafe.Domain",
+      "{",
+      "    public static class Loyalty",
+      "    {",
+      "        public static decimal PriceFor(int coffeeNumber) =>",
+      "            coffeeNumber % 5 == 0 ? 0 : 3m;      // every 5th is free",
+      "    }",
+      "}",
+      "",
+      "namespace Cafe.Application",
+      "{",
+      "    using Cafe.Domain;",
+      "",
+      "    public interface ISaleStore",
+      "    {",
+      "        void Save(string customer, int number, decimal price);",
+      "    }",
+      "",
+      "    public class SellCoffee(ISaleStore store)",
+      "    {",
+      "        public void Run(string customer, int number) =>",
+      "            store.Save(customer, number, Loyalty.PriceFor(number));",
+      "    }",
+      "}",
+      "",
+      "namespace Cafe.Infrastructure",
+      "{",
+      "    using Cafe.Application;",
+      "",
+      "    public class ConsoleSaleStore : ISaleStore",
+      "    {",
+      "        public void Save(string customer, int number, decimal price) =>",
+      "            Console.WriteLine(",
+      "                $\"Sold coffee {number} to {customer} for {price}\");",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "Sold coffee 1 to Meera for 3",
+      "Sold coffee 2 to Meera for 3",
+      "Sold coffee 3 to Meera for 3",
+      "Sold coffee 4 to Meera for 3",
+      "Sold coffee 5 to Meera for 0"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the dependency rule in Clean Architecture?",
+      "a": "Source code may only depend on layers further in: web and infrastructure on application, application on domain, and the domain on nothing. The business rules in the middle never mention databases, frameworks or HTTP, so changing those details can't break them.",
+      "interview": true
+    },
+    {
+      "q": "The application layer needs to save data, but saving is infrastructure. How does it do that without breaking the dependency rule?",
+      "a": "With **dependency inversion**: the application layer defines an interface for what it needs (like `IOrderStore`), and the infrastructure layer implements it. The application only knows the interface. The outermost code, which knows both, creates the real class and passes it in, usually through dependency injection.",
+      "interview": true
+    },
+    {
+      "q": "Name two signs that a project does *not* need Clean Architecture yet.",
+      "a": "For example: it is a prototype or short-lived tool; it is mostly reading and saving data with few business rules; or one person builds it in a few days. Then extra layers cost more than they save. Keeping rules in named classes is still a good habit."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "Console.WriteLine(Delivery.CostFor(49.99m));",
+        "Console.WriteLine(Delivery.CostFor(50m));",
+        "",
+        "static class Delivery",
+        "{",
+        "    public static decimal CostFor(decimal total) =>",
+        "        total >= 50 ? 0 : 4.99m;",
+        "}"
+      ],
+      "options": [
+        "4.99\n0",
+        "0\n0",
+        "4.99\n4.99",
+        "0\n4.99"
+      ],
+      "answer": 0,
+      "runs": true,
+      "mono": true,
+      "why": "49.99 is under 50, so delivery costs 4.99. 50 meets the `>= 50` rule, so it is free.",
+      "topic": "separation-of-concerns"
+    },
+    {
+      "q": "Which layer is the right home for \"an order can have at most 20 items\"?",
+      "options": [
+        "Domain",
+        "Web",
+        "Infrastructure",
+        "It doesn't matter"
+      ],
+      "answer": 0,
+      "why": "It is a business rule about orders, true no matter how the order arrives or where it is saved, so it belongs in the domain.",
+      "topic": "the-layers"
+    },
+    {
+      "q": "Which of these breaks the dependency rule?",
+      "options": [
+        "A domain class that uses EF Core's DbContext",
+        "An endpoint that calls a use case",
+        "A use case that uses a domain entity",
+        "An EF Core class that implements an application interface"
+      ],
+      "answer": 0,
+      "why": "The domain is the innermost layer, so it must not depend on infrastructure like EF Core. All the other arrows point inwards.",
+      "topic": "dependency-rule"
+    },
+    {
+      "q": "In dependency inversion, which layer owns the `IOrderStore` interface?",
+      "options": [
+        "The application layer, which needs it",
+        "The infrastructure layer, which implements it",
+        "The web layer, which wires it up",
+        "A separate interfaces layer outside the others"
+      ],
+      "answer": 0,
+      "why": "The layer that *needs* the service writes the interface. Infrastructure implements it, so its arrow points inwards.",
+      "topic": "dependency-inversion"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using App;",
+        "using Infra;",
+        "",
+        "var job = new Greet(new LoudWriter());",
+        "job.Run(\"Asha\");",
+        "",
+        "namespace App",
+        "{",
+        "    public interface IWriter { void Write(string text); }",
+        "    public class Greet(IWriter writer)",
+        "    {",
+        "        public void Run(string name) => writer.Write($\"Hello {name}\");",
+        "    }",
+        "}",
+        "",
+        "namespace Infra",
+        "{",
+        "    public class LoudWriter : App.IWriter",
+        "    {",
+        "        public void Write(string text) =>",
+        "            Console.WriteLine(text.ToUpper() + \"!\");",
+        "    }",
+        "}"
+      ],
+      "options": [
+        "HELLO ASHA!",
+        "Hello Asha",
+        "Hello Asha!",
+        "It doesn't build: App can't use Infra"
+      ],
+      "answer": 0,
+      "runs": true,
+      "mono": true,
+      "why": "`Greet` only knows `IWriter`. The top-level code passes a `LoudWriter`, which upper-cases the text and adds \"!\". App never mentions Infra, so it builds fine.",
+      "topic": "dependency-inversion"
+    },
+    {
+      "q": "A two-day prototype with three endpoints that just save and list notes. What is the best structure?",
+      "options": [
+        "One project, keeping it simple",
+        "Four projects with Clean Architecture",
+        "One project per endpoint",
+        "Microservices"
+      ],
+      "answer": 0,
+      "why": "With almost no business rules and a short life, layers would add files and names without paying back. Start simple and add structure when the pain begins.",
+      "topic": "when-not-to"
+    }
+  ]
+}

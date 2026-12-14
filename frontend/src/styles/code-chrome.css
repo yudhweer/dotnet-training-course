@@ -1,0 +1,72 @@
+/* The VS Code-style frame shared by code blocks, the practice editor and the playground:
+   a dark box with a file tab on the left and small tool buttons on the right. */
+.code-wrap { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--code-border); box-shadow: var(--shadow); background: var(--code-bg); }
+
+.code-wrap .tabbar { display: flex; align-items: stretch; justify-content: space-between; gap: 8px; background: var(--code-bar); border-bottom: 1px solid #1a1a1a; min-height: 40px; }
+.code-wrap .tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  background: var(--code-bg);
+  color: #e8e8e8;
+  font-size: 13px;
+  border-top: 2px solid #8b6cff;
+  white-space: nowrap;
+}
+.code-wrap .file-icon { color: #b3a0ff; }
+.code-wrap .file-icon.cs {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #68217a;
+  color: #fff;
+}
+/* A web example's requests.http and appsettings.json tabs. */
+.code-wrap .file-icon.http,
+.code-wrap .file-icon.json { font-family: var(--mono); font-size: 10px; font-weight: 800; padding: 1px 4px; border-radius: 4px; color: #fff; }
+.code-wrap .file-icon.http { background: #1f6f8b; }
+.code-wrap .file-icon.json { background: #8a6d0b; }
+/* VS Code's "unsaved changes" dot on a tab: here it means "changed from the original". */
+.code-wrap .modified { width: 8px; height: 8px; border-radius: 50%; background: #e2c08d; }
+
+.code-wrap .tools { display: flex; align-items: center; gap: 6px; padding: 0 8px; }
+.code-wrap .tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid #3c3c3c;
+  background: #2d2d2d;
+  color: #d4d4d4;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.code-wrap .tool:hover { background: #383838; color: #fff; }
+.code-wrap .tool.ok { color: #4ec98f; border-color: #2f6b4f; }
+.code-wrap .tool.on { color: #fff; border-color: #8b6cff; background: #3a2f66; }
+.code-wrap .tool.warn { color: #ffd866; border-color: #6b5a2f; }
+.code-wrap .tool.run { background: #2b7a4b; border-color: #2b7a4b; color: #fff; }
+.code-wrap .tool.run:hover { background: #33905a; }
+.code-wrap .tool.run:disabled { opacity: 0.7; cursor: progress; }
+
+/* On narrow screens the buttons show only their icons (the label stays for screen readers). */
+@media (max-width: 720px) {
+  .code-wrap .tool .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .code-wrap .tool { padding: 0 8px; }
+}
+
+/* Several files in one editor (Program.cs + a course's shared Shop.cs): the active tab looks
+   like .tab above, the others are dimmed until you point at them. */
+.code-wrap .tabs { display: flex; min-width: 0; overflow-x: auto; }
+.code-wrap button.tab { border: 0; border-top: 2px solid #8b6cff; font: inherit; font-size: 13px; cursor: pointer; }
+.code-wrap button.tab:not(.active) { background: transparent; color: #9d9d9d; border-top-color: transparent; }
+.code-wrap button.tab:not(.active):hover { color: #e8e8e8; }
+.code-wrap .tab .lock { color: #8b8b8b; }

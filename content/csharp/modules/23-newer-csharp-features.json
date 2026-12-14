@@ -1,0 +1,279 @@
+{
+  "goals": [
+    "By the end you can model data with records, `with` copies and init-only (and required) properties.",
+    "By the end you can explain global usings and file-scoped namespaces, and why your files didn't need `using System;`.",
+    "By the end you can recognise the most useful newer features: target-typed `new`, raw strings, list patterns and primary constructors."
+  ],
+  "topics": [
+    {
+      "slug": "records",
+      "what": "A **record** is a type built for holding data. One line, `record Person(string Name, int Age);`, gives you properties, a constructor, a readable `ToString()`, and **value equality**: two records with the same data are equal, unlike classes (Module 8). Records are normally unchangeable; to \"change\" one, make a copy with `with`.",
+      "analogy": "Two printed copies of the same receipt count as the same receipt, because what matters is what's written on them.",
+      "code": [
+        "var a = new Person(\"Asha\", 20);",
+        "var b = new Person(\"Asha\", 20);",
+        "Console.WriteLine(a == b);              // True: same data = equal",
+        "Console.WriteLine(a);                   // a readable ToString, for free",
+        "var older = a with { Age = 21 };        // a copy with one change",
+        "Console.WriteLine(older.Age);",
+        "",
+        "record Person(string Name, int Age);    // the whole type in one line"
+      ],
+      "output": [
+        "True",
+        "Person { Name = Asha, Age = 20 }",
+        "21"
+      ],
+      "why": "Data passed around an app (API results, messages, settings) fits records perfectly: less code, and fewer bugs from data changing unexpectedly."
+    },
+    {
+      "slug": "init-only-properties",
+      "what": "An `init` accessor, `{ get; init; }`, lets a property be set only while the object is being created, in the constructor or an object initializer, and then locks it. Add `required` (C# 11) and the compiler makes sure the caller doesn't forget to set it. It gives you the safety of `readonly` with the convenience of `{ Name = ... }` syntax.",
+      "analogy": "Wet cement: you can write your name in it while it's being laid, but once it sets, it stays.",
+      "code": [
+        "var pen = new Product { Name = \"Pen\", Price = 20 };   // set here...",
+        "// pen.Price = 25;            // error: init-only, it's locked now",
+        "Console.WriteLine($\"{pen.Name}: {pen.Price}\");",
+        "",
+        "class Product",
+        "{",
+        "    public required string Name { get; init; }   // must be set",
+        "    public decimal Price { get; init; }",
+        "}"
+      ],
+      "output": [
+        "Pen: 20"
+      ],
+      "why": "Objects that can't be changed after creation are safer to share, especially between threads and across an app."
+    },
+    {
+      "slug": "global-using-directives",
+      "what": "A **global using**, like `global using System.Text;`, applies to **every file** in the project, so you write it once instead of at the top of each file. New projects go further with **implicit usings**: the setting `<ImplicitUsings>enable</ImplicitUsings>` in the project file adds common ones like `System`, `System.IO`, `System.Linq` and `System.Collections.Generic`. That's why you've never had to write `using System;`.",
+      "analogy": "A notice on the office entrance (\"shoes off\") instead of a separate sign on every room's door.",
+      "code": [
+        "global using System.Text;          // usually kept in GlobalUsings.cs",
+        "",
+        "var sb = new StringBuilder();      // no \"using System.Text;\" needed",
+        "sb.Append(\"Hello\").Append(\", world\");",
+        "Console.WriteLine(sb.ToString());"
+      ],
+      "output": [
+        "Hello, world"
+      ],
+      "codeNote": "`StringBuilder` builds up text efficiently, piece by piece. It lives in `System.Text`, which isn't one of the implicit usings.",
+      "why": "Big projects use the same few namespaces in hundreds of files. Global usings remove all that repetition."
+    },
+    {
+      "slug": "file-scoped-namespaces",
+      "what": "A **namespace** groups related classes under one name, like a folder: `List<T>` lives in `System.Collections.Generic`. Classic style wraps a whole file in `namespace Shop { ... }`, which adds an extra level of indentation. A **file-scoped namespace**, `namespace Shop;` at the top, applies to the whole file without braces.",
+      "analogy": "Writing your department's name once at the top of a form, instead of next to every single line.",
+      "code": [
+        "namespace Shop.Models;              // covers everything in this file",
+        "",
+        "class Product",
+        "{",
+        "    public string Name { get; set; } = \"Pen\";",
+        "}",
+        "class Program",
+        "{",
+        "    static void Main()",
+        "    {",
+        "        Console.WriteLine(typeof(Product).FullName);   // its full name",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Shop.Models.Product"
+      ],
+      "codeNote": "A file with a namespace can't also have top-level statements, so this example uses the classic `Main`. In real projects, each class sits in its own file, like `Models/Product.cs`.",
+      "why": "Every real project organises classes into namespaces, and file-scoped ones are now the standard style."
+    },
+    {
+      "slug": "latest-features-tour",
+      "what": "A few more newer features you'll see everywhere. **Target-typed `new()`**: the type is written once. **`is not null`** reads naturally. **Raw string literals** `\"\"\"...\"\"\"` need no escaping of quotes. **List patterns** like `[var first, .., var last]` match a list's shape. **Primary constructors** put a class's constructor parameters right after its name. You already know collection expressions `[1, 2, 3]` from Module 5.",
+      "analogy": "The small comfort features in a newer car model: none is essential, but together they make every drive easier.",
+      "code": [
+        "List<string> names = [\"Asha\", \"Ravi\", \"Meena\"];   // collection expression",
+        "Point p = new(3, 4);                     // target-typed new",
+        "if (p is not null) Console.WriteLine(p); // a \"not\" pattern",
+        "string json = \"\"\"{\"name\": \"Asha\"}\"\"\";     // raw string: no escaping",
+        "Console.WriteLine(json);",
+        "if (names is [var first, .., var last])  // list pattern",
+        "    Console.WriteLine($\"{first} ... {last}\");",
+        "Console.WriteLine(new Greeter(\"Hi\").Greet(\"Ravi\"));",
+        "",
+        "record Point(int X, int Y);",
+        "class Greeter(string greeting)           // primary constructor",
+        "{",
+        "    public string Greet(string name) => $\"{greeting}, {name}!\";",
+        "}"
+      ],
+      "output": [
+        "Point { X = 3, Y = 4 }",
+        "{\"name\": \"Asha\"}",
+        "Asha ... Meena",
+        "Hi, Ravi!"
+      ],
+      "codeNote": "C# keeps improving every year with each .NET release. For example, C# 14 (.NET 10) adds the `field` keyword for properties, and extension members.",
+      "why": "Modern codebases and samples use these features constantly. Knowing them makes reading new code much faster."
+    }
+  ],
+  "practice": {
+    "title": "Library catalogue with modern C#",
+    "task": "Store a small library catalogue as records. One book has the wrong year, so fix it with a `with` copy. One book was entered twice, so remove duplicates using records' value equality. Label each book by age with a switch expression, and create a library member whose details must be set once and can't change.",
+    "steps": [
+      "Declare `record Book(string Title, string Author, int Year);` and fill a `List<Book>` using target-typed `new(...)`.",
+      "Replace the book with the wrong year with `books[2] with { Year = 2021 }`, and print the fixed record.",
+      "Use LINQ `Distinct()` to remove the duplicate (it works because records compare by value), then print each book with its age label: before 1950 is \"Classic\", before 2000 is \"Modern\", otherwise \"Recent\".",
+      "Create a `Member` class with `required` init-only `Name` and `CardNumber`, and print one member."
+    ],
+    "expected": [
+      "Fixed: Book { Title = Code Garden, Author = S. Iyer, Year = 2021 }",
+      "Unique books: 3",
+      "River Song (1948): Classic",
+      "City Lights (1995): Modern",
+      "Code Garden (2021): Recent",
+      "Member: Asha, card 1001"
+    ],
+    "hint": "Relational patterns like `< 1950 => \"Classic\"` work directly in a switch expression on the year.",
+    "solution": [
+      "// Library catalogue with modern C#",
+      "List<Book> books =",
+      "[",
+      "    new(\"River Song\", \"A. Rao\", 1948),",
+      "    new(\"City Lights\", \"M. Khan\", 1995),",
+      "    new(\"Code Garden\", \"S. Iyer\", 2012),     // wrong year!",
+      "    new(\"City Lights\", \"M. Khan\", 1995)      // entered twice",
+      "];",
+      "",
+      "books[2] = books[2] with { Year = 2021 };      // a fixed copy",
+      "Console.WriteLine($\"Fixed: {books[2]}\");",
+      "",
+      "var unique = books.Distinct().ToList();       // equal data = same book",
+      "Console.WriteLine($\"Unique books: {unique.Count}\");",
+      "foreach (Book b in unique)",
+      "    Console.WriteLine($\"{b.Title} ({b.Year}): {Label(b.Year)}\");",
+      "",
+      "var member = new Member { Name = \"Asha\", CardNumber = 1001 };",
+      "Console.WriteLine($\"Member: {member.Name}, card {member.CardNumber}\");",
+      "",
+      "string Label(int year) => year switch",
+      "{",
+      "    < 1950 => \"Classic\",",
+      "    < 2000 => \"Modern\",",
+      "    _ => \"Recent\"",
+      "};",
+      "",
+      "record Book(string Title, string Author, int Year);",
+      "",
+      "class Member",
+      "{",
+      "    public required string Name { get; init; }",
+      "    public required int CardNumber { get; init; }",
+      "}"
+    ],
+    "output": [
+      "Fixed: Book { Title = Code Garden, Author = S. Iyer, Year = 2021 }",
+      "Unique books: 3",
+      "River Song (1948): Classic",
+      "City Lights (1995): Modern",
+      "Code Garden (2021): Recent",
+      "Member: Asha, card 1001"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between a record and a class?",
+      "a": "A record is designed for data: it has value equality (two records with the same data are equal), a built-in readable `ToString()`, short positional syntax, and `with` copies, and it's normally unchangeable. A class uses reference equality (equal only if it's the same object) and is the better fit for objects with identity and behaviour, like services.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between `set`, `init` and `readonly`?",
+      "a": "`set` allows changes at any time. `init` allows setting only while the object is created, in the constructor or an object initializer, then locks it. `readonly` is for fields, which can be set only in their declaration or the constructor. `init` gives `readonly`-style safety while still allowing `new X { Prop = ... }` syntax.",
+      "interview": true
+    },
+    {
+      "q": "Why don't you need to write `using System;` at the top of your files in a new project?",
+      "a": "New projects turn on implicit usings (`<ImplicitUsings>enable</ImplicitUsings>` in the `.csproj` file), which automatically adds global usings for common namespaces like `System`, `System.IO`, `System.Linq` and `System.Collections.Generic` to every file."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "var a = new Point(1, 2);",
+        "var b = new Point(1, 2);",
+        "Console.WriteLine(a == b);",
+        "Console.WriteLine(a);",
+        "",
+        "record Point(int X, int Y);"
+      ],
+      "options": [
+        "True\nPoint { X = 1, Y = 2 }",
+        "False\nPoint",
+        "True\nPoint",
+        "False\nPoint { X = 1, Y = 2 }"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Records compare by their values, not by reference, so two points with the same X and Y are equal. They also come with a readable `ToString()`.",
+      "topic": "records"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "var original = new Book(\"C# Basics\", 250);",
+        "var copy = original with { Price = 199 };",
+        "Console.WriteLine($\"{original.Price} {copy.Price}\");",
+        "",
+        "record Book(string Title, decimal Price);"
+      ],
+      "options": [
+        "250 199",
+        "199 199",
+        "250 250",
+        "199 250"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`with` makes a copy with some values changed. The original record isn't changed at all.",
+      "topic": "records"
+    },
+    {
+      "q": "What does `init` in `public string Name { get; init; }` allow?",
+      "options": [
+        "Setting `Name` only while the object is being created (in the constructor or an object initializer); after that it's locked",
+        "Setting `Name` at any time",
+        "Never setting `Name` at all",
+        "Setting `Name` only from methods inside the class"
+      ],
+      "answer": 0,
+      "why": "It gives you the safety of `readonly` with the convenience of `new Product { Name = \"Pen\" }`.",
+      "topic": "init-only-properties"
+    },
+    {
+      "q": "What does `global using System.Text;` do?",
+      "options": [
+        "It adds that `using` to every file in the project, so you don't have to repeat it",
+        "It makes System.Text available on every computer",
+        "It downloads a NuGet package",
+        "It imports every namespace at once"
+      ],
+      "answer": 0,
+      "why": "Write it once (often in a file like `GlobalUsings.cs`) and every file in the project can use `System.Text`. Implicit usings work the same way for the most common namespaces.",
+      "topic": "global-using-directives"
+    },
+    {
+      "q": "What's the benefit of a file-scoped namespace (`namespace Shop;`)?",
+      "options": [
+        "The whole file is in that namespace without an extra pair of braces, so everything is indented one level less",
+        "It makes the namespace private to that file",
+        "It lets one file hold several namespaces",
+        "It makes the program run faster"
+      ],
+      "answer": 0,
+      "why": "Most files only have one namespace, so the braces and extra indentation were just noise.",
+      "topic": "file-scoped-namespaces"
+    }
+  ]
+}

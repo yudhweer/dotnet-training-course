@@ -1,0 +1,338 @@
+{
+  "goals": [
+    "By the end you can catch errors with `try` / `catch` / `finally` so your program doesn't crash.",
+    "By the end you can create and throw your own exceptions, and keep the original cause with an inner exception.",
+    "By the end you can spot the common mistakes people make with exceptions, and avoid them."
+  ],
+  "topics": [
+    {
+      "slug": "exception-handling",
+      "what": "An **exception** is an error that happens while the program runs, like turning \"twenty\" into a number. If nothing handles it, the program crashes. Put risky code in a `try` block, and a `catch` block handles the error if it happens. The program then carries on after the `catch` instead of stopping.",
+      "analogy": "A trapeze artist's safety net: if they slip, the net catches them and the show goes on.",
+      "code": [
+        "try",
+        "{",
+        "    int age = int.Parse(\"twenty\");     // can't turn this into a number",
+        "    Console.WriteLine(age);            // skipped: the error jumped out",
+        "}",
+        "catch (FormatException ex)            // catches this kind of error",
+        "{",
+        "    Console.WriteLine($\"Oops: {ex.Message}\");",
+        "}",
+        "Console.WriteLine(\"The program carries on\");"
+      ],
+      "output": [
+        "Oops: The input string 'twenty' was not in a correct format.",
+        "The program carries on"
+      ],
+      "codeNote": "`ex` is the exception object. Its `Message` property explains what went wrong.",
+      "why": "Real programs meet bad input, missing files and lost connections every day. Handling exceptions keeps them running and friendly."
+    },
+    {
+      "slug": "multiple-catch-blocks",
+      "what": "One `try` can have several `catch` blocks, one for each kind of error, so each problem gets its own response. C# checks them from top to bottom and uses the first one that matches. Put the most specific errors first and the general `Exception` (which matches everything) last.",
+      "analogy": "A hospital: a broken arm goes to the bone doctor, a fever to the general doctor, and anything else to the front desk.",
+      "code": [
+        "string[] inputs = [\"10\", \"0\", \"ten\"];",
+        "foreach (string text in inputs)",
+        "{",
+        "    try { Console.WriteLine(100 / int.Parse(text)); }",
+        "    catch (DivideByZeroException) { Console.WriteLine(\"No dividing by 0\"); }",
+        "    catch (FormatException) { Console.WriteLine($\"Not a number: {text}\"); }",
+        "    catch (Exception) { Console.WriteLine(\"Something else went wrong\"); }",
+        "}"
+      ],
+      "output": [
+        "10",
+        "No dividing by 0",
+        "Not a number: ten"
+      ],
+      "why": "Different problems need different responses: ask the user again for a typo, but log and alert someone for a lost database."
+    },
+    {
+      "slug": "finally-block",
+      "what": "A `finally` block runs **always**, whether the `try` worked, an error was caught, or even when the code leaves early. It's the place for clean-up work that must happen no matter what, like closing a file. (The `using` statement from Module 10 is a `try` / `finally` behind the scenes.)",
+      "analogy": "Whatever happens at a party, the last person out switches off the lights.",
+      "code": [
+        "try",
+        "{",
+        "    Console.WriteLine(\"Opening file\");",
+        "    int[] data = [1, 2, 3];",
+        "    Console.WriteLine(data[5]);          // error: there's no item 5",
+        "}",
+        "catch (IndexOutOfRangeException) { Console.WriteLine(\"No such item\"); }",
+        "finally",
+        "{",
+        "    Console.WriteLine(\"Closing file\");   // runs no matter what",
+        "}"
+      ],
+      "output": [
+        "Opening file",
+        "No such item",
+        "Closing file"
+      ],
+      "why": "`finally` guarantees that resources are released and that half-finished work is tidied up, even when something fails."
+    },
+    {
+      "slug": "custom-exceptions",
+      "what": "You can raise an exception yourself with `throw`, when your code finds a problem it can't sensibly continue from. A **custom exception** is your own error type: a class that inherits from `Exception`, named after the problem and ending in `Exception`. Callers can then catch exactly that problem.",
+      "analogy": "A shop with its own sign, \"Sorry, out of stock\", which is far clearer than a general \"Something went wrong\".",
+      "code": [
+        "var account = new Account(500);",
+        "try { account.Withdraw(800); }",
+        "catch (InsufficientFundsException ex) { Console.WriteLine(ex.Message); }",
+        "",
+        "class InsufficientFundsException : Exception",
+        "{",
+        "    public InsufficientFundsException(string msg) : base(msg) { }",
+        "}",
+        "class Account",
+        "{",
+        "    private decimal balance;",
+        "    public Account(decimal start) { balance = start; }",
+        "    public void Withdraw(decimal amount)",
+        "    {",
+        "        if (amount > balance)",
+        "            throw new InsufficientFundsException(",
+        "                $\"Need {amount}, have {balance}\");",
+        "        balance -= amount;",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Need 800, have 500"
+      ],
+      "why": "A named error like `InsufficientFundsException` says exactly what broke a business rule, so the right code can handle it."
+    },
+    {
+      "slug": "inner-exception",
+      "what": "Sometimes you catch a low-level error and throw a clearer, higher-level one instead. Pass the original exception into the new one, and it's kept in the new one's `InnerException` property. That way the friendly message is on top, and the real cause isn't lost.",
+      "analogy": "A complaint passed up to a manager, with the customer's original letter stapled to the back.",
+      "code": [
+        "try { LoadSettings(); }",
+        "catch (Exception ex)",
+        "{",
+        "    Console.WriteLine(ex.Message);                 // the friendly message",
+        "    if (ex.InnerException != null)",
+        "        Console.WriteLine($\"Cause: {ex.InnerException.Message}\");",
+        "}",
+        "",
+        "void LoadSettings()",
+        "{",
+        "    try { int.Parse(\"abc\"); }                      // the real problem",
+        "    catch (FormatException ex)",
+        "    {",
+        "        throw new InvalidOperationException(\"Settings failed to load\", ex);",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Settings failed to load",
+        "Cause: The input string 'abc' was not in a correct format."
+      ],
+      "why": "When something breaks in a big app, the inner exception is the clue that tells you where the trouble really started."
+    },
+    {
+      "slug": "exception-handling-mistakes",
+      "what": "Exceptions are for **unexpected** problems, so watch for these common mistakes. Using them for normal checks: use `TryParse` instead of catching a `FormatException`. An empty `catch { }` that silently hides every problem. Catching `Exception` everywhere instead of the specific error. And writing `throw ex;` to pass an error on, which loses where it started; write just `throw;`.",
+      "analogy": "A smoke alarm is for real fires. If you use it as your dinner bell, nobody will react when there's a real one.",
+      "code": [
+        "string text = \"abc\";",
+        "int age;",
+        "// Bad:  try { age = int.Parse(text); } catch { }    // hides problems",
+        "// Good: an expected problem is checked, not caught",
+        "if (int.TryParse(text, out age))",
+        "    Console.WriteLine($\"Age: {age}\");",
+        "else",
+        "    Console.WriteLine(\"Please type a number\");"
+      ],
+      "output": [
+        "Please type a number"
+      ],
+      "why": "Exceptions are slow and hide the flow of a program when overused. Saving them for real surprises makes code faster and easier to follow."
+    }
+  ],
+  "practice": {
+    "title": "Safe ticket booking",
+    "task": "A small show has 5 seats. Process a list of booking requests, which are numbers typed by customers. Typing mistakes, zero seats and asking for too many seats must each get a clear message, and the program must never crash. At the end, print how many requests were handled.",
+    "steps": [
+      "Create `NotEnoughSeatsException`, a class that inherits from `Exception`.",
+      "Write a function `int Book(int available, int wanted)` that throws an `ArgumentException` if `wanted` is less than 1, throws `NotEnoughSeatsException` if there aren't enough seats, and otherwise returns the seats left.",
+      "Loop through the requests `[\"2\", \"abc\", \"0\", \"10\", \"3\"]`. Inside a `try`, use `int.TryParse` for typing mistakes (an expected problem), then call `Book`.",
+      "Add a `catch` for each exception type, and a `finally` that counts the requests handled."
+    ],
+    "expected": [
+      "Booked 2. Seats left: 3",
+      "'abc' is not a number",
+      "Invalid request: Book at least 1 seat",
+      "Sorry, only 3 seats left",
+      "Booked 3. Seats left: 0",
+      "Requests handled: 5"
+    ],
+    "hint": "`continue` inside a `try` leaves the block early, but the `finally` still runs, so the bad request is still counted.",
+    "solution": [
+      "// Safe ticket booking",
+      "int seatsLeft = 5;",
+      "int handled = 0;",
+      "string[] requests = [\"2\", \"abc\", \"0\", \"10\", \"3\"];",
+      "",
+      "foreach (string request in requests)",
+      "{",
+      "    try",
+      "    {",
+      "        int wanted;",
+      "        if (!int.TryParse(request, out wanted))",
+      "        {",
+      "            Console.WriteLine($\"'{request}' is not a number\");",
+      "            continue;                         // finally still runs",
+      "        }",
+      "        seatsLeft = Book(seatsLeft, wanted);",
+      "        Console.WriteLine($\"Booked {wanted}. Seats left: {seatsLeft}\");",
+      "    }",
+      "    catch (NotEnoughSeatsException ex)",
+      "    {",
+      "        Console.WriteLine(ex.Message);",
+      "    }",
+      "    catch (ArgumentException ex)",
+      "    {",
+      "        Console.WriteLine($\"Invalid request: {ex.Message}\");",
+      "    }",
+      "    finally",
+      "    {",
+      "        handled++;",
+      "    }",
+      "}",
+      "Console.WriteLine($\"Requests handled: {handled}\");",
+      "",
+      "int Book(int available, int wanted)",
+      "{",
+      "    if (wanted < 1)",
+      "        throw new ArgumentException(\"Book at least 1 seat\");",
+      "    if (wanted > available)",
+      "        throw new NotEnoughSeatsException(",
+      "            $\"Sorry, only {available} seats left\");",
+      "    return available - wanted;",
+      "}",
+      "",
+      "class NotEnoughSeatsException : Exception",
+      "{",
+      "    public NotEnoughSeatsException(string message) : base(message) { }",
+      "}"
+    ],
+    "output": [
+      "Booked 2. Seats left: 3",
+      "'abc' is not a number",
+      "Invalid request: Book at least 1 seat",
+      "Sorry, only 3 seats left",
+      "Booked 3. Seats left: 0",
+      "Requests handled: 5"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the `finally` block for, and when does it run?",
+      "a": "It holds clean-up code that must always run, like closing a file. It runs after the `try` whether the code succeeded, an exception was caught, or the code left early with `return` or `continue`.",
+      "interview": true
+    },
+    {
+      "q": "Why must specific `catch` blocks come before `catch (Exception)`?",
+      "a": "C# uses the first `catch` that matches, and `Exception` matches every error. If it came first, the specific blocks below it could never run, so C# refuses to build that code.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between `throw;` and `throw ex;` inside a catch block?",
+      "a": "Both pass the error on. `throw;` keeps the original record of where the error started (the stack trace). `throw ex;` resets it to the current line, hiding the real source of the problem. Use `throw;`.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "try",
+        "{",
+        "    int[] numbers = [1, 2, 3];",
+        "    Console.WriteLine(numbers[5]);",
+        "}",
+        "catch (IndexOutOfRangeException)",
+        "{",
+        "    Console.WriteLine(\"No such item\");",
+        "}",
+        "finally",
+        "{",
+        "    Console.WriteLine(\"Done\");",
+        "}"
+      ],
+      "options": [
+        "No such item\nDone",
+        "No such item",
+        "Done",
+        "0\nDone"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Index 5 doesn't exist, so the `catch` block handles the error. Then `finally` runs, as it always does.",
+      "topic": "finally-block"
+    },
+    {
+      "q": "A `try` has several `catch` blocks. Which order is right?",
+      "options": [
+        "Specific exceptions first, the general `Exception` last",
+        "The general `Exception` first, specific ones after it",
+        "Any order: C# picks the best match",
+        "Alphabetical order"
+      ],
+      "answer": 0,
+      "why": "C# uses the first `catch` that matches. A `catch (Exception)` at the top would catch everything, so the specific ones could never run. C# won't even build code like that.",
+      "topic": "multiple-catch-blocks"
+    },
+    {
+      "q": "When does a `finally` block run?",
+      "options": [
+        "Always: whether the `try` block succeeds, throws an exception, or returns early",
+        "Only when there was an exception",
+        "Only when there was no exception",
+        "Only when there is no `catch` block"
+      ],
+      "answer": 0,
+      "why": "That's what `finally` is for: cleanup that must happen no matter what, like closing a file.",
+      "topic": "finally-block"
+    },
+    {
+      "q": "Why create your own exception, like `InsufficientFundsException`?",
+      "options": [
+        "Its name says exactly what went wrong, and callers can catch that one problem on its own",
+        "Built-in exceptions can't have a message",
+        "Custom exceptions don't stop the program",
+        "Every class must have its own exception"
+      ],
+      "answer": 0,
+      "why": "`catch (InsufficientFundsException)` reads like plain English, and it handles exactly that case, without catching unrelated errors by mistake.",
+      "topic": "custom-exceptions"
+    },
+    {
+      "q": "What is `InnerException` for?",
+      "options": [
+        "Keeping the original error inside a new, clearer one, so no detail is lost",
+        "Catching exceptions inside a loop",
+        "Hiding errors from the user",
+        "Making an exception run twice"
+      ],
+      "answer": 0,
+      "why": "You might catch a low-level \"file not found\" and throw a clearer \"Couldn't load settings\". Passing the original as the inner exception keeps the real cause for whoever debugs it.",
+      "topic": "inner-exception"
+    },
+    {
+      "q": "Which of these is exception-handling abuse?",
+      "options": [
+        "Using try-catch for normal decisions, like catching the crash instead of checking `if (count > 0)` first",
+        "Catching an exception to show the user a friendly message",
+        "Using `finally` to close a file",
+        "Throwing an exception when a method gets an invalid argument"
+      ],
+      "answer": 0,
+      "why": "Exceptions are for unexpected problems. If you can check for something with an `if`, check it: that's clearer and much faster.",
+      "topic": "exception-handling-mistakes"
+    }
+  ]
+}

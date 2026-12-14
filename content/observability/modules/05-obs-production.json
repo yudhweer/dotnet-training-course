@@ -1,0 +1,351 @@
+{
+  "goals": [
+    "By the end you can send traces, metrics and logs with OTLP to a tool like the Aspire dashboard or Azure Monitor",
+    "By the end you can follow one request from its trace to its logs, and back",
+    "By the end you can set a goal (SLO) with percentiles and an error budget, and choose alerts that are worth waking up for"
+  ],
+  "topics": [
+    {
+      "slug": "logs-and-traces",
+      "what": "Logs become far more useful when they are tied to traces. With `WithLogging()`, OpenTelemetry collects your `ILogger` logs too, and every log written during a request carries that request's **trace id** and **span id**. In a monitoring tool you open a slow trace and see its logs right there, or jump from an error log to the whole trace.",
+      "analogy": "Photos with the date and place saved inside them: you can always find which trip they came from.",
+      "packages": [
+        "OpenTelemetry.Extensions.Hosting@1.21.0",
+        "OpenTelemetry.Instrumentation.AspNetCore@1.21.0"
+      ],
+      "code": [
+        "using System.Diagnostics;",
+        "using OpenTelemetry;",
+        "using OpenTelemetry.Logs;",
+        "using OpenTelemetry.Trace;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Logging.ClearProviders();      // this time, only OpenTelemetry",
+        "builder.Services.AddOpenTelemetry()",
+        "    .WithTracing(t => t.AddAspNetCoreInstrumentation()",
+        "        .AddProcessor(new SimpleActivityExportProcessor(new SpanPrinter())))",
+        "    .WithLogging(l => l.AddProcessor(",
+        "        new SimpleLogRecordExportProcessor(new LogPrinter())));",
+        "var app = builder.Build();",
+        "",
+        "app.MapPost(\"/orders\", (ILogger<Program> logger) =>",
+        "{",
+        "    logger.LogInformation(\"Order placed\");",
+        "    return Results.Ok();",
+        "});",
+        "",
+        "app.Run();",
+        "",
+        "// Stand-ins for a monitoring tool: print what OpenTelemetry would send",
+        "class SpanPrinter : BaseExporter<Activity>",
+        "{",
+        "    public override ExportResult Export(in Batch<Activity> batch)",
+        "    {",
+        "        foreach (var s in batch)",
+        "            Console.WriteLine($\"span: trace {s.TraceId}, span {s.SpanId}\");",
+        "        return ExportResult.Success;",
+        "    }",
+        "}",
+        "",
+        "class LogPrinter : BaseExporter<LogRecord>",
+        "{",
+        "    public override ExportResult Export(in Batch<LogRecord> batch)",
+        "    {",
+        "        foreach (var l in batch)",
+        "            Console.WriteLine($\"log:  trace {l.TraceId}, span {l.SpanId}\"",
+        "                + $\" \\\"{l.Body}\\\"\");",
+        "        return ExportResult.Success;",
+        "    }",
+        "}"
+      ],
+      "requests": [
+        "POST http://localhost:5000/orders"
+      ],
+      "output": [
+        "> POST http://localhost:5000/orders",
+        "log:  trace 933c44f7cf7efc305d2f7881705bb23a, span 41d72a5ab76828e9 \"Order placed\"",
+        "span: trace 933c44f7cf7efc305d2f7881705bb23a, span 41d72a5ab76828e9",
+        "HTTP/1.1 200 OK"
+      ],
+      "codeNote": "Compare the two lines: the log has the same trace id and span id as the request's span. The log is printed first, because the span only ends when the request is finished.",
+      "why": "When something fails, the trace shows where, and its logs show why, in one place."
+    },
+    {
+      "slug": "otlp",
+      "what": "**OTLP** (OpenTelemetry Protocol) is the standard way to send telemetry to a tool. `UseOtlpExporter()` sends traces, metrics and logs to one address, by default `http://localhost:4317`. To change it, set `OTEL_EXPORTER_OTLP_ENDPOINT` in configuration, so the same app sends to a local dashboard on your computer and to a real service in production.",
+      "analogy": "A standard plug: any monitoring tool with a matching socket can take your data.",
+      "packages": [
+        "OpenTelemetry.Extensions.Hosting@1.21.0",
+        "OpenTelemetry.Instrumentation.AspNetCore@1.21.0",
+        "OpenTelemetry.Exporter.OpenTelemetryProtocol@1.21.0"
+      ],
+      "code": [
+        "using OpenTelemetry;",
+        "using OpenTelemetry.Metrics;",
+        "using OpenTelemetry.Resources;",
+        "using OpenTelemetry.Trace;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddOpenTelemetry()",
+        "    .ConfigureResource(r => r.AddService(\"ShopApi\"))",
+        "    .WithTracing(t => t.AddAspNetCoreInstrumentation().AddSource(\"Shop\"))",
+        "    .WithMetrics(m => m.AddAspNetCoreInstrumentation().AddMeter(\"Shop\"))",
+        "    .WithLogging()",
+        "    .UseOtlpExporter();",
+        "var app = builder.Build();",
+        "",
+        "app.MapGet(\"/orders/{id:int}\", (int id) => $\"Order {id}\");",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "GET http://localhost:5000/orders/7"
+      ],
+      "output": [
+        "> GET http://localhost:5000/orders/7",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Order 7"
+      ],
+      "codeNote": "No monitoring tool is listening on this site, so the data is quietly dropped, and the API keeps working: telemetry must never break your app. The data is sent in batches in the background, so requests never wait for it. The next topic starts a dashboard that receives it.",
+      "why": "One setup works with almost every tool, so changing tools later means changing one setting."
+    },
+    {
+      "slug": "aspire-dashboard",
+      "what": "The **Aspire dashboard** is a free tool from Microsoft that receives OTLP and shows traces, metrics and logs in your browser. It runs as a Docker container, so it is ideal on your own computer. Start it, run your API (which sends to port 4317 by default), and open the link it prints. The data is kept in memory only.",
+      "analogy": "A practice pitch next to your house: not a stadium, but perfect for training every day.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "docker run --rm -it -p 18888:18888 -p 4317:18889 --name aspire-dashboard mcr.microsoft.com/dotnet/aspire-dashboard:13.6"
+      ],
+      "longLinesOk": true,
+      "runCommand": "docker run --rm -it -p 18888:18888 -p 4317:18889 --name aspire-dashboard mcr.microsoft.com/dotnet/aspire-dashboard:13.6",
+      "output": [
+        "info: Aspire.Dashboard.DashboardWebApplication[0]",
+        "      Aspire dashboard version: 13.6.5+b33d222049f1ecc3bc7257ec07b622fe550b2580",
+        "warn: Microsoft.AspNetCore.DataProtection.Repositories.FileSystemXmlRepository[60]",
+        "      Storing keys in a directory '/home/app/.aspnet/DataProtection-Keys' that may not be persisted outside of the container. Protected data will be unavailable when container is destroyed. For more information go to https://aka.ms/aspnet/dataprotectionwarning",
+        "warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]",
+        "      No XML encryptor configured. Key {bac9bf8a-959f-48c6-9561-c231c42cd1ec} may be persisted to storage in unencrypted form.",
+        "info: Aspire.Dashboard.DashboardWebApplication[0]",
+        "      Now listening on: http://[::]:18888",
+        "info: Aspire.Dashboard.DashboardWebApplication[0]",
+        "      OTLP/gRPC listening on: http://[::]:18889",
+        "info: Aspire.Dashboard.DashboardWebApplication[0]",
+        "      OTLP/HTTP listening on: http://[::]:18890",
+        "warn: Aspire.Dashboard.DashboardWebApplication[0]",
+        "      OTLP server is unsecured. Untrusted apps can send telemetry to the dashboard. For more information, visit https://go.microsoft.com/fwlink/?linkid=2267030",
+        "info: Aspire.Dashboard.DashboardWebApplication[0]",
+        "      Login to the dashboard at http://localhost:18888/login?t=b164388fab850dfc3b7c9317a7d74713",
+        "info: Aspire.Dashboard.DashboardWebApplication[0]",
+        "      Aspire Dashboard",
+        "      ",
+        "            - Dashboard:  http://localhost:18888",
+        "            - Login URL:  http://localhost:18888/login?t=b164388fab850dfc3b7c9317a7d74713",
+        "            - OTLP/gRPC:  http://localhost:18889",
+        "            - OTLP/HTTP:  http://localhost:18890",
+        "      ",
+        "info: Aspire.Dashboard.DashboardWebApplication[0]",
+        "      Dashboard is running in a container. Access the dashboard from the host using port forwarding."
+      ],
+      "codeNote": "Port 18888 is the website; the container receives OTLP on 18889, which `-p 4317:18889` makes available on your computer's port 4317. Open the \"Login to the dashboard\" link (its token changes each time). Under **Traces** you will see each request with its spans, under **Structured logs** the logs with links to their traces, and under **Metrics** your meters.",
+      "why": "You see your telemetry within minutes, without an account, so you can learn and debug with it every day."
+    },
+    {
+      "slug": "azure-monitor",
+      "what": "**Azure Monitor** (its **Application Insights** part) is Microsoft's hosted monitoring service. The package Azure.Monitor.OpenTelemetry.AspNetCore sets up OpenTelemetry in one line: `UseAzureMonitor()`. It sends traces, metrics and logs to Application Insights, using a **connection string** from the Azure portal. Keep that in configuration (`APPLICATIONINSIGHTS_CONNECTION_STRING`), never in code.",
+      "analogy": "Moving from a home weather station to the national weather service: same kind of readings, kept and watched for you.",
+      "fragment": true,
+      "code": [
+        "using Azure.Monitor.OpenTelemetry.AspNetCore;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddOpenTelemetry()",
+        "    .UseAzureMonitor();   // reads APPLICATIONINSIGHTS_CONNECTION_STRING",
+        "var app = builder.Build();",
+        "",
+        "app.MapGet(\"/orders/{id:int}\", (int id) => $\"Order {id}\");",
+        "",
+        "app.Run();"
+      ],
+      "codeNote": "This needs an Azure account and an Application Insights resource, so it doesn't run here. Add your own sources and meters as before, with `.WithTracing(t => t.AddSource(\"Shop\"))` and `.WithMetrics(m => m.AddMeter(\"Shop\"))`. Other services (Grafana, Datadog, Honeycomb, New Relic) take OTLP directly, so for them you keep `UseOtlpExporter()` and only change the endpoint.",
+      "why": "In production you need telemetry kept for weeks, searchable, with alerts, and a hosted service gives you that."
+    },
+    {
+      "slug": "percentiles-slos",
+      "what": "An average hides slow requests. A **percentile** doesn't: **p95** is the time that 95% of requests beat, so 1 in 20 users waits longer. An **SLO** (service level objective) is a goal like \"99.9% of requests succeed this month\". The **error budget** is the rest: the failures you are allowed. While budget is left, ship new features; when it runs out, fix reliability first.",
+      "analogy": "A bus company promising \"95% of buses within 2 minutes of the timetable\": the late 5% is its budget.",
+      "code": [
+        "int[] times = [98, 102, 95, 110, 2400, 105, 99, 120, 101, 97,",
+        "               115, 100, 108, 96, 1900, 104, 103, 112, 99, 107];",
+        "Array.Sort(times);",
+        "",
+        "Console.WriteLine($\"Average: {times.Average():0}\");",
+        "Console.WriteLine($\"p50: {Percentile(50)}\");",
+        "Console.WriteLine($\"p95: {Percentile(95)}\");",
+        "Console.WriteLine($\"Slowest: {times[^1]}\");",
+        "",
+        "int Percentile(int p) =>",
+        "    times[(int)Math.Ceiling(p / 100.0 * times.Length) - 1];"
+      ],
+      "output": [
+        "Average: 309",
+        "p50: 103",
+        "p95: 1900",
+        "Slowest: 2400"
+      ],
+      "codeNote": "Times are in milliseconds. The average (about 300) describes no real request: most took about 100, two took around 2 seconds. p50 (the median) shows the usual case, p95 shows the slow ones. Monitoring tools work these out from histograms (Module 3).",
+      "why": "Goals based on percentiles match what users really feel, and the error budget turns \"is it reliable enough?\" into a number."
+    },
+    {
+      "slug": "alerts",
+      "what": "An **alert** tells a person something needs action now. Alert on **symptoms** users feel, not causes: \"more than 2% of requests fail for 10 minutes\", \"p95 above 1 second\", \"the error budget is burning fast\". High CPU on its own is not an emergency if users are fine. Every alert needs an owner and a short guide (a **runbook**): what to check first.",
+      "analogy": "A smoke alarm should ring for smoke, not every time someone makes toast.",
+      "why": "Too many alerts get ignored; a few good ones get fixed. That keeps your users happy and your team awake only when it matters."
+    }
+  ],
+  "practice": {
+    "title": "Error budget report",
+    "task": "The shop's SLO is \"99.9% of requests succeed this month\". Write a small program that reports, from the month's numbers, how many failures the SLO allows, how many happened, and how much of the error budget is left in percent.",
+    "steps": [
+      "Use `decimal` for the target (`99.9m`), so the sums are exact.",
+      "Allowed failures = requests × (100 − target) ÷ 100.",
+      "Budget left in percent = (allowed − failed) × 100 ÷ allowed.",
+      "Print the three lines in the format shown, and a warning line if less than 25% of the budget is left."
+    ],
+    "starter": [
+      "decimal target = 99.9m;       // percent of requests that must succeed",
+      "long requests = 2_000_000;    // requests this month so far",
+      "long failed = 1_640;          // requests that failed",
+      "",
+      "// TODO: work out the allowed failures and the budget left, then print"
+    ],
+    "expected": [
+      "Allowed failures: 2000",
+      "Failed so far: 1640",
+      "Budget left: 18%",
+      "Warning: fix reliability before new features"
+    ],
+    "hint": "Multiplying a `long` by a `decimal` gives a `decimal`, so `requests * (100 - target) / 100` is exactly 2000. Format the percentage with `:0` to round it.",
+    "solution": [
+      "decimal target = 99.9m;       // percent of requests that must succeed",
+      "long requests = 2_000_000;    // requests this month so far",
+      "long failed = 1_640;          // requests that failed",
+      "",
+      "decimal allowed = requests * (100 - target) / 100;",
+      "decimal left = (allowed - failed) * 100 / allowed;",
+      "",
+      "Console.WriteLine($\"Allowed failures: {allowed:0}\");",
+      "Console.WriteLine($\"Failed so far: {failed}\");",
+      "Console.WriteLine($\"Budget left: {left:0}%\");",
+      "if (left < 25)",
+      "    Console.WriteLine(\"Warning: fix reliability before new features\");"
+    ],
+    "output": [
+      "Allowed failures: 2000",
+      "Failed so far: 1640",
+      "Budget left: 18%",
+      "Warning: fix reliability before new features"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What are an SLO and an error budget?",
+      "a": "An SLO (service level objective) is a measurable reliability goal, like \"99.9% of requests succeed over 30 days\" or \"95% answer within 300 milliseconds\". The error budget is what the goal allows to go wrong (here 0.1% of requests). Teams spend it on risky changes; when it runs out, they focus on reliability.",
+      "interview": true
+    },
+    {
+      "q": "Why use percentiles instead of the average response time?",
+      "a": "A few very slow requests pull the average up, and many fast ones hide them, so the average describes almost no real user. p50 shows the typical request, p95 and p99 show how bad it gets for the unlucky ones, which is what users complain about.",
+      "interview": true
+    },
+    {
+      "q": "Why does the course send telemetry with OTLP instead of a tool's own package?",
+      "a": "OTLP is the open standard almost every tool accepts. The app is set up once, and moving from the Aspire dashboard on your computer to a hosted service only changes an endpoint setting, not code."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "int[] times = [100, 100, 100, 100, 100, 100, 100, 100, 100, 1000];",
+        "Console.WriteLine(times.Average());"
+      ],
+      "options": [
+        "190",
+        "100",
+        "1000",
+        "550"
+      ],
+      "answer": 0,
+      "runs": true,
+      "mono": true,
+      "why": "Nine fast requests and one slow one average to 190, a time no request actually took. That is why percentiles are used instead.",
+      "topic": "percentiles-slos"
+    },
+    {
+      "q": "The SLO is \"99.9% of requests succeed\". This month has 1,000,000 requests. How many may fail?",
+      "options": [
+        "1,000",
+        "100",
+        "10,000",
+        "999"
+      ],
+      "answer": 0,
+      "why": "The budget is 0.1% of 1,000,000, which is 1,000 failed requests.",
+      "topic": "percentiles-slos"
+    },
+    {
+      "q": "Your monitoring tool is down. What happens to an API that uses `UseOtlpExporter()`?",
+      "options": [
+        "It keeps working; the telemetry is dropped",
+        "Every request fails",
+        "Requests wait until the tool is back",
+        "The app stops"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Telemetry is sent in the background, in batches. If the tool can't be reached, the data is lost, but your users never notice.",
+      "topic": "otlp"
+    },
+    {
+      "q": "How can a monitoring tool show the logs of one trace?",
+      "options": [
+        "Each log written during the request carries its trace id and span id",
+        "Logs are copied into the span's tags",
+        "The tool matches logs and traces by time",
+        "It can't: logs and traces are separate"
+      ],
+      "answer": 0,
+      "why": "With OpenTelemetry logging, every log record knows the trace and span that were running when it was written.",
+      "topic": "logs-and-traces"
+    },
+    {
+      "q": "Which of these makes the best alert?",
+      "options": [
+        "More than 2% of requests fail for 10 minutes",
+        "CPU above 70%",
+        "Any single request takes over 1 second",
+        "A new version was deployed"
+      ],
+      "answer": 0,
+      "why": "It is a symptom users feel, and the 10 minutes stop short blips from waking anyone. CPU and single slow requests alone don't mean users are affected.",
+      "topic": "alerts"
+    },
+    {
+      "q": "Where should the Application Insights connection string go?",
+      "options": [
+        "In configuration, such as APPLICATIONINSIGHTS_CONNECTION_STRING",
+        "In Program.cs",
+        "In requests.http",
+        "In a log message at start-up"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Configuration lets each environment use its own resource, and keeps the string out of your code and Git.",
+      "topic": "azure-monitor"
+    }
+  ]
+}

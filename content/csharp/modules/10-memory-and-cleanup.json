@@ -1,0 +1,278 @@
+{
+  "goals": [
+    "By the end you can explain the stack and the heap, and why copying an `int` differs from copying an object.",
+    "By the end you can say what boxing is and why .NET's garbage collector means you rarely free memory yourself.",
+    "By the end you can clean up resources at the right moment with `Dispose` and `using`."
+  ],
+  "topics": [
+    {
+      "slug": "stack-and-heap",
+      "what": "A running program keeps data in two areas. The **stack** is small and fast; it holds **value types** (`int`, `double`, `bool`, `char`, `decimal`, enums) directly, and they're thrown away when a method finishes. The **heap** is a big area for **reference types** (objects made from classes, arrays, `string`); the variable on the stack only holds the reference (address) to the object on the heap.",
+      "analogy": "The stack is the sticky notes on your desk: quick, small, binned at the end of the task. The heap is a storage warehouse, and your note just says which shelf to look on.",
+      "code": [
+        "int a = 10;",
+        "int b = a;                  // value type: copies the number itself",
+        "b = 20;",
+        "Console.WriteLine(a);       // 10: a didn't change",
+        "",
+        "var box1 = new Box();",
+        "var box2 = box1;            // reference type: copies the address",
+        "box2.Size = 20;",
+        "Console.WriteLine(box1.Size);   // 20: one object, two references",
+        "",
+        "class Box { public int Size = 10; }"
+      ],
+      "output": [
+        "10",
+        "20"
+      ],
+      "why": "Knowing whether a type is a value or a reference explains when a change \"spreads\" to another variable, and when it doesn't."
+    },
+    {
+      "slug": "boxing-and-unboxing",
+      "what": "**Boxing** happens when a value type, like an `int`, is stored in an `object` variable: .NET wraps it in a little \"box\" on the heap. **Unboxing** takes it back out, and needs a cast to the exact original type. It works, but it's extra effort for the computer, so avoid doing it again and again in big loops.",
+      "analogy": "Putting a single sock in a parcel box to post it, then unpacking it at the other end: it works, but it's a lot of packing for one sock.",
+      "code": [
+        "int number = 42;",
+        "object boxed = number;          // boxing: the int goes into a box",
+        "int back = (int)boxed;          // unboxing: cast to the exact type",
+        "Console.WriteLine(back + 1);     // 43",
+        "// double d = (double)boxed;    // stops with an error: it holds an int"
+      ],
+      "output": [
+        "43"
+      ],
+      "why": "The old collections in Module 13 box every number you add. Generic collections avoid boxing, which is one reason they replaced them."
+    },
+    {
+      "slug": "destructors",
+      "what": "A **destructor** (also called a **finalizer**) is a method that runs just before the garbage collector removes an object. It's written as `~ClassName()`, with no access specifier and no parameters. You can't call it, and you can't know **when** it will run, so most classes never need one.",
+      "analogy": "A note left in a hotel room for the cleaner: it gets read eventually, but you don't know exactly when.",
+      "code": [
+        "MakeTemp();                       // create an object, then forget it",
+        "GC.Collect();                     // demo only: run the cleaner now",
+        "GC.WaitForPendingFinalizers();    // wait for destructors to finish",
+        "Console.WriteLine(\"Done\");",
+        "",
+        "void MakeTemp() { new TempFile(); }",
+        "",
+        "class TempFile",
+        "{",
+        "    public TempFile() { Console.WriteLine(\"Created\"); }",
+        "    ~TempFile() { Console.WriteLine(\"Destructor runs\"); }   // finalizer",
+        "}"
+      ],
+      "output": [
+        "Created",
+        "Destructor runs",
+        "Done"
+      ],
+      "codeNote": "Never call `GC.Collect()` in real code. It's here only so you can see the destructor run.",
+      "why": "You'll meet destructors in older code and interview questions. In new code, prefer `Dispose` (the last topic of this module)."
+    },
+    {
+      "slug": "garbage-collection",
+      "what": "In C#, you never delete objects yourself. The **garbage collector** (GC) is a helper built into .NET that runs automatically now and then, finds objects on the heap that no variable points to any more, and frees their memory. This is called **automatic memory management**, and it prevents a whole family of crashes.",
+      "analogy": "A cleaner in an office who regularly clears away any cups nobody is using, so you never have to wash up yourself.",
+      "code": [
+        "Report? report = new Report();     // in use: a variable points to it",
+        "report = null;                     // now nothing points to it",
+        "// The object is now \"garbage\". The GC frees its memory later:",
+        "// no delete command needed, or even available.",
+        "",
+        "class Report { }"
+      ],
+      "why": "The GC handles memory for you, but not things like open files or network connections. Those need `Dispose`, as the next topic shows."
+    },
+    {
+      "slug": "finalize-vs-dispose",
+      "what": "**Finalize** (the destructor) is called by the GC at an unknown time. **Dispose** is a method you call yourself, so cleanup happens **right away**. Classes that hold files or connections implement the `IDisposable` interface, and the `using` statement calls `Dispose()` for you at the end of its block, even if something goes wrong.",
+      "analogy": "Finalize is waiting for the cleaner to notice you left the tap running. Dispose is turning it off yourself when you finish.",
+      "code": [
+        "using (var log = new LogFile())     // Dispose() is guaranteed",
+        "{",
+        "    log.Write(\"Hello\");",
+        "}                                   // ...it runs here, at the end",
+        "Console.WriteLine(\"After using\");",
+        "",
+        "class LogFile : IDisposable",
+        "{",
+        "    public void Write(string s) { Console.WriteLine($\"Writing: {s}\"); }",
+        "    public void Dispose() { Console.WriteLine(\"File closed\"); }",
+        "}"
+      ],
+      "output": [
+        "Writing: Hello",
+        "File closed",
+        "After using"
+      ],
+      "why": "Files, database connections and network sockets are limited. Releasing them promptly with `using` keeps apps from running out of them."
+    }
+  ],
+  "practice": {
+    "title": "Track open database connections",
+    "task": "Make a pretend `Connection` class that counts how many connections are open. Using `using`, open a Sales connection, and inside it a Stock connection, then print the count at each stage. Closing a connection twice must not break the count.",
+    "steps": [
+      "Create `class Connection : IDisposable` with a `Name`, and a `static` `OpenCount` property with `private set`.",
+      "In the constructor, print `<name>: connected` and add 1 to `OpenCount`.",
+      "In `Dispose()`, print `<name>: closed` and subtract 1, but only the first time. Use a `private bool closed` field to remember.",
+      "In your main code, nest two `using` blocks and print `OpenCount` before, in the middle and after. Then make a third connection and call `Dispose()` on it twice."
+    ],
+    "expected": [
+      "Open: 0",
+      "Sales: connected",
+      "Stock: connected",
+      "Open: 2",
+      "Stock: closed",
+      "Sales: closed",
+      "Open: 0",
+      "Temp: connected",
+      "Temp: closed",
+      "Open: 0"
+    ],
+    "hint": "Nested `using` blocks close in reverse order: the inner one (Stock) is disposed first, then the outer one (Sales).",
+    "solution": [
+      "// Track open connections",
+      "Console.WriteLine($\"Open: {Connection.OpenCount}\");",
+      "using (var sales = new Connection(\"Sales\"))",
+      "{",
+      "    using (var stock = new Connection(\"Stock\"))",
+      "    {",
+      "        Console.WriteLine($\"Open: {Connection.OpenCount}\");",
+      "    }",
+      "}",
+      "Console.WriteLine($\"Open: {Connection.OpenCount}\");",
+      "",
+      "var temp = new Connection(\"Temp\");",
+      "temp.Dispose();",
+      "temp.Dispose();                     // second call does nothing",
+      "Console.WriteLine($\"Open: {Connection.OpenCount}\");",
+      "",
+      "class Connection : IDisposable",
+      "{",
+      "    private bool closed;",
+      "    public static int OpenCount { get; private set; }",
+      "    public string Name { get; }",
+      "",
+      "    public Connection(string name)",
+      "    {",
+      "        Name = name;",
+      "        OpenCount++;",
+      "        Console.WriteLine($\"{Name}: connected\");",
+      "    }",
+      "",
+      "    public void Dispose()",
+      "    {",
+      "        if (closed) return;             // already closed: do nothing",
+      "        closed = true;",
+      "        OpenCount--;",
+      "        Console.WriteLine($\"{Name}: closed\");",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "Open: 0",
+      "Sales: connected",
+      "Stock: connected",
+      "Open: 2",
+      "Stock: closed",
+      "Sales: closed",
+      "Open: 0",
+      "Temp: connected",
+      "Temp: closed",
+      "Open: 0"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between the stack and the heap?",
+      "a": "The stack is a small, fast area that holds value types (like `int` and `bool`) and is cleared automatically when a method finishes. The heap is a larger area for objects (reference types like classes, arrays and strings); variables hold references to them, and the garbage collector frees them when nothing points to them.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between Finalize and Dispose?",
+      "a": "Finalize (the destructor) is called by the garbage collector at a time you can't predict, and you can't call it yourself. Dispose is called by your code, or automatically by `using`, so resources like files are released immediately. Prefer Dispose.",
+      "interview": true
+    },
+    {
+      "q": "What are boxing and unboxing, and why should you avoid them in big loops?",
+      "a": "Boxing wraps a value type in an object on the heap (for example, `object o = 42;`), and unboxing takes it back out with a cast (`(int)o`). Each one is extra work and memory, so doing it many times slows a program down. Generic collections avoid it.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Where does C# keep a local `int` variable, and where does it keep an object created with `new`?",
+      "options": [
+        "The `int` (a value type) on the stack; the object (a reference type) on the heap",
+        "Both on the stack",
+        "Both on the heap",
+        "The `int` on the heap; the object on the stack"
+      ],
+      "answer": 0,
+      "why": "The stack is small and fast, for value types that disappear when the method ends. Objects live on the big heap, and your variable holds a reference (address) to them.",
+      "topic": "stack-and-heap"
+    },
+    {
+      "q": "What is boxing?",
+      "options": [
+        "Wrapping a value type (like an `int`) in an object on the heap, for example when you store it in an `object` variable",
+        "Putting several values into an array",
+        "Turning a `double` into an `int`",
+        "Locking an object so other code can't change it"
+      ],
+      "answer": 0,
+      "why": "Boxing puts the value in a \"box\" on the heap, and unboxing takes it back out with a cast. It costs a little time, which is one reason generic collections are better.",
+      "topic": "boxing-and-unboxing"
+    },
+    {
+      "q": "Who frees the memory of objects your program no longer uses?",
+      "options": [
+        "The garbage collector, automatically",
+        "You, by calling `delete` on each object",
+        "The operating system, but only when the program ends",
+        "Nobody: the memory stays in use until the computer restarts"
+      ],
+      "answer": 0,
+      "why": "The garbage collector (GC) finds objects that nothing points to any more and frees their memory for you.",
+      "topic": "garbage-collection"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using (var log = new LogFile())",
+        "{",
+        "    Console.WriteLine(\"Working\");",
+        "}",
+        "Console.WriteLine(\"After\");",
+        "",
+        "class LogFile : IDisposable",
+        "{",
+        "    public void Dispose() { Console.WriteLine(\"Closed\"); }",
+        "}"
+      ],
+      "options": [
+        "Working\nClosed\nAfter",
+        "Working\nAfter",
+        "Working\nAfter\nClosed",
+        "Closed\nWorking\nAfter"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`using` calls `Dispose()` for you as soon as its block ends, before the next line runs.",
+      "topic": "finalize-vs-dispose"
+    },
+    {
+      "q": "Why is `Dispose` better than relying on a destructor (finalizer) to close a file?",
+      "options": [
+        "`Dispose` runs exactly when you're done; a finalizer runs whenever the garbage collector gets round to it, which could be much later",
+        "Destructors aren't allowed in C#",
+        "`Dispose` also frees the object's memory straight away",
+        "Finalizers always run twice"
+      ],
+      "answer": 0,
+      "why": "Until the file is closed, nobody else can use it. With `Dispose` (or `using`) it closes at a moment you choose, not at an unknown time.",
+      "topic": "finalize-vs-dispose"
+    }
+  ]
+}

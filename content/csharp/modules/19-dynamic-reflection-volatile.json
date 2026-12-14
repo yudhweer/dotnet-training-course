@@ -1,0 +1,283 @@
+{
+  "goals": [
+    "By the end you can explain the difference between `var` and `dynamic`, and the risk `dynamic` brings.",
+    "By the end you can use reflection to look inside types while a program runs, and call members by name.",
+    "By the end you can say what `volatile` does and when a simple flag needs it."
+  ],
+  "topics": [
+    {
+      "slug": "dynamic-type",
+      "what": "Normally C# checks every method call **when you build**. A `dynamic` variable skips that check: the call is worked out only **while the program runs**. A `dynamic` variable can hold anything and can change type, but mistakes like a misspelt method name are found only when that line runs, by crashing.",
+      "analogy": "Posting a letter with no postcode check: it's accepted at the counter, and only fails later if the address doesn't exist.",
+      "code": [
+        "dynamic thing = 10;",
+        "Console.WriteLine(thing + 5);        // 15: it's an int right now",
+        "thing = \"hello\";                     // it can change type",
+        "Console.WriteLine(thing.ToUpper());  // HELLO: checked only when it runs",
+        "// thing.Fly();      // builds fine, but stops with an error when run"
+      ],
+      "output": [
+        "15",
+        "HELLO"
+      ],
+      "why": "`dynamic` helps when working with data whose shape isn't known until run time, such as some JSON, COM objects (like Excel automation) or scripting languages."
+    },
+    {
+      "slug": "var-vs-dynamic",
+      "what": "`var` (Module 2) asks the compiler to work out the type **when you build**. After that the type is fixed, and every mistake is caught before the program runs. `dynamic` decides **while the program runs**, so its type can change, but you lose that safety and the editor's suggestions. Use `var` almost always.",
+      "analogy": "`var` is a jar labelled the moment you fill it. `dynamic` is a jar with no label, so you find out what's inside when you open it.",
+      "code": [
+        "var a = 10;            // a is an int, decided when you build",
+        "// a = \"text\";         // error: a is an int forever",
+        "dynamic b = 10;        // b is checked only while running",
+        "b = \"text\";            // allowed: b can change type",
+        "Console.WriteLine($\"{a} {b}\");"
+      ],
+      "output": [
+        "10 text"
+      ],
+      "why": "Confusing the two is a classic interview question. In real code, `var` keeps full type safety, while `dynamic` gives it up."
+    },
+    {
+      "slug": "reflection",
+      "what": "**Reflection** lets a program look at types while it's running: a class's name, its properties, methods and constructors, and even read values or call methods by name. `obj.GetType()` or `typeof(ClassName)` gives you a `Type` object, and classes like `PropertyInfo` (from `System.Reflection`) describe each member.",
+      "analogy": "Reading the ingredients label on a packet: you learn what's inside without opening it up.",
+      "code": [
+        "using System.Reflection;",
+        "",
+        "var pen = new Product { Name = \"Pen\", Price = 20 };",
+        "Type type = pen.GetType();",
+        "Console.WriteLine(type.Name);                         // Product",
+        "foreach (PropertyInfo prop in type.GetProperties())   // list its properties",
+        "    Console.WriteLine($\"{prop.Name} = {prop.GetValue(pen)}\");",
+        "",
+        "class Product",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    public decimal Price { get; set; }",
+        "}"
+      ],
+      "output": [
+        "Product",
+        "Name = Pen",
+        "Price = 20"
+      ],
+      "why": "Frameworks use reflection constantly: ASP.NET Core finds your controllers, test tools find your tests, and AutoMapper (Module 24) matches properties by name."
+    },
+    {
+      "slug": "dynamic-vs-reflection",
+      "what": "Both let you call members that weren't known when the code was built. **Reflection** is explicit: find the member by its name, then `Invoke` it. It's wordy, but it can also list members and reach private ones. **dynamic** looks like a normal call and is shorter, and it remembers what it worked out, so repeated calls are faster.",
+      "analogy": "Reflection is looking up a phone number in the directory and then dialling it. dynamic is saying \"call Mum\" and letting the phone find the number.",
+      "code": [
+        "object calc = new Calculator();",
+        "",
+        "var add = calc.GetType().GetMethod(\"Add\");    // reflection: find by name",
+        "Console.WriteLine(add?.Invoke(calc, [2, 3])); // ...then invoke it",
+        "",
+        "dynamic d = calc;                             // dynamic: just call it",
+        "Console.WriteLine(d.Add(2, 3));",
+        "",
+        "class Calculator { public int Add(int a, int b) { return a + b; } }"
+      ],
+      "output": [
+        "5",
+        "5"
+      ],
+      "why": "Choose reflection to discover what's there (plugins, tools). Choose dynamic for convenient calls on objects whose type you don't know when building."
+    },
+    {
+      "slug": "volatile-keyword",
+      "what": "For speed, the compiler and processor may keep a copy of a field and keep reusing it, so a thread might never see another thread's change. Marking a field `volatile` means \"always read the latest value\". It's meant for **simple flags**, like \"please stop\", shared between threads. For anything more, use `lock`, `Interlocked` or a `CancellationToken`.",
+      "analogy": "Checking the live departures board each time, instead of trusting the screenshot you took an hour ago.",
+      "code": [
+        "var worker = new Worker();",
+        "var t = new Thread(worker.Run);",
+        "t.Start();",
+        "Thread.Sleep(200);",
+        "worker.Stop();                       // the other thread must see this",
+        "t.Join();",
+        "Console.WriteLine(\"Worker stopped\");",
+        "",
+        "class Worker",
+        "{",
+        "    private volatile bool stopping;  // always read the newest value",
+        "    public void Run() { while (!stopping) { } }   // keep working",
+        "    public void Stop() { stopping = true; }",
+        "}"
+      ],
+      "output": [
+        "Worker stopped"
+      ],
+      "codeNote": "Without `volatile`, an optimised (Release) build might copy `stopping` once and loop forever.",
+      "why": "It's a small but important piece of thread safety, and a favourite interview question about how threads see each other's changes."
+    }
+  ],
+  "practice": {
+    "title": "Command runner with reflection",
+    "task": "Build a tiny command runner, like a chat bot. Every command is a class that implements `ICommand`. Instead of listing the commands by hand, use reflection to find every such class in the program, create one of each, and file them by name. Then run a list of requested commands, including one that doesn't exist.",
+    "steps": [
+      "Write `interface ICommand { string Name { get; } void Run(); }`, and three classes that implement it: `hello`, `version` and `bye`.",
+      "Use `typeof(ICommand).Assembly.GetTypes()` with LINQ `Where` to find the classes that implement `ICommand`.",
+      "Create each one with `Activator.CreateInstance(type)`, check it with `is ICommand command`, and store it in a `Dictionary<string, ICommand>` by name.",
+      "Print the command names in A to Z order, then run `hello`, `version` and `dance`, printing a message for unknown commands."
+    ],
+    "expected": [
+      "Commands found: bye, hello, version",
+      "Hello there!",
+      "Version 1.0",
+      "Unknown command: dance"
+    ],
+    "hint": "`typeof(ICommand).IsAssignableFrom(t)` is `true` when type `t` implements `ICommand`. Add `&& t.IsClass` so the interface itself isn't included.",
+    "solution": [
+      "// Command runner with reflection",
+      "var commands = new Dictionary<string, ICommand>();",
+      "var found = typeof(ICommand).Assembly.GetTypes()",
+      "    .Where(t => typeof(ICommand).IsAssignableFrom(t) && t.IsClass);",
+      "foreach (Type type in found)",
+      "{",
+      "    if (Activator.CreateInstance(type) is ICommand command)",
+      "        commands[command.Name] = command;",
+      "}",
+      "",
+      "var names = commands.Keys.OrderBy(n => n);",
+      "Console.WriteLine($\"Commands found: {string.Join(\", \", names)}\");",
+      "",
+      "string[] requests = [\"hello\", \"version\", \"dance\"];",
+      "foreach (string request in requests)",
+      "{",
+      "    ICommand? match;",
+      "    if (commands.TryGetValue(request, out match)) match.Run();",
+      "    else Console.WriteLine($\"Unknown command: {request}\");",
+      "}",
+      "",
+      "interface ICommand",
+      "{",
+      "    string Name { get; }",
+      "    void Run();",
+      "}",
+      "class HelloCommand : ICommand",
+      "{",
+      "    public string Name { get { return \"hello\"; } }",
+      "    public void Run() { Console.WriteLine(\"Hello there!\"); }",
+      "}",
+      "class VersionCommand : ICommand",
+      "{",
+      "    public string Name { get { return \"version\"; } }",
+      "    public void Run() { Console.WriteLine(\"Version 1.0\"); }",
+      "}",
+      "class ByeCommand : ICommand",
+      "{",
+      "    public string Name { get { return \"bye\"; } }",
+      "    public void Run() { Console.WriteLine(\"Goodbye!\"); }",
+      "}"
+    ],
+    "output": [
+      "Commands found: bye, hello, version",
+      "Hello there!",
+      "Version 1.0",
+      "Unknown command: dance"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between `var` and `dynamic`?",
+      "a": "`var` lets the compiler work out the type when you build; the type is then fixed, and mistakes are caught before running. `dynamic` skips build-time checks: calls are worked out while the program runs, the type can change, and mistakes only show up as crashes at run time.",
+      "interview": true
+    },
+    {
+      "q": "What is reflection, and where is it used in real projects?",
+      "a": "Reflection lets a program inspect types while running (their properties, methods and constructors) and use them by name. Frameworks rely on it: ASP.NET Core finds controllers, test runners find test methods, serializers read and write properties, and AutoMapper matches properties by name. It's slower than normal code, so it's best kept out of hot loops.",
+      "interview": true
+    },
+    {
+      "q": "What does the `volatile` keyword do, and when should you use it?",
+      "a": "It makes every read of a field fetch the latest value, so one thread reliably sees another thread's change, instead of a remembered copy. Use it only for simple flags shared between threads. For counters or several values, use `Interlocked` or `lock`, and for stopping work, prefer a `CancellationToken`.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What happens with this code?",
+      "code": [
+        "var a = 10;",
+        "a = \"ten\";"
+      ],
+      "options": [
+        "It won't build: `a` is an `int`, so it can't hold text",
+        "It builds, and `a` becomes text",
+        "It builds, but stops with an error when it runs",
+        "It prints ten"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "`var` fixes the type when you build: here `int`. With `dynamic` instead, these lines would build, because the type is only checked while the program runs.",
+      "topic": "var-vs-dynamic"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "dynamic value = 10;",
+        "Console.WriteLine(value + 5);",
+        "value = \"ten\";",
+        "Console.WriteLine(value + 5);"
+      ],
+      "options": [
+        "15\nten5",
+        "15\n15",
+        "15\nten 5",
+        "10\nten"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "A `dynamic` variable can change type. Its `+` is decided while the program runs: number + number adds, and text + number joins them as text.",
+      "topic": "dynamic-type"
+    },
+    {
+      "q": "What is reflection?",
+      "options": [
+        "Code that inspects types while the program runs (their properties and methods) and can even call them by name",
+        "Copying one object into another",
+        "Reversing the items in an array",
+        "Converting text into numbers"
+      ],
+      "answer": 0,
+      "why": "It's how tools like serializers, test runners and AutoMapper work with classes they've never seen before.",
+      "topic": "reflection"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "foreach (var p in typeof(Book).GetProperties())",
+        "    Console.WriteLine(p.Name);",
+        "",
+        "class Book",
+        "{",
+        "    public string Title { get; set; } = \"\";",
+        "    public int Pages { get; set; }",
+        "}"
+      ],
+      "options": [
+        "Title\nPages",
+        "Book",
+        "Title",
+        "string\nint"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`typeof(Book)` gives the class's description, and `GetProperties()` lists its public properties. `p.Name` is each property's name.",
+      "topic": "reflection"
+    },
+    {
+      "q": "What does `volatile` do to a field?",
+      "options": [
+        "It makes every thread read the latest value, instead of an old copy kept in a cache",
+        "It makes the field read-only",
+        "It locks the field so only one thread can change it",
+        "It deletes the field when the program ends"
+      ],
+      "answer": 0,
+      "why": "It's for simple flags, like a `stop` signal that one thread sets and another reads. It does not make `count++` safe: use `lock` or `Interlocked` for that.",
+      "topic": "volatile-keyword"
+    }
+  ]
+}

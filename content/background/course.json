@@ -1,0 +1,273 @@
+{
+  "title": "Background Work and Messaging: Jobs, Queues and Reliable Messages",
+  "short": "Background work",
+  "logo": "BG",
+  "language": "csharp",
+  "web": true,
+  "selfHosted": true,
+  "subtitle": "Do slow work without making anyone wait: background services and queues inside your app, scheduled jobs with Hangfire, message queues like RabbitMQ between services, and the patterns that make sure no message is lost or handled twice.",
+  "schedule": {
+    "length": "About 3 weeks",
+    "hoursPerDay": 1.5,
+    "daysPerWeek": 5,
+    "tools": "The .NET 10 SDK and VS Code or Visual Studio. Almost every example runs right here on the site. Docker Desktop is only needed in Module 4, to run RabbitMQ on your own computer."
+  },
+  "audience": {
+    "summary": "This course is for people who have finished the ASP.NET Core Web API course, or can build an API with dependency injection, EF Core and async code. You don't need any messaging experience: every new word is explained the first time it appears.",
+    "points": [
+      "Your API sends emails or builds reports while the caller waits, and it feels slow",
+      "You need a job to run every night, or an hour after something happens",
+      "You hear \"queue\", \"RabbitMQ\", \"outbox\" or \"idempotent\" at work and want to understand them"
+    ]
+  },
+  "outcomes": [
+    "Run work in the background with hosted services, and stop it safely when the app shuts down",
+    "Pass work from an endpoint to a background worker with a channel, using scoped services correctly",
+    "Schedule fire-and-forget, delayed and recurring jobs with Hangfire, with retries",
+    "Send and receive messages between services with RabbitMQ, and know when to choose Azure Service Bus",
+    "Make messaging reliable with idempotent consumers, the outbox pattern, retries and dead-letter queues"
+  ],
+  "levels": [
+    {
+      "id": "beginner",
+      "name": "Inside one app",
+      "summary": "Hosted services, background loops and in-memory queues."
+    },
+    {
+      "id": "intermediate",
+      "name": "Jobs and messages",
+      "summary": "Scheduled jobs with Hangfire, and message queues between services."
+    },
+    {
+      "id": "advanced",
+      "name": "Never lose a message",
+      "summary": "Duplicates, the outbox pattern, retries and dead letters."
+    }
+  ],
+  "lessonFormat": {
+    "intro": "Every topic is short (about 2 minutes of reading) and always has the same four parts, so you always know where to look. Each module then ends with a hands-on practice, a self-check and a quiz.",
+    "parts": [
+      {
+        "key": "what",
+        "title": "What it is",
+        "text": "The idea in two or three plain sentences."
+      },
+      {
+        "key": "analogy",
+        "title": "Real-life comparison",
+        "text": "The same idea from everyday life."
+      },
+      {
+        "key": "code",
+        "title": "Tiny example",
+        "text": "A small program you can Run right here. It starts its own app or worker, uses it and stops it, so you see everything that happens, in order."
+      },
+      {
+        "key": "why",
+        "title": "Why it matters",
+        "text": "When a real developer uses it."
+      }
+    ],
+    "example": {
+      "title": "A background service",
+      "what": "A **background service** is a class that keeps running next to your API, outside any request. You write its loop in `ExecuteAsync`, and the app starts and stops it for you.",
+      "analogy": "A dishwasher in a restaurant kitchen: it keeps working while the waiters serve customers.",
+      "code": [
+        "public class Cleaner : BackgroundService",
+        "{",
+        "    protected override async Task ExecuteAsync(CancellationToken stop)",
+        "    {",
+        "        while (!stop.IsCancellationRequested)",
+        "            await Task.Delay(TimeSpan.FromHours(1), stop);   // then tidy up",
+        "    }",
+        "}"
+      ],
+      "why": "Emails, reports and clean-ups shouldn't make a user wait for an answer."
+    }
+  },
+  "modules": [
+    {
+      "number": 1,
+      "slug": "bg-basics",
+      "title": "Work Outside the Request",
+      "level": "beginner",
+      "days": 2,
+      "topics": [
+        {
+          "slug": "why-background",
+          "title": "Why some work shouldn't make callers wait"
+        },
+        {
+          "slug": "hosted-services",
+          "title": "Hosted services: code that runs with your app"
+        },
+        {
+          "slug": "background-service",
+          "title": "BackgroundService: a loop that keeps going"
+        },
+        {
+          "slug": "graceful-shutdown",
+          "title": "Stopping politely with the stopping token"
+        },
+        {
+          "slug": "worker-template",
+          "title": "Worker Service projects"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "slug": "bg-queues",
+      "title": "Queues Inside Your App",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "channels",
+          "title": "Channels: a queue between two parts of your code"
+        },
+        {
+          "slug": "endpoint-to-worker",
+          "title": "From an endpoint to a background worker"
+        },
+        {
+          "slug": "scopes-in-workers",
+          "title": "Scoped services, like a DbContext, in a worker"
+        },
+        {
+          "slug": "full-queues",
+          "title": "When the queue is full"
+        },
+        {
+          "slug": "worker-errors",
+          "title": "When a job fails"
+        },
+        {
+          "slug": "in-memory-limits",
+          "title": "What an in-memory queue can't do"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "slug": "bg-hangfire",
+      "title": "Scheduled Jobs with Hangfire",
+      "level": "intermediate",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "why-hangfire",
+          "title": "Why use a job library"
+        },
+        {
+          "slug": "hangfire-setup",
+          "title": "Setting up Hangfire"
+        },
+        {
+          "slug": "fire-and-forget",
+          "title": "Fire-and-forget jobs"
+        },
+        {
+          "slug": "delayed-jobs",
+          "title": "Delayed jobs"
+        },
+        {
+          "slug": "recurring-jobs",
+          "title": "Recurring jobs and cron"
+        },
+        {
+          "slug": "job-retries",
+          "title": "Automatic retries"
+        },
+        {
+          "slug": "hangfire-dashboard",
+          "title": "The Hangfire dashboard"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "slug": "bg-messaging",
+      "title": "Message Queues Between Services",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "why-messaging",
+          "title": "Why services send each other messages"
+        },
+        {
+          "slug": "queues-and-topics",
+          "title": "Queues, and publish and subscribe"
+        },
+        {
+          "slug": "message-design",
+          "title": "Designing a message"
+        },
+        {
+          "slug": "rabbitmq-start",
+          "title": "Starting RabbitMQ"
+        },
+        {
+          "slug": "rabbitmq-send",
+          "title": "Sending a message to RabbitMQ"
+        },
+        {
+          "slug": "rabbitmq-receive",
+          "title": "Receiving messages in a worker"
+        },
+        {
+          "slug": "azure-service-bus",
+          "title": "Azure Service Bus"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "slug": "bg-reliability",
+      "title": "Reliable Messaging",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "at-least-once",
+          "title": "Messages can arrive twice"
+        },
+        {
+          "slug": "idempotent-consumers",
+          "title": "Idempotent consumers"
+        },
+        {
+          "slug": "outbox",
+          "title": "The outbox pattern"
+        },
+        {
+          "slug": "retries-backoff",
+          "title": "Retrying with backoff"
+        },
+        {
+          "slug": "dead-letters",
+          "title": "Dead-letter queues"
+        },
+        {
+          "slug": "watching-workers",
+          "title": "Watching background work"
+        }
+      ]
+    }
+  ],
+  "finish": {
+    "title": "The Finish Line",
+    "days": 2,
+    "items": [
+      {
+        "slug": "bg-capstone",
+        "title": "Capstone project: booking confirmations with an outbox"
+      },
+      {
+        "slug": "bg-next-steps",
+        "title": "What to learn next"
+      }
+    ]
+  }
+}

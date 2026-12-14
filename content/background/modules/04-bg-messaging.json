@@ -1,0 +1,423 @@
+{
+  "goals": [
+    "By the end you can explain what a message broker adds between services, and the difference between a queue and publish/subscribe",
+    "By the end you can design a small, clear message, and send and receive it with RabbitMQ",
+    "By the end you can acknowledge messages at the right moment, and know when to choose Azure Service Bus"
+  ],
+  "topics": [
+    {
+      "slug": "why-messaging",
+      "what": "When one service calls another over HTTP, both must be up, and the caller waits. With a **message broker** (like RabbitMQ or Azure Service Bus) in between, the sender leaves a **message** and moves on; the receiver takes it when it is ready, even if it was offline when the message was sent. Busy moments are smoothed out, and new receivers can join without changing the sender. The cost: one more server to run, and work that happens a little later.",
+      "analogy": "Leaving a voicemail instead of calling until someone answers: the message waits until they are free.",
+      "why": "It is how large systems stay up when one part is slow or down: the work simply waits in the queue."
+    },
+    {
+      "slug": "queues-and-topics",
+      "what": "Brokers deliver in two main ways. A **queue** gives each message to **one** receiver; several receivers on the same queue share the work (they are called **competing consumers**). **Publish/subscribe** gives every subscriber its **own copy**: when a booking is confirmed, the email service and the invoice service both hear about it. RabbitMQ does this with **exchanges** that copy messages into queues; Azure Service Bus has **topics** with **subscriptions**.",
+      "analogy": "A queue is a ticket desk with several clerks: each customer is served once. Publish/subscribe is a newspaper: every subscriber gets their own copy.",
+      "why": "Choosing between \"one of you do this\" and \"everyone, this happened\" is the first decision in any messaging design."
+    },
+    {
+      "slug": "message-design",
+      "what": "A message is a small record, sent as JSON. Name **events** in the past tense (`BookingConfirmed`: something happened) and **commands** as orders (`SendInvoice`: please do this). Include a unique **message id**, the ids the receiver needs, and only the data it can't look up. Once other services read a message, treat its shape like a public API: add fields, but don't rename or remove them.",
+      "analogy": "A delivery note: what happened, which order, the address, and a reference number, not the whole warehouse catalogue.",
+      "code": [
+        "using System.Text.Json;",
+        "",
+        "var message = new BookingConfirmed(",
+        "    MessageId: \"booking-7-confirmed\",",
+        "    BookingId: 7, Guest: \"asha\",",
+        "    CheckIn: new DateOnly(2026, 6, 10),",
+        "    CheckOut: new DateOnly(2026, 6, 13));",
+        "",
+        "var json = JsonSerializer.Serialize(message,",
+        "    new JsonSerializerOptions { WriteIndented = true });",
+        "Console.WriteLine(json);",
+        "",
+        "// The receiver turns the JSON back into the same record",
+        "var copy = JsonSerializer.Deserialize<BookingConfirmed>(json)!;",
+        "Console.WriteLine($\"Received booking {copy.BookingId} for {copy.Guest}\");",
+        "",
+        "// An event: something that has happened, named in the past tense",
+        "public record BookingConfirmed(string MessageId, int BookingId,",
+        "    string Guest, DateOnly CheckIn, DateOnly CheckOut);"
+      ],
+      "output": [
+        "{",
+        "  \"MessageId\": \"booking-7-confirmed\",",
+        "  \"BookingId\": 7,",
+        "  \"Guest\": \"asha\",",
+        "  \"CheckIn\": \"2026-06-10\",",
+        "  \"CheckOut\": \"2026-06-13\"",
+        "}",
+        "Received booking 7 for asha"
+      ],
+      "codeNote": "The message id is built from what the message is about, so sending the same event twice gives the same id. Module 5 uses that to spot duplicates. Sender and receiver can each have their own copy of the record; only the JSON has to match.",
+      "why": "Clear, small messages keep services independent, so each team can change its own code without breaking the others."
+    },
+    {
+      "slug": "rabbitmq-start",
+      "what": "**RabbitMQ** is a free, open-source message broker, and the easiest to try: one Docker command starts it on your computer. Port 5672 is where apps connect; port 15672 is a **management website** (log in with `guest` / `guest`) where you can see queues and messages.",
+      "analogy": "Opening a post office in your own front room, to practise before using the real one.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:4-management"
+      ],
+      "longLinesOk": true,
+      "output": [
+        "Unable to find image 'rabbitmq:4-management' locally",
+        "4-management: Pulling from library/rabbitmq",
+        "Digest: sha256:73dca939cbad888a3111f3db20800f1d30d6c66cae55339423bbfa4e7a425fb7",
+        "Status: Downloaded newer image for rabbitmq:4-management",
+        "717c34c6dfef9a8c274d558ebdc138fb4840b332ff32cb599bb2abcf7cffdf2b"
+      ],
+      "codeNote": "The download lines for each image layer are left out here. `-d` runs it in the background; the last line is the new container's id. Stop it with `docker stop rabbitmq` and start it again with `docker start rabbitmq`. The `guest` login only works from your own computer, which is fine for learning.",
+      "why": "A real broker on your own computer lets you see messages wait, arrive and be retried."
+    },
+    {
+      "slug": "rabbitmq-send",
+      "what": "Add the package **RabbitMQ.Client**, open a **connection** and a **channel**, make sure the queue exists, and **publish** the message's bytes. Mark the queue **durable** and the message **persistent**, so both survive a RabbitMQ restart. The sender doesn't need the receiver to be running: here it isn't, and the messages simply wait.",
+      "analogy": "Posting a letter: you only need the post office to be open, not the person you are writing to.",
+      "fragment": true,
+      "runCommand": "dotnet run",
+      "filename": "Sender/Program.cs",
+      "code": [
+        "using System.Text.Json;",
+        "using RabbitMQ.Client;",
+        "",
+        "var factory = new ConnectionFactory { HostName = \"localhost\" };",
+        "await using var connection = await factory.CreateConnectionAsync();",
+        "await using var channel = await connection.CreateChannelAsync();",
+        "",
+        "// Make sure the queue exists (does nothing if it already does)",
+        "await channel.QueueDeclareAsync(\"booking-emails\", durable: true,",
+        "    exclusive: false, autoDelete: false);",
+        "",
+        "foreach (var message in new[] {",
+        "    new BookingConfirmed(7, \"asha\", new DateOnly(2026, 6, 10)),",
+        "    new BookingConfirmed(8, \"ravi\", new DateOnly(2026, 6, 12)) })",
+        "{",
+        "    var body = JsonSerializer.SerializeToUtf8Bytes(message);",
+        "    var properties = new BasicProperties",
+        "    {",
+        "        Persistent = true,                   // keep it if RabbitMQ restarts",
+        "        MessageId = $\"booking-{message.BookingId}-confirmed\",",
+        "    };",
+        "    await channel.BasicPublishAsync(exchange: \"\",",
+        "        routingKey: \"booking-emails\", mandatory: false,",
+        "        basicProperties: properties, body: body);",
+        "    Console.WriteLine($\"Sent: {JsonSerializer.Serialize(message)}\");",
+        "}",
+        "",
+        "public record BookingConfirmed(int BookingId, string Guest,",
+        "                               DateOnly CheckIn);"
+      ],
+      "output": [
+        "Sent: {\"BookingId\":7,\"Guest\":\"asha\",\"CheckIn\":\"2026-06-10\"}",
+        "Sent: {\"BookingId\":8,\"Guest\":\"ravi\",\"CheckIn\":\"2026-06-12\"}"
+      ],
+      "codeNote": "Make the project with `dotnet new console -o Sender` and `dotnet add package RabbitMQ.Client`. The exchange `\"\"` is RabbitMQ's default one: it puts a message straight into the queue named by `routingKey`. After this run, `docker exec rabbitmq rabbitmqctl list_queues` showed `booking-emails` with 2 messages ready.",
+      "why": "Publishing a message is all the sender has to do: who reads it, and when, is no longer its problem."
+    },
+    {
+      "slug": "rabbitmq-receive",
+      "what": "A receiver is a worker: a `BackgroundService` that **consumes** a queue. RabbitMQ pushes each message to it; the worker does the job and then sends an **ack** (acknowledgement): \"done, you can forget it\". Until the ack arrives, RabbitMQ keeps the message, and gives it to someone else if the worker dies. `BasicQos` with 1 means \"send me one message at a time\".",
+      "analogy": "Signing for a parcel: until you sign, the courier still has it on their list.",
+      "fragment": true,
+      "runCommand": "dotnet run",
+      "filename": "EmailWorker/Program.cs",
+      "code": [
+        "using System.Text.Json;",
+        "using RabbitMQ.Client;",
+        "using RabbitMQ.Client.Events;",
+        "",
+        "var builder = Host.CreateApplicationBuilder(args);",
+        "builder.Services.AddSingleton<IConnectionFactory>(",
+        "    new ConnectionFactory { HostName = \"localhost\" });",
+        "builder.Services.AddHostedService<EmailWorker>();",
+        "builder.Build().Run();",
+        "",
+        "public record BookingConfirmed(int BookingId, string Guest,",
+        "                               DateOnly CheckIn);",
+        "",
+        "public class EmailWorker(IConnectionFactory factory,",
+        "    ILogger<EmailWorker> log) : BackgroundService",
+        "{",
+        "    protected override async Task ExecuteAsync(CancellationToken stop)",
+        "    {",
+        "        await using var connection =",
+        "            await factory.CreateConnectionAsync(stop);",
+        "        await using var channel =",
+        "            await connection.CreateChannelAsync(cancellationToken: stop);",
+        "        await channel.QueueDeclareAsync(\"booking-emails\", durable: true,",
+        "            exclusive: false, autoDelete: false, cancellationToken: stop);",
+        "        // Take one message at a time",
+        "        await channel.BasicQosAsync(0, 1, false, stop);",
+        "",
+        "        var consumer = new AsyncEventingBasicConsumer(channel);",
+        "        consumer.ReceivedAsync += async (_, delivery) =>",
+        "        {",
+        "            var message = JsonSerializer",
+        "                .Deserialize<BookingConfirmed>(delivery.Body.Span)!;",
+        "            log.LogInformation(\"Emailing {Guest} about booking {Id}\",",
+        "                message.Guest, message.BookingId);",
+        "            await Task.Delay(300);                  // send the email",
+        "            // Only now tell RabbitMQ it can forget the message",
+        "            await channel.BasicAckAsync(delivery.DeliveryTag, false);",
+        "        };",
+        "        await channel.BasicConsumeAsync(\"booking-emails\", autoAck: false,",
+        "            consumer: consumer, cancellationToken: stop);",
+        "",
+        "        await Task.Delay(Timeout.Infinite, stop);  // keep listening",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Using launch settings from C:\\Practice\\EmailWorker\\Properties\\launchSettings.json...",
+        "Building...",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Application started. Press Ctrl+C to shut down.",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Hosting environment: Development",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Content root path: C:\\Practice\\EmailWorker",
+        "info: EmailWorker[0]",
+        "      Emailing asha about booking 7",
+        "info: EmailWorker[0]",
+        "      Emailing ravi about booking 8"
+      ],
+      "codeNote": "Made with `dotnet new worker -o EmailWorker` (its `Worker.cs` deleted) and the same package. Both messages sent before the worker started were waiting for it, and afterwards the queue showed 0 messages. Start a second copy of the worker and the two share the queue's messages: that is how you scale up when work piles up.",
+      "why": "Acknowledging after the work, not before, is what makes sure no message is lost when a worker crashes."
+    },
+    {
+      "slug": "azure-service-bus",
+      "what": "**Azure Service Bus** is Microsoft's hosted broker: nothing to install or keep running. It has **queues** and **topics with subscriptions**, and extras like scheduled messages, duplicate detection and **dead-letter** queues built in. The package **Azure.Messaging.ServiceBus** gives you a sender and a **processor**, which works like the worker you just wrote.",
+      "analogy": "Using the national postal service instead of running your own post office.",
+      "fragment": true,
+      "code": [
+        "using Azure.Messaging.ServiceBus;",
+        "",
+        "var connectionString = builder.Configuration[\"ServiceBus\"]!;",
+        "await using var client = new ServiceBusClient(connectionString);",
+        "",
+        "// Send",
+        "await using var sender = client.CreateSender(\"booking-emails\");",
+        "var confirmed = new BookingConfirmed(7, \"asha\", new DateOnly(2026, 6, 10));",
+        "await sender.SendMessageAsync(",
+        "    new ServiceBusMessage(BinaryData.FromObjectAsJson(confirmed))",
+        "    {",
+        "        MessageId = \"booking-7-confirmed\",",
+        "    });",
+        "",
+        "// Receive",
+        "await using var processor = client.CreateProcessor(\"booking-emails\");",
+        "processor.ProcessMessageAsync += async args =>",
+        "{",
+        "    var message = args.Message.Body.ToObjectFromJson<BookingConfirmed>()!;",
+        "    Console.WriteLine($\"Emailing {message.Guest}\");",
+        "    await args.CompleteMessageAsync(args.Message);   // like an ack",
+        "};",
+        "processor.ProcessErrorAsync += args =>",
+        "{",
+        "    Console.WriteLine($\"Error: {args.Exception.Message}\");",
+        "    return Task.CompletedTask;",
+        "};",
+        "await processor.StartProcessingAsync();"
+      ],
+      "codeNote": "This needs an Azure account, so it doesn't run here; the code was checked by building it with version 7.21.0. In production, prefer signing in without a secret: `new ServiceBusClient(\"myshop.servicebus.windows.net\", new DefaultAzureCredential())`. Libraries like **MassTransit** and **Wolverine** hide the differences, so the same code can use RabbitMQ on your computer and Service Bus in Azure.",
+      "why": "If your apps already run in Azure, a hosted broker means one less server to patch, back up and watch."
+    }
+  ],
+  "practice": {
+    "title": "A tiny publish/subscribe broker",
+    "task": "Build a small in-memory broker that works like publish/subscribe: every subscriber gets its own copy of every message. Each subscriber gets its own channel; publishing writes the message into all of them. The main program is ready.",
+    "steps": [
+      "In `Subscribe`, create an unbounded `Channel<string>`, add it to `_subscribers`, and return its `Reader`.",
+      "In `PublishAsync`, loop over `_subscribers` and `await` writing the message to each one's `Writer`.",
+      "In `Complete`, call `Writer.Complete()` on every subscriber's channel.",
+      "Run it: both \"services\" should get both messages."
+    ],
+    "starter": [
+      "using System.Threading.Channels;",
+      "",
+      "var broker = new Broker();",
+      "var emails = broker.Subscribe();      // the email service",
+      "var invoices = broker.Subscribe();    // the invoice service",
+      "",
+      "await broker.PublishAsync(\"Booking 7 confirmed\");",
+      "await broker.PublishAsync(\"Booking 8 confirmed\");",
+      "broker.Complete();",
+      "",
+      "await foreach (var m in emails.ReadAllAsync())",
+      "    Console.WriteLine($\"Email service got: {m}\");",
+      "await foreach (var m in invoices.ReadAllAsync())",
+      "    Console.WriteLine($\"Invoice service got: {m}\");",
+      "",
+      "// Every subscriber gets every message",
+      "public class Broker",
+      "{",
+      "    private readonly List<Channel<string>> _subscribers = [];",
+      "",
+      "    // TODO: Subscribe, PublishAsync and Complete",
+      "}"
+    ],
+    "expected": [
+      "Email service got: Booking 7 confirmed",
+      "Email service got: Booking 8 confirmed",
+      "Invoice service got: Booking 7 confirmed",
+      "Invoice service got: Booking 8 confirmed"
+    ],
+    "hint": "`Subscribe` returns `ChannelReader<string>`. In a real broker, RabbitMQ's fanout exchange does exactly this copying for you.",
+    "solution": [
+      "using System.Threading.Channels;",
+      "",
+      "var broker = new Broker();",
+      "var emails = broker.Subscribe();      // the email service",
+      "var invoices = broker.Subscribe();    // the invoice service",
+      "",
+      "await broker.PublishAsync(\"Booking 7 confirmed\");",
+      "await broker.PublishAsync(\"Booking 8 confirmed\");",
+      "broker.Complete();",
+      "",
+      "await foreach (var m in emails.ReadAllAsync())",
+      "    Console.WriteLine($\"Email service got: {m}\");",
+      "await foreach (var m in invoices.ReadAllAsync())",
+      "    Console.WriteLine($\"Invoice service got: {m}\");",
+      "",
+      "// Every subscriber gets every message",
+      "public class Broker",
+      "{",
+      "    private readonly List<Channel<string>> _subscribers = [];",
+      "",
+      "    public ChannelReader<string> Subscribe()",
+      "    {",
+      "        var channel = Channel.CreateUnbounded<string>();",
+      "        _subscribers.Add(channel);",
+      "        return channel.Reader;",
+      "    }",
+      "",
+      "    public async Task PublishAsync(string message)",
+      "    {",
+      "        foreach (var subscriber in _subscribers)",
+      "            await subscriber.Writer.WriteAsync(message);",
+      "    }",
+      "",
+      "    public void Complete()",
+      "    {",
+      "        foreach (var subscriber in _subscribers)",
+      "            subscriber.Writer.Complete();",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "Email service got: Booking 7 confirmed",
+      "Email service got: Booking 8 confirmed",
+      "Invoice service got: Booking 7 confirmed",
+      "Invoice service got: Booking 8 confirmed"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between a queue and publish/subscribe?",
+      "a": "A queue delivers each message to exactly one receiver, so several receivers share the work (competing consumers). Publish/subscribe delivers a copy of each message to every subscriber, so several services can each react to the same event.",
+      "interview": true
+    },
+    {
+      "q": "Why would you put a message broker between two services instead of calling over HTTP?",
+      "a": "The sender doesn't wait and doesn't need the receiver to be running: messages wait in the broker. Spikes are absorbed, failed work can be retried, and new receivers can be added without changing the sender. The trade-off is an extra piece of infrastructure, and results that arrive a little later.",
+      "interview": true
+    },
+    {
+      "q": "Why does the worker acknowledge a message only after doing the work?",
+      "a": "If it acknowledged first and then crashed, the message would be gone and the work never done. Acknowledging after the work means a crash leaves the message in the queue, so it is delivered again."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "using System.Text.Json;",
+        "",
+        "var json = JsonSerializer.Serialize(new OrderShipped(42, \"UPS\"));",
+        "Console.WriteLine(json);",
+        "",
+        "public record OrderShipped(int OrderId, string Carrier);"
+      ],
+      "options": [
+        "{\"OrderId\":42,\"Carrier\":\"UPS\"}",
+        "{\"orderId\":42,\"carrier\":\"UPS\"}",
+        "OrderShipped { OrderId = 42, Carrier = UPS }",
+        "[42,\"UPS\"]"
+      ],
+      "answer": 0,
+      "runs": true,
+      "mono": true,
+      "why": "`JsonSerializer` keeps the property names as written unless you ask for camelCase. ASP.NET Core's own JSON uses camelCase by default, which is why both sides should agree on the options.",
+      "topic": "message-design"
+    },
+    {
+      "q": "Ten messages are in a queue, and two workers consume it. How many messages does each worker handle?",
+      "options": [
+        "They share them: each message goes to one worker",
+        "Each worker gets all ten",
+        "Only the first worker gets any",
+        "Five each, always exactly"
+      ],
+      "answer": 0,
+      "why": "A queue gives each message to one consumer. How many each one gets depends on how fast they are.",
+      "topic": "queues-and-topics"
+    },
+    {
+      "q": "Which name fits an event?",
+      "options": [
+        "PaymentReceived",
+        "ReceivePayment",
+        "PaymentService",
+        "IPayment"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Events say what has already happened, in the past tense. `ReceivePayment` would be a command.",
+      "topic": "message-design"
+    },
+    {
+      "q": "A worker crashes after taking a message but before sending the ack. What does RabbitMQ do?",
+      "options": [
+        "Delivers the message again",
+        "Deletes the message",
+        "Sends it back to the sender",
+        "Waits for that same worker forever"
+      ],
+      "answer": 0,
+      "why": "Unacknowledged messages go back in the queue when the connection drops, so another (or the restarted) worker gets them.",
+      "topic": "rabbitmq-receive"
+    },
+    {
+      "q": "What is port 15672 used for in the RabbitMQ container?",
+      "options": [
+        "The management website",
+        "Apps sending and receiving messages",
+        "The database",
+        "Nothing by default"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Apps connect on 5672; the management image adds a website on 15672 to look at queues and messages.",
+      "topic": "rabbitmq-start"
+    },
+    {
+      "q": "What does `Persistent = true` on a RabbitMQ message protect against?",
+      "options": [
+        "Losing it if RabbitMQ restarts",
+        "Being delivered twice",
+        "Being read by the wrong service",
+        "Being too large"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "A persistent message in a durable queue is written to disk, so it survives a broker restart.",
+      "topic": "rabbitmq-send"
+    }
+  ]
+}

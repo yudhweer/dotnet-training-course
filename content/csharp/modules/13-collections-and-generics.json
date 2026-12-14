@@ -1,0 +1,761 @@
+{
+  "goals": [
+    "By the end you can choose the right collection (List, Dictionary, Stack, Queue, HashSet and the sorted ones) for a job.",
+    "By the end you can write your own generic classes and methods, and use Func, Action and Predicate.",
+    "By the end you can sort, filter and search collections, including with LINQ."
+  ],
+  "topics": [
+    {
+      "slug": "collections-overview",
+      "what": "An array has a fixed size, chosen when it's made. A **collection** is a container that grows and shrinks as you add and remove items, and comes with handy methods for searching and sorting. .NET has three families: the old **non-generic** ones (`System.Collections`), the modern **generic** ones (`System.Collections.Generic`, which you'll use most), and thread-safe **concurrent** ones (Module 16).",
+      "analogy": "An egg box holds exactly 12 eggs. A shopping bag stretches to hold whatever you put in it.",
+      "code": [
+        "using System.Collections;           // where the older collections live",
+        "",
+        "int[] box = new int[2];              // array: size 2, forever",
+        "var bag = new ArrayList();           // collection: grows when needed",
+        "for (int i = 1; i <= 5; i++) bag.Add(i);",
+        "Console.WriteLine($\"Array: {box.Length}, collection: {bag.Count}\");"
+      ],
+      "output": [
+        "Array: 2, collection: 5"
+      ],
+      "codeNote": "`using` lines go at the very top of `Program.cs`. The generic collections don't need one: new projects include `System.Collections.Generic` automatically.",
+      "why": "Real data rarely has a known size: orders, users and messages keep arriving. Collections handle that for you."
+    },
+    {
+      "slug": "arraylist",
+      "what": "`ArrayList` is the original growable list. It keeps items in order, by position, and accepts **any** type, because it stores everything as `object`. You can add, insert, remove and loop through items, and `Count` tells you how many there are.",
+      "analogy": "A junk drawer: it takes anything, keeps it in the order you dropped it in, and always has room.",
+      "code": [
+        "using System.Collections;",
+        "",
+        "var list = new ArrayList();",
+        "list.Add(\"Asha\");                 // text",
+        "list.Add(25);                     // a number: anything goes in",
+        "list.Insert(0, \"First\");         // put at position 0",
+        "list.Remove(25);                  // remove by value",
+        "foreach (var item in list) Console.WriteLine(item);"
+      ],
+      "output": [
+        "First",
+        "Asha"
+      ],
+      "why": "You'll find `ArrayList` in older code. For new code, use `List<T>` (later in this module), which is safer and faster."
+    },
+    {
+      "slug": "hashtable",
+      "what": "A `Hashtable` stores **key/value pairs**: you put a value in under a key, and later get it back by that key, very quickly. Each key must be unique. Like `ArrayList`, it accepts any type, and the order of the items isn't fixed.",
+      "analogy": "A coat check: you hand over your coat, get ticket 42, and ticket 42 brings back exactly your coat.",
+      "code": [
+        "using System.Collections;",
+        "",
+        "var capitals = new Hashtable();",
+        "capitals[\"India\"] = \"New Delhi\";              // key = value",
+        "capitals.Add(\"Japan\", \"Tokyo\");               // another way to add",
+        "Console.WriteLine(capitals[\"Japan\"]);           // Tokyo",
+        "Console.WriteLine(capitals.ContainsKey(\"Peru\")); // False",
+        "Console.WriteLine(capitals.Count);              // 2"
+      ],
+      "output": [
+        "Tokyo",
+        "False",
+        "2"
+      ],
+      "why": "Looking things up by a key, like a product code or a user ID, is one of the most common jobs in programming."
+    },
+    {
+      "slug": "non-generic-stack",
+      "what": "A `Stack` is **last in, first out** (LIFO): the last item you put on is the first one you take off. `Push` adds to the top, `Pop` removes from the top, and `Peek` looks at the top without removing it.",
+      "analogy": "A pile of plates: you add a clean plate on top, and you take the top one first.",
+      "code": [
+        "using System.Collections;",
+        "",
+        "var plates = new Stack();",
+        "plates.Push(\"Plate 1\");",
+        "plates.Push(\"Plate 2\");",
+        "plates.Push(\"Plate 3\");",
+        "Console.WriteLine(plates.Pop());     // Plate 3: last in, first out",
+        "Console.WriteLine(plates.Peek());    // Plate 2: look, don't remove",
+        "Console.WriteLine(plates.Count);     // 2"
+      ],
+      "output": [
+        "Plate 3",
+        "Plate 2",
+        "2"
+      ],
+      "why": "Undo buttons and the browser's Back button are stacks: the most recent action is the first one undone."
+    },
+    {
+      "slug": "non-generic-queue",
+      "what": "A `Queue` is **first in, first out** (FIFO): items leave in the same order they arrived. `Enqueue` adds to the back, `Dequeue` removes from the front, and `Peek` looks at the front without removing it.",
+      "analogy": "A queue at a ticket counter: whoever arrived first is served first.",
+      "code": [
+        "using System.Collections;",
+        "",
+        "var line = new Queue();",
+        "line.Enqueue(\"Asha\");",
+        "line.Enqueue(\"Ravi\");",
+        "line.Enqueue(\"Meena\");",
+        "Console.WriteLine(line.Dequeue());   // Asha: first in, first out",
+        "Console.WriteLine(line.Peek());      // Ravi is next",
+        "Console.WriteLine(line.Count);       // 2"
+      ],
+      "output": [
+        "Asha",
+        "Ravi",
+        "2"
+      ],
+      "why": "Print jobs, customer support tickets and messages waiting to be processed are all handled in a queue."
+    },
+    {
+      "slug": "non-generic-sortedlist",
+      "what": "A `SortedList` stores key/value pairs like a `Hashtable`, but always keeps them **sorted by key**. You can get a value by its key, or by its position. Each item in a loop is a `DictionaryEntry`, with a `Key` and a `Value`.",
+      "analogy": "A phone's contact list: add people in any order, and they always appear A to Z.",
+      "code": [
+        "using System.Collections;",
+        "",
+        "var marks = new SortedList();",
+        "marks.Add(\"Ravi\", 67);",
+        "marks.Add(\"Asha\", 82);",
+        "marks.Add(\"Meena\", 45);",
+        "foreach (DictionaryEntry entry in marks)",
+        "    Console.WriteLine($\"{entry.Key}: {entry.Value}\");   // A to Z"
+      ],
+      "output": [
+        "Asha: 82",
+        "Meena: 45",
+        "Ravi: 67"
+      ],
+      "why": "When data must always be shown in order, like a dictionary of words, keeping it sorted as you add saves sorting it again and again."
+    },
+    {
+      "slug": "non-generic-pros-and-cons",
+      "what": "**Advantages:** they grow as needed, accept any type, and have useful methods. **Disadvantages:** they aren't **type-safe** (C# can't stop the wrong type going in, so mistakes crash the program later), you must cast items back to their real type, and value types like `int` are boxed and unboxed (Module 10), which is slow.",
+      "analogy": "A box labelled \"stuff\": anything fits, but you have to check what each thing is when you take it out.",
+      "code": [
+        "using System.Collections;",
+        "",
+        "var prices = new ArrayList();",
+        "prices.Add(100);                 // boxed: the int becomes an object",
+        "prices.Add(250);",
+        "// prices.Add(\"fifty\");      // accepted, but the loop stops with an error",
+        "int total = 0;",
+        "foreach (int p in prices) total += p;   // each item is cast back to int",
+        "Console.WriteLine(total);        // 350"
+      ],
+      "output": [
+        "350"
+      ],
+      "why": "These problems are exactly what generics (the next topic) were invented to fix."
+    },
+    {
+      "slug": "generics",
+      "what": "**Generics** let you write a class or method once, with a placeholder type, usually called `T`, and choose the real type when you use it: `Box<int>`, `Box<string>`. The result is **type-safe** (only that type is allowed in), needs no casting, and doesn't box values.",
+      "analogy": "A label maker for jars: the jar is the same, but once it's labelled \"Sugar\", only sugar goes in.",
+      "code": [
+        "var number = new Box<int>(42);",
+        "var word = new Box<string>(\"hello\");",
+        "Console.WriteLine(number.Item + 1);       // 43: a real int, no cast",
+        "Console.WriteLine(word.Item.ToUpper());   // HELLO",
+        "// number.Item = \"oops\";                 // error: this box holds int",
+        "",
+        "class Box<T>                              // T = \"a type, chosen later\"",
+        "{",
+        "    public T Item { get; set; }",
+        "    public Box(T item) { Item = item; }",
+        "}"
+      ],
+      "output": [
+        "43",
+        "HELLO"
+      ],
+      "why": "All modern collections are generic, like `List<T>` and `Dictionary<TKey, TValue>`, and so are many .NET features you'll use daily."
+    },
+    {
+      "slug": "generic-constraints",
+      "what": "A **constraint** limits which types can be used for `T`, written with `where`. For example, `where T : IComparable<T>` means \"T must be a type whose values can be compared\", so inside the method you're allowed to call `CompareTo`. Other common constraints are `where T : class` (any class) and `where T : SomeBaseClass`.",
+      "analogy": "A ride at a theme park: anyone can ride, as long as they're taller than the line on the sign.",
+      "code": [
+        "Console.WriteLine(Biggest(3, 9));              // 9",
+        "Console.WriteLine(Biggest(\"apple\", \"mango\"));  // mango: later A to Z",
+        "",
+        "T Biggest<T>(T a, T b) where T : IComparable<T>   // T must be comparable",
+        "{",
+        "    if (a.CompareTo(b) > 0) return a;   // CompareTo: above 0 = a is bigger",
+        "    return b;",
+        "}"
+      ],
+      "output": [
+        "9",
+        "mango"
+      ],
+      "why": "Constraints let generic code use the features it needs while staying safe, so nobody can call it with a type that wouldn't work."
+    },
+    {
+      "slug": "generic-delegates",
+      "what": "In Module 12 you declared your own delegate types. .NET has three ready-made generic ones, so you rarely need to. `Func<...>` returns a value, and its **last** type is the result. `Action<...>` returns nothing. `Predicate<T>` takes one value and returns `bool`, which makes it perfect for yes/no checks.",
+      "analogy": "Ready-made envelope sizes at the post office, instead of making a custom envelope for every letter.",
+      "code": [
+        "Func<int, int, int> add = (a, b) => a + b;   // 2 ints in, int out",
+        "Action<string> greet = name => Console.WriteLine($\"Hi {name}\");",
+        "Predicate<int> isAdult = age => age >= 18;    // one value in, bool out",
+        "",
+        "Console.WriteLine(add(2, 3));      // 5",
+        "greet(\"Asha\");                    // Hi Asha",
+        "Console.WriteLine(isAdult(15));   // False"
+      ],
+      "output": [
+        "5",
+        "Hi Asha",
+        "False"
+      ],
+      "why": "LINQ, `List<T>` methods and much of .NET accept `Func`, `Action` and `Predicate`, so you'll pass lambdas to them constantly."
+    },
+    {
+      "slug": "generic-collections-overview",
+      "what": "Every old collection has a generic, type-safe replacement: `ArrayList` → `List<T>`, `Hashtable` → `Dictionary<TKey, TValue>`, `Stack` → `Stack<T>`, `Queue` → `Queue<T>`, `SortedList` → `SortedList<TKey, TValue>`. There are new ones too: `HashSet<T>`, `SortedSet<T>`, `SortedDictionary<TKey, TValue>` and `LinkedList<T>`. You choose the item types in the angle brackets.",
+      "analogy": "The same storage boxes as before, but now each one has a fixed label, so nothing ends up in the wrong place.",
+      "code": [
+        "List<string> names = [\"Asha\", \"Ravi\"];         // instead of ArrayList",
+        "var ages = new Dictionary<string, int>();      // instead of Hashtable",
+        "ages[\"Asha\"] = 20;",
+        "var undo = new Stack<string>();                 // instead of Stack",
+        "var line = new Queue<int>();                    // instead of Queue",
+        "Console.WriteLine($\"{names.Count} names, Asha is {ages[\"Asha\"]}\");"
+      ],
+      "output": [
+        "2 names, Asha is 20"
+      ],
+      "why": "In modern C#, always reach for the generic collections. The non-generic ones are kept only so old code still works."
+    },
+    {
+      "slug": "list",
+      "what": "`List<T>` is the collection you'll use most: an ordered list of one type that grows as needed. It has `Add`, `Insert`, `Remove`, `Contains`, `IndexOf`, `Sort` and more, and you can reach any item by position, like `fruits[0]`. You can fill it with square brackets, just like an array.",
+      "analogy": "A to-do list on your phone: add, remove, reorder, and it's always the right length.",
+      "code": [
+        "List<string> fruits = [\"Mango\", \"Apple\"];",
+        "fruits.Add(\"Banana\");                  // grows as needed",
+        "fruits.Insert(0, \"Kiwi\");              // put at the front",
+        "fruits.Remove(\"Apple\");                // remove by value",
+        "fruits.Sort();                         // A to Z",
+        "Console.WriteLine(string.Join(\", \", fruits));   // one line of text",
+        "Console.WriteLine(fruits.Contains(\"Kiwi\"));     // True"
+      ],
+      "output": [
+        "Banana, Kiwi, Mango",
+        "True"
+      ],
+      "codeNote": "`string.Join(\", \", fruits)` joins all the items into one text, with `\", \"` between them.",
+      "why": "Lists of products, users, orders, messages: almost every app keeps its data in `List<T>`."
+    },
+    {
+      "slug": "sorting-complex-types",
+      "what": "`List<int>` or `List<string>` can `Sort()` straight away, because .NET knows how to compare numbers and text. For your own class, like `Employee`, it doesn't know: by name? by salary? You tell it by implementing the generic interface `IComparable<T>` and its `CompareTo` method, which returns a negative number, zero or a positive number.",
+      "analogy": "Lining children up for a school photo: you must first say whether it's by height or by name.",
+      "code": [
+        "List<Employee> staff =",
+        "[",
+        "    new Employee(\"Ravi\", 30000),",
+        "    new Employee(\"Asha\", 50000),",
+        "    new Employee(\"Meena\", 42000)",
+        "];",
+        "staff.Sort();                         // uses CompareTo below",
+        "foreach (var e in staff) Console.WriteLine($\"{e.Name}: {e.Salary}\");",
+        "",
+        "class Employee : IComparable<Employee>",
+        "{",
+        "    public string Name { get; }",
+        "    public int Salary { get; }",
+        "    public Employee(string name, int pay) { Name = name; Salary = pay; }",
+        "    public int CompareTo(Employee? other)        // lowest salary first",
+        "    {",
+        "        if (other == null) return 1;",
+        "        return Salary.CompareTo(other.Salary);",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Ravi: 30000",
+        "Meena: 42000",
+        "Asha: 50000"
+      ],
+      "why": "Sorting your own objects (products by price, orders by date) is a daily task, and `IComparable<T>` gives a class its natural order."
+    },
+    {
+      "slug": "comparison-delegate",
+      "what": "A class can have only one built-in order, but you often need several: by name today, by salary tomorrow. `Sort` also accepts a **`Comparison<T>`** delegate, which you usually write as a lambda that compares two items, `a` and `b`. Swap `a` and `b` to sort in reverse.",
+      "analogy": "The same pile of exam papers, sorted by roll number for the office and by marks for the notice board.",
+      "code": [
+        "List<Employee> staff =",
+        "[",
+        "    new Employee(\"Ravi\", 30000),",
+        "    new Employee(\"Asha\", 50000),",
+        "    new Employee(\"Meena\", 42000)",
+        "];",
+        "staff.Sort((a, b) => a.Name.CompareTo(b.Name));       // by name, A to Z",
+        "Console.WriteLine(staff[0].Name);                      // Asha",
+        "staff.Sort((a, b) => b.Salary.CompareTo(a.Salary));   // highest pay first",
+        "Console.WriteLine(staff[0].Name);                      // Asha",
+        "Console.WriteLine(staff[2].Name);                      // Ravi",
+        "",
+        "class Employee",
+        "{",
+        "    public string Name { get; }",
+        "    public int Salary { get; }",
+        "    public Employee(string name, int pay) { Name = name; Salary = pay; }",
+        "}"
+      ],
+      "output": [
+        "Asha",
+        "Asha",
+        "Ravi"
+      ],
+      "why": "Sorting with a lambda needs no changes to the class, so you can sort the same data any way a screen or report needs."
+    },
+    {
+      "slug": "dictionary",
+      "what": "`Dictionary<TKey, TValue>` is the generic, type-safe version of `Hashtable`: unique keys, each with a value, and very fast lookups by key. Use `TryGetValue` to look up a key that might not be there, without an error. Looping gives you pairs with `.Key` and `.Value`.",
+      "analogy": "A real dictionary: look up a word (the key) and you find its meaning (the value), without reading every page.",
+      "code": [
+        "var prices = new Dictionary<string, decimal>();",
+        "prices[\"Pen\"] = 20;",
+        "prices[\"Notebook\"] = 45;",
+        "prices[\"Pen\"] = 25;                         // same key: replaces 20",
+        "decimal price;",
+        "if (prices.TryGetValue(\"Pencil\", out price)) Console.WriteLine(price);",
+        "else Console.WriteLine(\"No pencils\");      // safe: no error",
+        "foreach (var pair in prices) Console.WriteLine($\"{pair.Key}: {pair.Value}\");"
+      ],
+      "output": [
+        "No pencils",
+        "Pen: 25",
+        "Notebook: 45"
+      ],
+      "why": "Settings, caches, product catalogues and \"find the user with this ID\" are all dictionaries in real apps."
+    },
+    {
+      "slug": "arraylist-and-dictionary",
+      "what": "Older code often hands you an `ArrayList`, while newer code wants a `Dictionary`, or the other way round. To go from `ArrayList` to `Dictionary`, loop through it and add each item under a key. To go back, pass the dictionary's `Values` (or `Keys`) to `new ArrayList(...)`.",
+      "analogy": "Moving books from a pile into a labelled bookshelf, and later stacking the books back into a box.",
+      "code": [
+        "using System.Collections;",
+        "",
+        "var names = new ArrayList { \"Asha\", \"Ravi\" };    // the old collection",
+        "var byId = new Dictionary<int, string>();",
+        "int id = 101;",
+        "foreach (string n in names) byId[id++] = n;     // ArrayList -> Dictionary",
+        "Console.WriteLine(byId[102]);                     // Ravi",
+        "var back = new ArrayList(byId.Values);            // Dictionary -> ArrayList",
+        "Console.WriteLine(back.Count);                    // 2"
+      ],
+      "output": [
+        "Ravi",
+        "2"
+      ],
+      "codeNote": "`byId[id++] = n` uses the current `id`, then adds 1 to it, so the keys become 101 and 102.",
+      "why": "Real projects mix old and new code, so converting between collection types is a practical skill."
+    },
+    {
+      "slug": "list-vs-dictionary",
+      "what": "Use a **List** when order and position matter, or when you mostly go through every item. Use a **Dictionary** when you look items up by a unique key: it jumps straight to the item, while finding something in a list means checking items one by one. A Dictionary can't have two items with the same key; a List can hold duplicates.",
+      "analogy": "A List is a queue of people; a Dictionary is a locker room where each locker number opens one locker.",
+      "code": [
+        "List<string> names = [\"Asha\", \"Ravi\", \"Meena\"];",
+        "var phones = new Dictionary<string, string>",
+        "{",
+        "    [\"Asha\"] = \"98450 11111\",                // key = value",
+        "    [\"Ravi\"] = \"98450 22222\"",
+        "};",
+        "Console.WriteLine(names[2]);           // List: by position",
+        "Console.WriteLine(phones[\"Ravi\"]);     // Dictionary: by key, instantly"
+      ],
+      "output": [
+        "Meena",
+        "98450 22222"
+      ],
+      "why": "With thousands of items, picking the right one makes the difference between an app that feels instant and one that crawls."
+    },
+    {
+      "slug": "generic-stack",
+      "what": "`Stack<T>` is the type-safe version of `Stack`: last in, first out, with `Push`, `Pop` and `Peek`. `TryPop` safely tries to take an item, and returns `false` instead of crashing when the stack is empty.",
+      "analogy": "The Back button in a browser: each page you visit goes on top, and Back takes you to the most recent one.",
+      "code": [
+        "var history = new Stack<string>();",
+        "history.Push(\"Typed: Hello\");",
+        "history.Push(\"Made it bold\");",
+        "history.Push(\"Typed: World\");",
+        "Console.WriteLine($\"Undo: {history.Pop()}\");    // the most recent action",
+        "Console.WriteLine($\"Undo: {history.Pop()}\");",
+        "Console.WriteLine($\"{history.Count} left\");"
+      ],
+      "output": [
+        "Undo: Typed: World",
+        "Undo: Made it bold",
+        "1 left"
+      ],
+      "why": "Undo and redo, going back through screens, and checking that brackets match all use a stack."
+    },
+    {
+      "slug": "generic-queue",
+      "what": "`Queue<T>` is the type-safe version of `Queue`: first in, first out, with `Enqueue`, `Dequeue` and `Peek`. A common pattern is \"while there's anything in the queue, take the next item and deal with it\".",
+      "analogy": "A printer's job list: documents are printed in the order they were sent.",
+      "code": [
+        "var jobs = new Queue<string>();",
+        "jobs.Enqueue(\"Invoice.pdf\");",
+        "jobs.Enqueue(\"Photo.jpg\");",
+        "jobs.Enqueue(\"Report.docx\");",
+        "while (jobs.Count > 0)                        // until the queue is empty",
+        "    Console.WriteLine($\"Printing {jobs.Dequeue()}\");"
+      ],
+      "output": [
+        "Printing Invoice.pdf",
+        "Printing Photo.jpg",
+        "Printing Report.docx"
+      ],
+      "why": "Queues keep work fair and in order: orders to pack, emails to send, requests to process."
+    },
+    {
+      "slug": "hashset",
+      "what": "A `HashSet<T>` holds **unique** items only: adding something that's already there is simply ignored (`Add` returns `false`). Checking whether an item is in the set is very fast. Sets can also be combined: `UnionWith` (everything in either), `IntersectWith` (only what's in both).",
+      "analogy": "A guest list at the door: each name appears once, however many times someone tries to add it.",
+      "code": [
+        "HashSet<string> cities = [\"Pune\", \"Delhi\", \"Pune\", \"Agra\", \"Delhi\"];",
+        "Console.WriteLine(string.Join(\", \", cities));   // duplicates gone",
+        "Console.WriteLine(cities.Add(\"Agra\"));          // False: already there",
+        "Console.WriteLine(cities.Contains(\"Delhi\"));    // True, and very fast",
+        "cities.IntersectWith([\"Agra\", \"Goa\", \"Pune\"]);   // keep only shared",
+        "Console.WriteLine(string.Join(\", \", cities));"
+      ],
+      "output": [
+        "Pune, Delhi, Agra",
+        "False",
+        "True",
+        "Pune, Agra"
+      ],
+      "why": "Removing duplicates (email lists, tags, visited pages) and quick \"have I seen this?\" checks are what sets are for."
+    },
+    {
+      "slug": "sorted-list",
+      "what": "`SortedList<TKey, TValue>` keeps key/value pairs **sorted by key** as you add them. You can look up by key, or reach items by position through `Keys[i]` and `Values[i]`. It uses little memory, and suits data that's mostly loaded once and then read.",
+      "analogy": "A class register in roll-number order, however late each student joined.",
+      "code": [
+        "var ranks = new SortedList<int, string>();",
+        "ranks.Add(3, \"Meena\");",
+        "ranks.Add(1, \"John\");",
+        "ranks.Add(2, \"Asha\");",
+        "foreach (var pair in ranks) Console.WriteLine($\"{pair.Key}. {pair.Value}\");",
+        "Console.WriteLine($\"Winner: {ranks.Values[0]}\");   // by position"
+      ],
+      "output": [
+        "1. John",
+        "2. Asha",
+        "3. Meena",
+        "Winner: John"
+      ],
+      "why": "Leaderboards, timetables and price bands need their data in order, and this keeps it that way automatically."
+    },
+    {
+      "slug": "sorted-set",
+      "what": "A `SortedSet<T>` combines a set and sorting: items are **unique** and always **in order**. It has handy extras like `Min`, `Max`, and `GetViewBetween(low, high)`, which gives you just the items in a range.",
+      "analogy": "A bookshelf of numbered volumes: no volume twice, always in order, so it's easy to find volumes 3 to 6.",
+      "code": [
+        "SortedSet<int> scores = [72, 45, 90, 45, 60, 90];",
+        "Console.WriteLine(string.Join(\" \", scores));   // 45 60 72 90",
+        "Console.WriteLine($\"Lowest {scores.Min}, highest {scores.Max}\");",
+        "var middle = scores.GetViewBetween(50, 80);    // only 50 to 80",
+        "Console.WriteLine(string.Join(\" \", middle));"
+      ],
+      "output": [
+        "45 60 72 90",
+        "Lowest 45, highest 90",
+        "60 72"
+      ],
+      "why": "Unique, ordered data such as available time slots, seat numbers or price points fits a sorted set naturally."
+    },
+    {
+      "slug": "sorted-dictionary",
+      "what": "`SortedDictionary<TKey, TValue>` also keeps key/value pairs sorted by key, and is used just like a `Dictionary`. Compared with `SortedList`, it's faster when you keep adding and removing items, but it uses more memory and has no access by position.",
+      "analogy": "A filing cabinet that slides every new folder into its alphabetical place automatically.",
+      "code": [
+        "var stock = new SortedDictionary<string, int>();",
+        "stock[\"Pens\"] = 120;",
+        "stock[\"Erasers\"] = 40;",
+        "stock[\"Notebooks\"] = 75;",
+        "stock.Remove(\"Pens\");                // sold out",
+        "foreach (var pair in stock) Console.WriteLine($\"{pair.Key}: {pair.Value}\");"
+      ],
+      "output": [
+        "Erasers: 40",
+        "Notebooks: 75"
+      ],
+      "why": "Pick `SortedDictionary` for sorted data that changes a lot, and `SortedList` for sorted data that's mostly read."
+    },
+    {
+      "slug": "linked-list",
+      "what": "In a `LinkedList<T>`, each item (a **node**) holds a link to the item before it and the item after it. That makes adding or removing items at the start, at the end, or next to a node you already have very fast, because nothing else has to move. The trade-off: there's no jumping to item number 5 by index.",
+      "analogy": "A train: adding or removing a carriage only means unhooking its neighbours, not rebuilding the whole train.",
+      "code": [
+        "var playlist = new LinkedList<string>();",
+        "playlist.AddLast(\"Song B\");",
+        "playlist.AddFirst(\"Song A\");                    // at the start",
+        "var last = playlist.AddLast(\"Song D\");          // AddLast gives the node",
+        "playlist.AddBefore(last, \"Song C\");             // slot in before it",
+        "Console.WriteLine(string.Join(\" > \", playlist));"
+      ],
+      "output": [
+        "Song A > Song B > Song C > Song D"
+      ],
+      "why": "Playlists, browser history with back and forward, and other lists with constant inserts in the middle suit a linked list."
+    },
+    {
+      "slug": "linq-basics",
+      "what": "**LINQ** (Language Integrated Query) adds methods to every collection for asking questions about it: `Where` filters, `OrderBy` sorts, `Select` picks or changes each item, and `First`, `Any`, `Count`, `Sum`, `Average` and `Max` answer quick questions. You pass in lambdas, and you can chain the methods one after another.",
+      "analogy": "Filters on a shopping site: \"under 500, sorted by rating, show only names\", done in one go.",
+      "code": [
+        "List<int> marks = [82, 67, 45, 91, 38];",
+        "var passed = marks.Where(m => m >= 50).OrderBy(m => m);  // filter, sort",
+        "Console.WriteLine(string.Join(\", \", passed));       // 67, 82, 91",
+        "Console.WriteLine(marks.Average());                 // 64.6",
+        "Console.WriteLine(marks.Any(m => m < 40));          // True: someone failed",
+        "Console.WriteLine(marks.First(m => m > 80));        // 82: the first match",
+        "var doubled = marks.Select(m => m * 2);             // change each item",
+        "Console.WriteLine(doubled.Max());                   // 182"
+      ],
+      "output": [
+        "67, 82, 91",
+        "64.6",
+        "True",
+        "82",
+        "182"
+      ],
+      "codeNote": "LINQ is made of extension methods (Module 8) that take `Func` and `Predicate`-style lambdas. New projects include `System.Linq` automatically.",
+      "why": "LINQ replaces many hand-written loops with one clear line, and the same style later queries databases through Entity Framework Core."
+    }
+  ],
+  "practice": {
+    "title": "Class results report",
+    "task": "Store a class's results and answer some questions about them. Each student has a name, a city and marks. Print the ranking (highest marks first), look up one student's marks by name, count the different cities, and use LINQ for the class average and the list of students who passed (50 or more).",
+    "steps": [
+      "Create a `Student` class with `Name`, `City` and `Marks`, and put five students in a `List<Student>`.",
+      "Sort the list with a `Comparison` lambda so the highest marks come first, and print each student's rank, name and marks.",
+      "Build a `Dictionary<string, int>` from name to marks, and use it to print Ravi's marks.",
+      "Put the cities in a `HashSet<string>` and print how many different cities there are.",
+      "Use LINQ for the average marks, and for the names of everyone who passed, in ranking order."
+    ],
+    "expected": [
+      "1. John 91",
+      "2. Asha 82",
+      "3. Ravi 67",
+      "4. Meena 45",
+      "5. Sara 38",
+      "Ravi scored 67",
+      "Students come from 3 cities",
+      "Average: 64.6",
+      "Passed: John, Asha, Ravi"
+    ],
+    "hint": "`Select(s => s.Name)` turns a list of students into a list of names, ready for `string.Join`.",
+    "solution": [
+      "// Class results report",
+      "List<Student> students =",
+      "[",
+      "    new Student(\"Asha\", \"Pune\", 82),",
+      "    new Student(\"Ravi\", \"Delhi\", 67),",
+      "    new Student(\"Meena\", \"Pune\", 45),",
+      "    new Student(\"John\", \"Chennai\", 91),",
+      "    new Student(\"Sara\", \"Delhi\", 38)",
+      "];",
+      "",
+      "// 1. Ranking: highest marks first",
+      "students.Sort((a, b) => b.Marks.CompareTo(a.Marks));",
+      "for (int i = 0; i < students.Count; i++)",
+      "    Console.WriteLine($\"{i + 1}. {students[i].Name} {students[i].Marks}\");",
+      "",
+      "// 2. Quick lookup by name",
+      "var marksByName = new Dictionary<string, int>();",
+      "foreach (Student s in students) marksByName[s.Name] = s.Marks;",
+      "Console.WriteLine($\"Ravi scored {marksByName[\"Ravi\"]}\");",
+      "",
+      "// 3. Different cities",
+      "var cities = new HashSet<string>();",
+      "foreach (Student s in students) cities.Add(s.City);",
+      "Console.WriteLine($\"Students come from {cities.Count} cities\");",
+      "",
+      "// 4. LINQ questions",
+      "Console.WriteLine($\"Average: {students.Average(s => s.Marks)}\");",
+      "var passed = students.Where(s => s.Marks >= 50).Select(s => s.Name);",
+      "Console.WriteLine($\"Passed: {string.Join(\", \", passed)}\");",
+      "",
+      "class Student",
+      "{",
+      "    public string Name { get; }",
+      "    public string City { get; }",
+      "    public int Marks { get; }",
+      "    public Student(string name, string city, int marks)",
+      "    {",
+      "        Name = name;",
+      "        City = city;",
+      "        Marks = marks;",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "1. John 91",
+      "2. Asha 82",
+      "3. Ravi 67",
+      "4. Meena 45",
+      "5. Sara 38",
+      "Ravi scored 67",
+      "Students come from 3 cities",
+      "Average: 64.6",
+      "Passed: John, Asha, Ravi"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between `ArrayList` and `List<T>`?",
+      "a": "`ArrayList` stores everything as `object`, so any type can go in, you must cast items back out, and value types get boxed. `List<T>` holds one chosen type: it's type-safe (mistakes are caught when you build), needs no casting, and avoids boxing, so it's safer and faster. Use `List<T>` in new code.",
+      "interview": true
+    },
+    {
+      "q": "When would you use a `Dictionary` instead of a `List`?",
+      "a": "When you look items up by a unique key, such as an ID or a code. A dictionary jumps straight to the item, while a list has to check items one by one. Use a list when order or position matters, or when you mostly loop through everything.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between `Func`, `Action` and `Predicate`?",
+      "a": "All three are ready-made generic delegates. `Func` returns a value, and its last type parameter is the return type (`Func<int, int, int>`). `Action` returns nothing (`Action<string>`). `Predicate<T>` takes one value and returns `bool`, for yes/no checks.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Why are generic collections like `List<int>` better than `ArrayList`?",
+      "options": [
+        "They're type-safe (only ints allowed, checked when you build) and avoid boxing, so they're safer and faster",
+        "They can hold any mix of types together",
+        "An `ArrayList` can't grow",
+        "Only a `List<int>` can be sorted"
+      ],
+      "answer": 0,
+      "why": "An `ArrayList` stores everything as `object`, so mistakes only show up while the program runs, and every number gets boxed. `List<int>` catches mistakes when you build.",
+      "topic": "non-generic-pros-and-cons"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "var stock = new Dictionary<string, int>();",
+        "stock[\"pen\"] = 10;",
+        "stock[\"book\"] = 4;",
+        "stock[\"pen\"] = 7;",
+        "Console.WriteLine(stock[\"pen\"]);",
+        "Console.WriteLine(stock.Count);"
+      ],
+      "options": [
+        "7\n2",
+        "10\n3",
+        "17\n2",
+        "7\n3"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Keys are unique. Setting `stock[\"pen\"]` a second time replaces the old value instead of adding another pen, so there are still 2 keys.",
+      "topic": "dictionary"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "HashSet<string> tags = [\"csharp\", \"dotnet\", \"csharp\"];",
+        "Console.WriteLine(tags.Count);"
+      ],
+      "options": [
+        "2",
+        "3",
+        "1",
+        "0"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "A `HashSet` only keeps unique items, so the second \"csharp\" is ignored.",
+      "topic": "hashset"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "var stack = new Stack<int>();",
+        "stack.Push(1);",
+        "stack.Push(2);",
+        "stack.Push(3);",
+        "var queue = new Queue<int>();",
+        "queue.Enqueue(1);",
+        "queue.Enqueue(2);",
+        "queue.Enqueue(3);",
+        "Console.WriteLine($\"{stack.Pop()} {queue.Dequeue()}\");"
+      ],
+      "options": [
+        "3 1",
+        "1 3",
+        "3 3",
+        "1 1"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "A stack is last in, first out, like a pile of plates, so `Pop` gives 3. A queue is first in, first out, like a line at a shop, so `Dequeue` gives 1.",
+      "topic": "generic-stack"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "List<int> marks = [45, 82, 67, 91, 38];",
+        "var passed = marks.Where(m => m >= 50).OrderBy(m => m);",
+        "Console.WriteLine(string.Join(\", \", passed));"
+      ],
+      "options": [
+        "67, 82, 91",
+        "82, 67, 91",
+        "45, 38",
+        "91, 82, 67"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`Where` keeps the marks of 50 or more (82, 67, 91), then `OrderBy` sorts them from smallest to largest.",
+      "topic": "linq-basics"
+    },
+    {
+      "q": "Which generic delegate fits a method that takes an `int` and returns a `bool`?",
+      "options": [
+        "`Func<int, bool>` (or `Predicate<int>`)",
+        "`Action<int, bool>`",
+        "`Action<bool>`",
+        "`Func<bool, int>`"
+      ],
+      "answer": 0,
+      "why": "`Func` returns a value, and its last type is the return type: `Func<int, bool>`. `Action` never returns anything. `Predicate<int>` is a ready-made name for exactly this shape.",
+      "topic": "generic-delegates"
+    },
+    {
+      "q": "In `class Repository<T> where T : class`, what does the constraint mean?",
+      "options": [
+        "`T` must be a reference type (a class), not a value type like `int`",
+        "`T` must be named `class`",
+        "A `Repository` can only hold one item",
+        "`T` must inherit from `Repository`"
+      ],
+      "answer": 0,
+      "why": "A constraint limits which types can be used for `T`, so the class can rely on what those types can do. Here, `Repository<int>` won't build.",
+      "topic": "generic-constraints"
+    },
+    {
+      "q": "When is a `Dictionary` a better choice than a `List`?",
+      "options": [
+        "When you look items up by a key, like a product code, instead of going through them one by one",
+        "When duplicates are fine and you just need items in the order you added them",
+        "When you only store numbers",
+        "When you need to sort the items often"
+      ],
+      "answer": 0,
+      "why": "Finding a key in a `Dictionary` is almost instant, even with a million items. A `List` has to check items one by one.",
+      "topic": "list-vs-dictionary"
+    }
+  ]
+}

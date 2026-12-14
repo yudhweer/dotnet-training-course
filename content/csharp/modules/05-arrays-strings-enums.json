@@ -1,0 +1,314 @@
+{
+  "goals": [
+    "By the end you can store many values in an array or a 2D grid, and go through them with `for` and `foreach` loops.",
+    "By the end you can clean up, search and split text with string helpers.",
+    "By the end you can create an enum for a fixed set of choices, and pass words to a program when you start it."
+  ],
+  "topics": [
+    {
+      "slug": "arrays",
+      "what": "An **array** stores many values of the same type under one name, like a row of numbered boxes. Each box has an **index** (its position number), and counting starts at **0**, so the first item is `marks[0]`. An array's size is fixed when you create it, and `.Length` tells you how many items it holds.",
+      "analogy": "A pill organiser with numbered compartments: one container, many slots, each slot holding one thing.",
+      "code": [
+        "int[] marks = [90, 75, 82];         // an array of 3 whole numbers",
+        "Console.WriteLine(marks[0]);        // 90: the first item is at index 0",
+        "marks[1] = 80;                      // change the second item",
+        "Console.WriteLine(marks[1]);        // 80",
+        "Console.WriteLine(marks.Length);    // 3 items",
+        "int[] totals = new int[5];          // 5 empty slots; numbers start at 0",
+        "Console.WriteLine(totals[4]);       // 0"
+      ],
+      "output": [
+        "90",
+        "80",
+        "3",
+        "0"
+      ],
+      "codeNote": "Older code writes `{ 90, 75, 82 }` instead of `[90, 75, 82]`. Both work.",
+      "why": "Whenever you have a list of things, like marks, prices or names, an array keeps them together so one loop can handle them all."
+    },
+    {
+      "slug": "two-dimensional-arrays",
+      "what": "A **2D array** stores values in rows and columns, like a table. You write a comma inside the brackets, `int[,]`, and reach an item with two indexes: `[row, column]`, both starting at 0. `GetLength(0)` gives the number of rows and `GetLength(1)` the number of columns.",
+      "analogy": "A cinema seating plan: to find a seat you need both the row and the seat number.",
+      "code": [
+        "int[,] seats = new int[2, 3];          // 2 rows x 3 seats; 0 = free",
+        "seats[0, 2] = 1;                       // book row 0, seat 2",
+        "for (int r = 0; r < seats.GetLength(0); r++)      // each row",
+        "{",
+        "    for (int s = 0; s < seats.GetLength(1); s++)  // each seat in the row",
+        "        Console.Write($\"{seats[r, s]} \");",
+        "    Console.WriteLine();               // new line after each row",
+        "}"
+      ],
+      "output": [
+        "0 0 1",
+        "0 0 0"
+      ],
+      "why": "Anything shaped like a grid uses a 2D array: seating plans, game boards, timetables, spreadsheets."
+    },
+    {
+      "slug": "arrays-pros-and-cons",
+      "what": "**The good:** arrays are fast and simple, and you can jump straight to any item by its index. **The not so good:** the size is fixed once created, every item must be the same type, and asking for an index that doesn't exist stops the program with an error. In Module 13 you'll meet `List`, which can grow and shrink.",
+      "analogy": "An egg box: it's quick to grab any egg, but it holds exactly 12. For a 13th egg you need a new, bigger box.",
+      "code": [
+        "int[] scores = [10, 20, 30];",
+        "Console.WriteLine(scores[2]);        // fast: jump straight to any item",
+        "// scores[3] = 40;                   // would stop the program: no box 3",
+        "Array.Resize(ref scores, 4);         // copies into a new, bigger array",
+        "scores[3] = 40;                      // now there is room",
+        "Console.WriteLine(scores.Length);    // 4"
+      ],
+      "output": [
+        "30",
+        "4"
+      ],
+      "codeNote": "`Array.Resize` doesn't really stretch the array. It makes a new one and copies every item across, which is slow for big arrays.",
+      "why": "Knowing the limits helps you choose: an array for fixed-size data like the 12 months, a list for data that grows, like a shopping cart."
+    },
+    {
+      "slug": "foreach-loop",
+      "what": "A `foreach` loop goes through every item in an array, one at a time, from first to last. You don't need an index or a counter, so there's less to get wrong. You can read each item inside the loop, but you can't replace the array's items through the loop variable.",
+      "analogy": "Calling the register at school: you go down the list and read out each name in turn, without numbering anyone.",
+      "code": [
+        "string[] fruits = [\"Apple\", \"Banana\", \"Mango\"];",
+        "foreach (string fruit in fruits)        // \"for each fruit in fruits...\"",
+        "{",
+        "    Console.WriteLine($\"I like {fruit}\");",
+        "}"
+      ],
+      "output": [
+        "I like Apple",
+        "I like Banana",
+        "I like Mango"
+      ],
+      "why": "`foreach` is the everyday way to handle a collection: print every order, total every price, check every name."
+    },
+    {
+      "slug": "command-line-arguments",
+      "what": "You can pass words to a program as you start it, by typing them after `dotnet run --`. They arrive in a string array called `args`, which every program gets automatically. With top-level statements `args` is just there to use; in the classic style it's the parameter of `static void Main(string[] args)`.",
+      "analogy": "Like telling a taxi driver where to go as you get in, instead of after the ride has started.",
+      "args": ["Asha", "3"],
+      "code": [
+        "// Run with: dotnet run -- Asha 3",
+        "Console.WriteLine($\"You gave {args.Length} argument(s)\");",
+        "if (args.Length >= 2)",
+        "{",
+        "    Console.WriteLine($\"Name: {args[0]}\");",
+        "    Console.WriteLine($\"Times: {args[1]}\");",
+        "}"
+      ],
+      "output": [
+        "You gave 2 argument(s)",
+        "Name: Asha",
+        "Times: 3"
+      ],
+      "codeNote": "The `--` tells `dotnet run` that the words after it are for your program, not for `dotnet` itself. Arguments are always text, so use `int.Parse` or `int.TryParse` to turn `\"3\"` into a number.",
+      "why": "Programs that run without a person, like a nightly backup or a file converter, get their settings this way."
+    },
+    {
+      "slug": "strings",
+      "what": "A **string** is text, and it comes with lots of ready-made helpers: `.Length` counts characters, `.ToUpper()` makes capitals, `.Contains()` searches, `.Replace()` swaps text, `.Trim()` removes spaces at the ends, and `.Split()` cuts text into an array of pieces. A string can't be changed once made, so these helpers always give you back a **new** string.",
+      "analogy": "A printed label: you can't rub letters out, but you can print a new label with your changes.",
+      "code": [
+        "string name = \"  Asha Rao  \";",
+        "string clean = name.Trim();                    // \"Asha Rao\": spaces gone",
+        "Console.WriteLine(clean.ToUpper());            // ASHA RAO",
+        "Console.WriteLine(clean.Length);               // 8 characters",
+        "Console.WriteLine(clean.Contains(\"Rao\"));      // True",
+        "string[] parts = clean.Split(' ');             // cut at the space",
+        "Console.WriteLine($\"First name: {parts[0]}\");  // Asha"
+      ],
+      "output": [
+        "ASHA RAO",
+        "8",
+        "True",
+        "First name: Asha"
+      ],
+      "why": "Almost all data starts as text: names, emails, addresses, lines in a file. Cleaning and checking text is daily work."
+    },
+    {
+      "slug": "enums",
+      "what": "An **enum** (short for enumeration) is your own type with a fixed list of named options, like `Small`, `Medium` and `Large`. Only the listed names are allowed, so typing mistakes are caught straight away. Behind the scenes each option is a number, starting at 0. You've already used one: `ConsoleColor.Green`.",
+      "analogy": "A drop-down list on a form: you can only pick one of the choices offered.",
+      "code": [
+        "Size cup = Size.Medium;                  // only Small, Medium or Large",
+        "Console.WriteLine(cup);                  // Medium",
+        "Console.WriteLine((int)cup);             // 1: the number behind it",
+        "if (cup != Size.Small)",
+        "    Console.WriteLine(\"Add 10 rupees for the bigger cup.\");",
+        "",
+        "enum Size { Small, Medium, Large }       // the options: 0, 1, 2"
+      ],
+      "output": [
+        "Medium",
+        "1",
+        "Add 10 rupees for the bigger cup."
+      ],
+      "codeNote": "Like functions, put your enums at the bottom of `Program.cs`.",
+      "why": "Use an enum for any fixed set of choices: order status (Pending, Shipped, Delivered), days of the week, user roles."
+    }
+  ],
+  "practice": {
+    "title": "Class marks report",
+    "task": "Store five students' names and marks in two arrays. Print a report with each student's mark and grade, then the class average and the top scorer.",
+    "steps": [
+      "Create a `string[]` with 5 names and an `int[]` with their 5 marks, in the same order.",
+      "Make an enum `Grade { A, B, C, Fail }` and a function `Grade GetGrade(int mark)`: A for 80 and above, B for 60+, C for 40+, otherwise Fail.",
+      "Use a `for` loop to print each student's line. You need the index `i` to match `names[i]` with `marks[i]`.",
+      "Use `foreach` to add up the marks and print the average. Then find and print the top scorer."
+    ],
+    "expected": [
+      "Asha: 82 (A)",
+      "...",
+      "Average: <average>",
+      "Top scorer: <name> (<mark>)"
+    ],
+    "hint": "For the top scorer, remember the **index** of the best mark so far, starting at 0. Go through the marks, and whenever one is bigger than `marks[best]`, set `best` to that index. For the average, cast first so the decimal part isn't lost: `(double)total / marks.Length`.",
+    "solution": [
+      "// Class marks report",
+      "string[] names = [\"Asha\", \"Ravi\", \"Meena\", \"John\", \"Sara\"];",
+      "int[] marks = [82, 67, 45, 91, 38];",
+      "",
+      "for (int i = 0; i < names.Length; i++)",
+      "    Console.WriteLine($\"{names[i]}: {marks[i]} ({GetGrade(marks[i])})\");",
+      "",
+      "int total = 0;",
+      "foreach (int mark in marks)",
+      "    total += mark;",
+      "Console.WriteLine($\"Average: {(double)total / marks.Length}\");",
+      "",
+      "int best = 0;                              // index of the best mark so far",
+      "for (int i = 1; i < marks.Length; i++)",
+      "    if (marks[i] > marks[best]) best = i;",
+      "Console.WriteLine($\"Top scorer: {names[best]} ({marks[best]})\");",
+      "",
+      "Grade GetGrade(int mark)",
+      "{",
+      "    if (mark >= 80) return Grade.A;",
+      "    if (mark >= 60) return Grade.B;",
+      "    if (mark >= 40) return Grade.C;",
+      "    return Grade.Fail;",
+      "}",
+      "",
+      "enum Grade { A, B, C, Fail }"
+    ],
+    "output": [
+      "Asha: 82 (A)",
+      "Ravi: 67 (B)",
+      "Meena: 45 (C)",
+      "John: 91 (A)",
+      "Sara: 38 (Fail)",
+      "Average: 64.6",
+      "Top scorer: John (91)"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "In `int[] marks = [90, 75, 82];`, what is `marks[0]`? What happens if you ask for `marks[3]`?",
+      "a": "`marks[0]` is 90, because indexes start at 0. `marks[3]` doesn't exist (the last index is 2), so the program stops with an `IndexOutOfRangeException` error."
+    },
+    {
+      "q": "Strings are immutable. What does that mean? If `name` is \"asha\", what is `name` after the line `name.ToUpper();`?",
+      "a": "Immutable means a string can't be changed after it's made. `ToUpper()` gives back a **new** string, \"ASHA\", and `name` is still \"asha\". To keep the change, write `name = name.ToUpper();`.",
+      "interview": true
+    },
+    {
+      "q": "When would you use a `for` loop instead of a `foreach` loop to go through an array?",
+      "a": "Use `for` when you need the index: to match items in two arrays, to change items, or to skip around. Use `foreach` when you simply want to read every item in order; it's shorter and harder to get wrong."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "int[] marks = [90, 75, 82];",
+        "Console.WriteLine(marks[1]);",
+        "Console.WriteLine(marks.Length);"
+      ],
+      "options": [
+        "75\n3",
+        "90\n3",
+        "75\n2",
+        "90\n2"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Array positions (indexes) start at 0, so `marks[1]` is the second item. `Length` counts the items, and there are 3.",
+      "topic": "arrays"
+    },
+    {
+      "q": "An array has 3 items. What happens if your code reads `marks[3]`?",
+      "options": [
+        "The program stops with an error, because the last index is 2",
+        "You get 0",
+        "You get the first item again",
+        "The array grows to 4 items"
+      ],
+      "answer": 0,
+      "why": "With 3 items the indexes are 0, 1 and 2. Index 3 is past the end, and C# stops the program instead of reading memory that isn't part of the array.",
+      "topic": "arrays"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "string name = \"  Asha  \";",
+        "Console.WriteLine(name.Trim().ToUpper());"
+      ],
+      "options": [
+        "ASHA",
+        "  ASHA  ",
+        "Asha",
+        "asha"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`Trim()` removes the spaces at both ends, then `ToUpper()` turns the result into capitals.",
+      "topic": "strings"
+    },
+    {
+      "q": "Strings can't be changed (they're immutable). So what does `name.ToUpper()` do?",
+      "options": [
+        "It makes a new string in capitals; `name` itself stays the same",
+        "It changes `name` itself to capitals",
+        "It gives an error, because strings can't change",
+        "It changes only the first letter"
+      ],
+      "answer": 0,
+      "why": "String methods never change the original: they give you a new string. To keep the result, store it: `name = name.ToUpper();`.",
+      "topic": "strings"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "Size cup = Size.Large;",
+        "Console.WriteLine(cup);",
+        "Console.WriteLine((int)cup);",
+        "",
+        "enum Size { Small, Medium, Large }"
+      ],
+      "options": [
+        "Large\n2",
+        "Large\n3",
+        "2\nLarge",
+        "Size.Large\n2"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "Printing an enum shows its name. Behind each name is a number that starts at 0, so Small is 0, Medium is 1 and Large is 2.",
+      "topic": "enums"
+    },
+    {
+      "q": "When is `foreach` a better choice than `for`?",
+      "options": [
+        "When you just want to visit every item in order and don't need its position",
+        "When you need to replace items by their position",
+        "When you want to go through the items backwards",
+        "When you want to skip every other item"
+      ],
+      "answer": 0,
+      "why": "`foreach` is the simple \"for every item\" loop, with no index to get wrong. When you need positions (to replace items, go backwards or skip), use `for`.",
+      "topic": "foreach-loop"
+    }
+  ]
+}

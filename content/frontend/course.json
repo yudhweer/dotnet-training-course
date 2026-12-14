@@ -1,0 +1,269 @@
+{
+  "title": "Front Ends with Vue and Blazor",
+  "short": "Front End",
+  "logo": "UI",
+  "language": "csharp",
+  "web": true,
+  "subtitle": "Build the website for your API: how browsers and APIs work together, JavaScript for C# developers, Vue.js from the first component to a signed-in booking site, and Blazor for when you'd rather stay in C#.",
+  "schedule": {
+    "length": "About 5 weeks",
+    "hoursPerDay": 1.5,
+    "daysPerWeek": 5,
+    "tools": "The .NET 10 SDK, Node.js 22 or newer (from nodejs.org), and VS Code. The API examples run right here on the site, like the Web API course. JavaScript, Vue and Blazor need tools this site can't run, so they were run on a computer: each shows what it really printed, or what the page really showed in the browser."
+  },
+  "audience": {
+    "summary": "This course is for people who have finished the ASP.NET Core Web API course, or can build an API with minimal APIs and JWT authentication. You don't need to know any JavaScript: Module 2 teaches what you need, by comparing it with C#. Every new word is explained the first time it appears.",
+    "points": [
+      "Your API works, and now people need a website to use it",
+      "You know C# but HTML, JavaScript and npm feel like another world",
+      "You want to choose between Vue and Blazor, and know what each one is good at"
+    ]
+  },
+  "outcomes": [
+    "Explain how a browser, a front end and an API work together, and shape your API's JSON and errors for a front end",
+    "Read and write the JavaScript a front end needs, by comparing it with C#",
+    "Build a Vue app with components, reactive state, lists, forms, props and events",
+    "Connect a Vue app to your API: loading states, signing in with a token, forms that show the API's errors, pages, and serving it from the API",
+    "Build the same kind of pages with Blazor in C#, and choose between Blazor and Vue for a project"
+  ],
+  "levels": [
+    {
+      "id": "beginner",
+      "name": "The browser side",
+      "summary": "How front ends work, and the JavaScript they need."
+    },
+    {
+      "id": "intermediate",
+      "name": "Vue",
+      "summary": "Components, state and forms, then a real app that talks to your API."
+    },
+    {
+      "id": "advanced",
+      "name": "Blazor",
+      "summary": "Front ends in C#, and choosing between Blazor and Vue."
+    }
+  ],
+  "lessonFormat": {
+    "intro": "Every topic is short (about 2 minutes of reading) and always has the same four parts, so you always know where to look. Each module then ends with a hands-on practice, a self-check and a quiz.",
+    "parts": [
+      {
+        "key": "what",
+        "title": "What it is",
+        "text": "The idea in two or three plain sentences."
+      },
+      {
+        "key": "analogy",
+        "title": "Real-life comparison",
+        "text": "The same idea from everyday life."
+      },
+      {
+        "key": "code",
+        "title": "Tiny example",
+        "text": "A small program. API examples run right here; JavaScript, Vue and Blazor examples show what they printed, or what the page showed in the browser, when they ran on a computer."
+      },
+      {
+        "key": "why",
+        "title": "Why it matters",
+        "text": "When a real developer uses it."
+      }
+    ],
+    "example": {
+      "title": "A Vue component",
+      "what": "A **component** is one piece of a page, with its HTML, its data and its look in one `.vue` file. When its data changes, Vue updates the page for you.",
+      "analogy": "A LEGO brick: each one is complete on its own, and you build pages by putting them together.",
+      "code": [
+        "<script setup>",
+        "import { ref } from 'vue'",
+        "const guests = ref(2)      // data the page shows",
+        "</script>",
+        "",
+        "<template>",
+        "  <p>Guests: {{ guests }}</p>",
+        "  <button @click=\"guests++\">One more</button>",
+        "</template>"
+      ],
+      "why": "Every Vue screen is built from components like this, from a single button to a whole booking page."
+    }
+  },
+  "modules": [
+    {
+      "number": 1,
+      "slug": "fe-basics",
+      "title": "How a Front End Works",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "browser-and-api",
+          "title": "The browser's side and the API's side"
+        },
+        {
+          "slug": "html-css-js",
+          "title": "HTML, CSS and JavaScript in one page"
+        },
+        {
+          "slug": "origins",
+          "title": "Two addresses, one site: origins and CORS"
+        },
+        {
+          "slug": "json-for-the-browser",
+          "title": "JSON a front end can use"
+        },
+        {
+          "slug": "errors-a-form-can-show",
+          "title": "Errors a form can show"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "slug": "js-for-csharp",
+      "title": "JavaScript for C# Developers",
+      "level": "beginner",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "values-and-variables",
+          "title": "Values, variables and text"
+        },
+        {
+          "slug": "objects-and-arrays",
+          "title": "Objects, arrays and JSON"
+        },
+        {
+          "slug": "functions-and-arrows",
+          "title": "Functions and arrow functions"
+        },
+        {
+          "slug": "array-methods",
+          "title": "map, filter and find: LINQ for JavaScript"
+        },
+        {
+          "slug": "modules",
+          "title": "Files that share code: import and export"
+        },
+        {
+          "slug": "async-and-fetch",
+          "title": "async, await and fetch"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "slug": "vue-basics",
+      "title": "Vue Basics",
+      "level": "intermediate",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "create-a-vue-app",
+          "title": "Create a Vue app"
+        },
+        {
+          "slug": "components",
+          "title": "Components: one .vue file each"
+        },
+        {
+          "slug": "reactive-state",
+          "title": "State that updates the page: ref"
+        },
+        {
+          "slug": "lists-and-conditions",
+          "title": "Lists, conditions and computed values"
+        },
+        {
+          "slug": "forms-v-model",
+          "title": "Forms with v-model"
+        },
+        {
+          "slug": "props-and-events",
+          "title": "Props and events between components"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "slug": "vue-api",
+      "title": "Vue and Your API",
+      "level": "intermediate",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "the-api",
+          "title": "The hotel API for this module"
+        },
+        {
+          "slug": "dev-proxy",
+          "title": "One address while developing: the Vite proxy"
+        },
+        {
+          "slug": "loading-data",
+          "title": "Loading data, with loading and error states"
+        },
+        {
+          "slug": "signing-in",
+          "title": "Signing in and keeping the token"
+        },
+        {
+          "slug": "calling-with-a-token",
+          "title": "Booking with a token, and showing the API's errors"
+        },
+        {
+          "slug": "routes-and-pages",
+          "title": "Pages and addresses with Vue Router"
+        },
+        {
+          "slug": "build-and-host",
+          "title": "Building the app and serving it from the API"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "slug": "blazor",
+      "title": "Blazor: a Front End in C#",
+      "level": "advanced",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "what-blazor-is",
+          "title": "What Blazor is, and its render modes"
+        },
+        {
+          "slug": "razor-components",
+          "title": "Razor components: C# that draws the page"
+        },
+        {
+          "slug": "binding-and-forms",
+          "title": "Binding, and forms with validation"
+        },
+        {
+          "slug": "components-and-parameters",
+          "title": "Component parameters and events"
+        },
+        {
+          "slug": "calling-the-api",
+          "title": "Calling your API from Blazor"
+        },
+        {
+          "slug": "blazor-or-vue",
+          "title": "Blazor or Vue?"
+        }
+      ]
+    }
+  ],
+  "finish": {
+    "title": "The Finish Line",
+    "days": 2,
+    "items": [
+      {
+        "slug": "frontend-capstone",
+        "title": "Capstone project: the hotel's booking website"
+      },
+      {
+        "slug": "frontend-next-steps",
+        "title": "What to learn next"
+      }
+    ]
+  }
+}

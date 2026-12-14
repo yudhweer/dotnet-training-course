@@ -1,0 +1,424 @@
+{
+  "goals": [
+    "By the end you can explain what logs, metrics and traces each tell you about a running API",
+    "By the end you can write structured logs with scopes, and find all the lines of one request by its trace id",
+    "By the end you can decide what to log, and keep passwords and personal data out of your logs"
+  ],
+  "topics": [
+    {
+      "slug": "three-signals",
+      "what": "**Observability** means being able to tell what your API is doing from the outside. It uses three signals. **Logs** are lines that say what happened (\"order placed for tea\"). **Metrics** are numbers over time (\"12 orders a minute\"). **Traces** follow one request through every step it took, with timings. You will meet all three in this course.",
+      "analogy": "A car's dashboard: warning messages (logs), the speedometer (metrics), and a satnav history of one journey (a trace).",
+      "code": [
+        "var app = WebApplication.Create(args);",
+        "var orders = 0;                                  // a number: a metric",
+        "",
+        "app.MapPost(\"/orders/{product}\", (string product, ILogger<Program> log) =>",
+        "{",
+        "    log.LogInformation(\"Order for {Product}\", product);  // a log line",
+        "    var count = Interlocked.Increment(ref orders);",
+        "    return $\"Orders so far: {count}\";",
+        "});",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "POST http://localhost:5000/orders/tea",
+        "",
+        "###",
+        "",
+        "POST http://localhost:5000/orders/cake"
+      ],
+      "output": [
+        "> POST http://localhost:5000/orders/tea",
+        "info: Program[0]",
+        "      Order for tea",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Orders so far: 1",
+        "",
+        "> POST http://localhost:5000/orders/cake",
+        "info: Program[0]",
+        "      Order for cake",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Orders so far: 2"
+      ],
+      "codeNote": "The `info: Program[0]` lines are logs: one per event, with details. The count is a tiny metric: it doesn't say *which* orders, only *how many*. Traces need a little setup, so they come in Module 4.",
+      "why": "When a user says \"it's broken\", these signals let you find out what, where and since when, instead of guessing."
+    },
+    {
+      "slug": "structured-logs",
+      "what": "In `LogInformation(\"Paid {Amount} by {Method}\", 12.5m, \"card\")` the names in braces are a **message template**. The logger keeps each value as a separate field, not just as text. With the JSON formatter you can see them, and log tools can then search like \"all payments where Amount > 100\".",
+      "analogy": "A form with labelled boxes, instead of a handwritten letter: easy to sort and search.",
+      "code": [
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Logging.AddJsonConsole(o =>",
+        "    o.JsonWriterOptions = new() { Indented = true });",
+        "var app = builder.Build();",
+        "",
+        "app.MapPost(\"/payments\", (ILogger<Program> log) =>",
+        "{",
+        "    log.LogInformation(\"Paid {Amount} by {Method}\", 12.5m, \"card\");",
+        "    return Results.Ok();",
+        "});",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "POST http://localhost:5000/payments"
+      ],
+      "output": [
+        "> POST http://localhost:5000/payments",
+        "{",
+        "  \"EventId\": 0,",
+        "  \"LogLevel\": \"Information\",",
+        "  \"Category\": \"Program\",",
+        "  \"Message\": \"Paid 12.5 by card\",",
+        "  \"State\": {",
+        "    \"Amount\": 12.5,",
+        "    \"Method\": \"card\",",
+        "    \"{OriginalFormat}\": \"Paid {Amount} by {Method}\"",
+        "  }",
+        "}",
+        "HTTP/1.1 200 OK"
+      ],
+      "codeNote": "Under `State`, `Amount` is the number 12.5 and `Method` is \"card\", each searchable on its own. Never build the message with `$\"Paid {amount}\"`: the text looks the same, but the fields are lost. Real apps send JSON logs to a tool, and keep `Indented` off so each log is one line.",
+      "why": "Structured logs turn thousands of lines into something you can filter and count in seconds."
+    },
+    {
+      "slug": "log-scopes",
+      "what": "A **scope** adds details to every log line written inside it. `log.BeginScope(\"Order {OrderId}\", id)` marks all the lines of one order, even those written by other classes. ASP.NET Core already opens scopes for each request: its path, its connection and its **trace id**. Turn on `IncludeScopes` to see them.",
+      "analogy": "A folder label: every page you put inside the \"Order 17\" folder belongs to order 17, without writing it on each page.",
+      "code": [
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Logging.AddSimpleConsole(o => o.IncludeScopes = true);",
+        "var app = builder.Build();",
+        "",
+        "app.MapPost(\"/orders/{id:int}\", (int id, ILogger<Program> log) =>",
+        "{",
+        "    using (log.BeginScope(\"Order {OrderId}\", id))",
+        "    {",
+        "        log.LogInformation(\"Checking stock\");",
+        "        log.LogInformation(\"Payment accepted\");",
+        "    }",
+        "    return Results.Ok();",
+        "});",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "POST http://localhost:5000/orders/17"
+      ],
+      "output": [
+        "> POST http://localhost:5000/orders/17",
+        "info: Program[0]",
+        "      => SpanId:d89c5b53ea2829ed, TraceId:c3c46e9555fad3108376dcce3354b219, ParentId:0000000000000000 => ConnectionId:0HNQP50DABHBR => RequestPath:/orders/17 RequestId:0HNQP50DABHBR:00000001 => Order 17",
+        "      Checking stock",
+        "info: Program[0]",
+        "      => SpanId:d89c5b53ea2829ed, TraceId:c3c46e9555fad3108376dcce3354b219, ParentId:0000000000000000 => ConnectionId:0HNQP50DABHBR => RequestPath:/orders/17 RequestId:0HNQP50DABHBR:00000001 => Order 17",
+        "      Payment accepted",
+        "HTTP/1.1 200 OK"
+      ],
+      "codeNote": "Each `=>` is one scope, from the outside in: the trace, the connection, the request, then your `Order 17`. The ids are new for every request. With JSON logs, each scope becomes searchable fields too.",
+      "why": "When 50 requests run at once, scopes let you pull out the lines of just the one that went wrong."
+    },
+    {
+      "slug": "trace-ids",
+      "what": "Every request gets a **trace id**: 32 random letters and digits, in `Activity.Current.TraceId`. ASP.NET Core puts it in the log scopes and in problem details answers (as `traceId`). So when a user sends you an error message, the trace id in it leads straight to the log lines of that request.",
+      "analogy": "A parcel's tracking number: one code that finds every scan of that parcel, in every depot.",
+      "code": [
+        "using System.Diagnostics;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddProblemDetails();",
+        "var app = builder.Build();",
+        "",
+        "app.MapGet(\"/orders/{id:int}\", (int id, ILogger<Program> log) =>",
+        "{",
+        "    log.LogWarning(\"No order {Id} (trace {TraceId})\",",
+        "        id, Activity.Current?.TraceId);",
+        "    return Results.Problem($\"There is no order {id}.\", statusCode: 404);",
+        "});",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "GET http://localhost:5000/orders/99"
+      ],
+      "output": [
+        "> GET http://localhost:5000/orders/99",
+        "warn: Program[0]",
+        "      No order 99 (trace 5ab9a1e7949327a67295158fbeeee5e4)",
+        "HTTP/1.1 404 Not Found",
+        "Content-Type: application/problem+json",
+        "",
+        "{",
+        "  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.5\",",
+        "  \"title\": \"Not Found\",",
+        "  \"status\": 404,",
+        "  \"detail\": \"There is no order 99.\",",
+        "  \"traceId\": \"00-5ab9a1e7949327a67295158fbeeee5e4-20ce2428e8046b2e-00\"",
+        "}"
+      ],
+      "codeNote": "The same trace id appears in the warning and in the answer's `traceId`, which is written as `00-<trace id>-<span id>-00` (the W3C **traceparent** format, more in Module 4). Ask users to include it when they report a problem.",
+      "why": "It turns \"something failed yesterday\" into the exact lines of the exact request."
+    },
+    {
+      "slug": "what-to-log",
+      "what": "Log **events** that help you later: orders placed, payments refused, calls that failed, with their ids. Never log **secrets** (passwords, tokens, keys) or full **personal data** (card numbers, email addresses): logs are copied to many tools and kept for months. Use levels well: `Information` for normal events, `Warning` for odd ones, `Error` for failures.",
+      "analogy": "A shop's receipt shows \"card ending 4444\", never the full card number or the PIN.",
+      "code": [
+        "var app = WebApplication.Create(args);",
+        "",
+        "app.MapPost(\"/login\", (Login login, ILogger<Program> log) =>",
+        "{",
+        "    bool ok = login.Password == \"asha-pass-1\";",
+        "    if (!ok)",
+        "    {",
+        "        // The email, masked; never the password",
+        "        log.LogWarning(\"Failed login for {Email}\", Mask(login.Email));",
+        "        return Results.Unauthorized();",
+        "    }",
+        "    log.LogInformation(\"Login for {Email}\", Mask(login.Email));",
+        "    return Results.Ok();",
+        "});",
+        "",
+        "app.Run();",
+        "",
+        "static string Mask(string email) =>",
+        "    email[0] + \"***\" + email[email.IndexOf('@')..];",
+        "",
+        "record Login(string Email, string Password);"
+      ],
+      "requests": [
+        "POST http://localhost:5000/login",
+        "Content-Type: application/json",
+        "",
+        "{ \"email\": \"asha@example.com\", \"password\": \"guess\" }",
+        "",
+        "###",
+        "",
+        "POST http://localhost:5000/login",
+        "Content-Type: application/json",
+        "",
+        "{ \"email\": \"asha@example.com\", \"password\": \"asha-pass-1\" }"
+      ],
+      "output": [
+        "> POST http://localhost:5000/login",
+        "warn: Program[0]",
+        "      Failed login for a***@example.com",
+        "HTTP/1.1 401 Unauthorized",
+        "",
+        "> POST http://localhost:5000/login",
+        "info: Program[0]",
+        "      Login for a***@example.com",
+        "HTTP/1.1 200 OK"
+      ],
+      "codeNote": "Many countries' privacy laws (like the GDPR in Europe) apply to logs too. A good test: would you be happy for anyone in your company to read this line?",
+      "why": "Leaked logs are a common source of data breaches; careful logs are useful and safe."
+    }
+  ],
+  "practice": {
+    "title": "Log a payment properly",
+    "task": "The payment endpoint works, but writes no logs. Turn on scopes, put everything about the payment in a scope for its order, and log a structured line for a good payment and a warning for a refused one. Refused payments should also answer with a problem.",
+    "steps": [
+      "Call `builder.Logging.AddSimpleConsole(o => o.IncludeScopes = true)`.",
+      "In the endpoint, start `using (log.BeginScope(\"Order {OrderId}\", orderId))`.",
+      "If `amount` is 0 or less, log a warning `\"Refused amount {Amount}\"` and return `Results.Problem(\"The amount must be positive.\", statusCode: 400)`.",
+      "Otherwise log `\"Paid {Amount}\"` as information and return `Results.Ok()`."
+    ],
+    "starter": [
+      "var builder = WebApplication.CreateBuilder(args);",
+      "builder.Services.AddProblemDetails();",
+      "// TODO: show scopes in the console logs",
+      "var app = builder.Build();",
+      "",
+      "app.MapPost(\"/payments/{orderId:int}\", (int orderId, decimal amount,",
+      "    ILogger<Program> log) =>",
+      "{",
+      "    // TODO: a scope for the order, a log line for each case",
+      "    return Results.Ok();",
+      "});",
+      "",
+      "app.Run();"
+    ],
+    "requests": [
+      "POST http://localhost:5000/payments/17?amount=12.50",
+      "",
+      "###",
+      "",
+      "POST http://localhost:5000/payments/18?amount=0"
+    ],
+    "expected": [
+      "> POST http://localhost:5000/payments/17?amount=12.50",
+      "info: Program[0]",
+      "      => SpanId:d308673979e037da, TraceId:6eca88abbafb7faff1ab7d607853e6e3, ParentId:0000000000000000 => ConnectionId:0HNQP50MLKPON => RequestPath:/payments/17 RequestId:0HNQP50MLKPON:00000001 => Order 17",
+      "      Paid 12.50",
+      "HTTP/1.1 200 OK",
+      "",
+      "> POST http://localhost:5000/payments/18?amount=0",
+      "warn: Program[0]",
+      "      => SpanId:0c0dbbe915b7bb56, TraceId:0858eed84ffbe2769026bb7bcdd74eed, ParentId:0000000000000000 => ConnectionId:0HNQP50MLKPON => RequestPath:/payments/18 RequestId:0HNQP50MLKPON:00000002 => Order 18",
+      "      Refused amount 0",
+      "HTTP/1.1 400 Bad Request",
+      "Content-Type: application/problem+json",
+      "",
+      "{",
+      "  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.1\",",
+      "  \"title\": \"Bad Request\",",
+      "  \"status\": 400,",
+      "  \"detail\": \"The amount must be positive.\",",
+      "  \"traceId\": \"00-0858eed84ffbe2769026bb7bcdd74eed-0c0dbbe915b7bb56-00\"",
+      "}"
+    ],
+    "hint": "Put the `if` inside the `using (...) { }` block, so both log lines get the order scope. The template names (`{OrderId}`, `{Amount}`) are what become searchable fields.",
+    "solution": [
+      "var builder = WebApplication.CreateBuilder(args);",
+      "builder.Services.AddProblemDetails();",
+      "builder.Logging.AddSimpleConsole(o => o.IncludeScopes = true);",
+      "var app = builder.Build();",
+      "",
+      "app.MapPost(\"/payments/{orderId:int}\", (int orderId, decimal amount,",
+      "    ILogger<Program> log) =>",
+      "{",
+      "    using (log.BeginScope(\"Order {OrderId}\", orderId))",
+      "    {",
+      "        if (amount <= 0)",
+      "        {",
+      "            log.LogWarning(\"Refused amount {Amount}\", amount);",
+      "            return Results.Problem(\"The amount must be positive.\",",
+      "                                   statusCode: 400);",
+      "        }",
+      "        log.LogInformation(\"Paid {Amount}\", amount);",
+      "        return Results.Ok();",
+      "    }",
+      "});",
+      "",
+      "app.Run();"
+    ],
+    "output": [
+      "> POST http://localhost:5000/payments/17?amount=12.50",
+      "info: Program[0]",
+      "      => SpanId:d308673979e037da, TraceId:6eca88abbafb7faff1ab7d607853e6e3, ParentId:0000000000000000 => ConnectionId:0HNQP50MLKPON => RequestPath:/payments/17 RequestId:0HNQP50MLKPON:00000001 => Order 17",
+      "      Paid 12.50",
+      "HTTP/1.1 200 OK",
+      "",
+      "> POST http://localhost:5000/payments/18?amount=0",
+      "warn: Program[0]",
+      "      => SpanId:0c0dbbe915b7bb56, TraceId:0858eed84ffbe2769026bb7bcdd74eed, ParentId:0000000000000000 => ConnectionId:0HNQP50MLKPON => RequestPath:/payments/18 RequestId:0HNQP50MLKPON:00000002 => Order 18",
+      "      Refused amount 0",
+      "HTTP/1.1 400 Bad Request",
+      "Content-Type: application/problem+json",
+      "",
+      "{",
+      "  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.1\",",
+      "  \"title\": \"Bad Request\",",
+      "  \"status\": 400,",
+      "  \"detail\": \"The amount must be positive.\",",
+      "  \"traceId\": \"00-0858eed84ffbe2769026bb7bcdd74eed-0c0dbbe915b7bb56-00\"",
+      "}"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between logs, metrics and traces?",
+      "a": "Logs are individual events with details (\"payment refused for order 18\"). Metrics are numbers measured over time (\"40 requests a second, 2% errors\"), cheap to keep and good for graphs and alerts. Traces follow one request through every step and service it used, with timings, so you can see where it was slow or failed.",
+      "interview": true
+    },
+    {
+      "q": "Why use a message template like `\"Paid {Amount}\"` instead of `$\"Paid {amount}\"`?",
+      "a": "With a template, the logger keeps `Amount` as its own field, so log tools can filter and add up by it. With string interpolation the value is baked into the text and the field is lost. Templates also avoid building the string at all when that log level is switched off.",
+      "interview": true
+    },
+    {
+      "q": "A user reports an error. How do you find the log lines of that one request?",
+      "a": "Ask for the `traceId` from the error answer (problem details include it). Every log line written during that request carries the same trace id in its scope, so searching your logs for it returns exactly those lines."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Which signal answers \"how many orders per minute did we get today?\"",
+      "options": [
+        "Metrics",
+        "Logs",
+        "Traces",
+        "Health checks"
+      ],
+      "answer": 0,
+      "why": "A count over time is exactly what metrics are for. You could count log lines, but metrics are cheaper and made for it.",
+      "topic": "three-signals"
+    },
+    {
+      "q": "What does this program log?",
+      "code": [
+        "using var factory = LoggerFactory.Create(b => b.AddSimpleConsole());",
+        "var log = factory.CreateLogger(\"Shop\");",
+        "log.LogInformation(\"Hello {Name}\", \"Ravi\");"
+      ],
+      "options": [
+        "info: Shop[0]\n      Hello Ravi",
+        "info: Shop[0]\n      Hello {Name}",
+        "Hello Ravi",
+        "Nothing: Information logs are hidden"
+      ],
+      "answer": 0,
+      "runs": true,
+      "mono": true,
+      "why": "The template's `{Name}` is filled in with \"Ravi\" in the message, and `Name` is kept as a field too. The first line shows the level and the category (\"Shop\").",
+      "topic": "structured-logs"
+    },
+    {
+      "q": "Which is the safest log line for a failed login?",
+      "options": [
+        "Failed login for a***@example.com",
+        "Failed login for asha@example.com with password guess",
+        "Failed login with token eyJhbGciOi...",
+        "Failed login: card 4111222233334444"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "It says what happened and roughly who, without secrets or full personal data. Passwords, tokens and card numbers must never be logged.",
+      "topic": "what-to-log"
+    },
+    {
+      "q": "What does `log.BeginScope(\"Order {OrderId}\", 17)` do?",
+      "options": [
+        "Adds \"Order 17\" to every log line written inside the using block",
+        "Writes one log line saying \"Order 17\"",
+        "Starts a new trace for order 17",
+        "Hides all logs except those of order 17"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "A scope writes nothing by itself. It attaches its details to every line logged while it is open, from any class.",
+      "topic": "log-scopes"
+    },
+    {
+      "q": "Where can a user find the trace id of a failed request?",
+      "options": [
+        "In the traceId field of the problem details answer",
+        "In the URL",
+        "In the request body they sent",
+        "Nowhere: only the server knows it"
+      ],
+      "answer": 0,
+      "why": "With `AddProblemDetails`, error answers include `traceId`, the same id that appears in the server's log scopes.",
+      "topic": "trace-ids"
+    },
+    {
+      "q": "Which log level fits \"a payment was refused because the card expired\"?",
+      "options": [
+        "Warning",
+        "Error",
+        "Critical",
+        "Trace"
+      ],
+      "answer": 0,
+      "why": "It is unusual and worth noticing, but the app worked correctly. `Error` is for things that failed, like the payment service not answering.",
+      "topic": "what-to-log"
+    }
+  ]
+}

@@ -1,0 +1,345 @@
+{
+  "goals": [
+    "By the end you can store a method in a delegate, pass it around, and call several methods through one delegate.",
+    "By the end you can write short inline methods as anonymous methods and lambda expressions.",
+    "By the end you can let one class announce things with an event, and other code react to them."
+  ],
+  "topics": [
+    {
+      "slug": "events-delegates-handlers",
+      "what": "Three ideas work as a team. A **delegate** describes the shape of a method (what goes in, what comes out) and can hold methods of that shape. An **event** is a notice a class sends out, like \"I've been pressed!\", and it's built on a delegate. An **event handler** is the method that runs when the event happens.",
+      "analogy": "A doorbell: the wiring is the delegate, the ring is the event, and you going to open the door is the event handler.",
+      "code": [
+        "var bell = new DoorBell();",
+        "bell.Rang += Answer;           // the handler subscribes to the event",
+        "bell.Press();                  // the event fires, and Answer runs",
+        "",
+        "void Answer() { Console.WriteLine(\"Coming to the door!\"); }   // handler",
+        "",
+        "delegate void RingHandler();                // delegate: the method shape",
+        "class DoorBell",
+        "{",
+        "    public event RingHandler? Rang;         // event: built on the delegate",
+        "    public void Press() { Rang?.Invoke(); } // tell everyone listening",
+        "}"
+      ],
+      "output": [
+        "Coming to the door!"
+      ],
+      "codeNote": "`Rang?.Invoke()` means \"call everyone subscribed, but only if somebody is\". The `?` skips it when nobody has subscribed yet.",
+      "why": "Every button click, key press and \"new message\" alert in a .NET app works this way."
+    },
+    {
+      "slug": "delegates",
+      "what": "A **delegate** is a type that holds a **method** instead of a value. You declare its shape once, like \"two `int`s in, an `int` out\", and then any method with that shape can be stored in a delegate variable and called through it. Change which method it holds, and the same call does something different.",
+      "analogy": "A TV remote's favourite button: you choose which channel it's set to, and pressing it takes you there.",
+      "code": [
+        "MathOp op = Add;                 // op holds the Add method",
+        "Console.WriteLine(op(3, 4));     // calls Add: 7",
+        "op = Multiply;                   // now it holds Multiply",
+        "Console.WriteLine(op(3, 4));     // same call, now 12",
+        "",
+        "int Add(int a, int b) { return a + b; }",
+        "int Multiply(int a, int b) { return a * b; }",
+        "",
+        "delegate int MathOp(int a, int b);   // shape: two ints in, an int out"
+      ],
+      "output": [
+        "7",
+        "12"
+      ],
+      "why": "Delegates let you pass behaviour into a method as a value. Sorting, filtering, events and LINQ are all built on this."
+    },
+    {
+      "slug": "multicast-delegates",
+      "what": "A delegate can hold **several** methods at once: that's a **multicast** delegate. Add methods with `+=` and remove them with `-=`. When you call the delegate, every method in it runs, in the order they were added.",
+      "analogy": "A WhatsApp group: send one message, and everyone in the group gets it. People can join and leave.",
+      "code": [
+        "Notify? alert = SendEmail;        // ? : it may become empty later",
+        "alert += SendSms;                 // add a second method",
+        "alert(\"Order shipped\");           // both run, in order",
+        "alert -= SendEmail;               // remove one",
+        "alert?.Invoke(\"Order delivered\"); // only SendSms runs now",
+        "",
+        "void SendEmail(string msg) { Console.WriteLine($\"Email: {msg}\"); }",
+        "void SendSms(string msg) { Console.WriteLine($\"SMS: {msg}\"); }",
+        "",
+        "delegate void Notify(string message);"
+      ],
+      "output": [
+        "Email: Order shipped",
+        "SMS: Order shipped",
+        "SMS: Order delivered"
+      ],
+      "why": "Multicast delegates are how events reach many listeners with a single call.",
+      "codeNote": "After `-=`, a delegate could end up empty (`null`), so it's declared `Notify?` and called with `?.Invoke`, which skips the call when it's empty."
+    },
+    {
+      "slug": "delegates-real-time-example",
+      "what": "**Scenario: promoting employees.** The `PromoteAll` method loops through the staff, but it doesn't decide **who** qualifies: the rule is passed in as a delegate. When HR changes the rule, you write a new rule method and pass that in instead, and `PromoteAll` never changes.",
+      "analogy": "A sorting machine at a post office: the machine stays the same, and you just tell it which rule to sort by today.",
+      "code": [
+        "Employee[] staff =",
+        "[",
+        "    new Employee(\"Asha\", 6),",
+        "    new Employee(\"Ravi\", 2),",
+        "    new Employee(\"Meena\", 8)",
+        "];",
+        "PromoteAll(staff, HasFiveYears);          // the rule is passed in",
+        "",
+        "void PromoteAll(Employee[] list, Rule isEligible)",
+        "{",
+        "    foreach (Employee e in list)",
+        "        if (isEligible(e)) Console.WriteLine($\"Promoted: {e.Name}\");",
+        "}",
+        "bool HasFiveYears(Employee e) { return e.Years >= 5; }",
+        "",
+        "delegate bool Rule(Employee e);",
+        "class Employee",
+        "{",
+        "    public string Name { get; }",
+        "    public int Years { get; }",
+        "    public Employee(string name, int years) { Name = name; Years = years; }",
+        "}"
+      ],
+      "output": [
+        "Promoted: Asha",
+        "Promoted: Meena"
+      ],
+      "why": "Separating \"how to loop\" from \"which rule to apply\" makes code reusable. It's the same idea as LINQ's `Where`, coming in Module 13."
+    },
+    {
+      "slug": "anonymous-methods",
+      "what": "An **anonymous method** is a method with no name, written right where it's needed with the `delegate` keyword. It's handy when a method is short and used in only one place, so it doesn't deserve a name of its own.",
+      "analogy": "A sticky note with a quick instruction, rather than a whole printed manual.",
+      "code": [
+        "Check isEven = delegate (int n) { return n % 2 == 0; };   // no name",
+        "Console.WriteLine(isEven(4));      // True",
+        "Console.WriteLine(isEven(7));      // False",
+        "",
+        "delegate bool Check(int number);"
+      ],
+      "output": [
+        "True",
+        "False"
+      ],
+      "why": "You'll see anonymous methods in older code. Lambda expressions (next topic) are the shorter, modern way to do the same thing."
+    },
+    {
+      "slug": "lambda-expressions",
+      "what": "A **lambda expression** is a short way to write an anonymous method: inputs on the left, `=>` (read it as \"goes to\"), and the result on the right. C# works out the types from the delegate, so you can leave them out. `n => n * 2` means \"take n, give back n times 2\".",
+      "analogy": "A recipe card that just says \"eggs → omelette\": the inputs, an arrow, and what comes out.",
+      "code": [
+        "MathOp add = (a, b) => a + b;          // two inputs => their sum",
+        "MathOp times = (a, b) => a * b;",
+        "Console.WriteLine(add(2, 3));          // 5",
+        "Console.WriteLine(times(2, 3));        // 6",
+        "Greeter hello = name => Console.WriteLine($\"Hello, {name}!\");",
+        "hello(\"Asha\");",
+        "",
+        "delegate int MathOp(int a, int b);",
+        "delegate void Greeter(string name);"
+      ],
+      "output": [
+        "5",
+        "6",
+        "Hello, Asha!"
+      ],
+      "why": "Lambdas are everywhere in modern C#: in LINQ queries, in event handlers, and in ASP.NET Core setup code."
+    },
+    {
+      "slug": "events",
+      "what": "An **event** is a delegate with protection. Outside code can only subscribe (`+=`) or unsubscribe (`-=`); only the class that owns the event can **raise** it. So nobody can fake a \"kettle boiled\" message, or wipe out everyone else's subscriptions.",
+      "analogy": "A YouTube channel: anyone can subscribe or unsubscribe, but only the channel owner can post a video that notifies everyone.",
+      "code": [
+        "var kettle = new Kettle();",
+        "kettle.Boiled += () => Console.WriteLine(\"Make tea\");   // subscribe",
+        "kettle.Boiled += () => Console.WriteLine(\"Get the mugs\");",
+        "kettle.Heat();",
+        "// kettle.Boiled();     // error: only Kettle can raise its event",
+        "",
+        "delegate void Notify();",
+        "class Kettle",
+        "{",
+        "    public event Notify? Boiled;",
+        "    public void Heat()",
+        "    {",
+        "        Console.WriteLine(\"Water is boiling...\");",
+        "        Boiled?.Invoke();                     // raise the event",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Water is boiling...",
+        "Make tea",
+        "Get the mugs"
+      ],
+      "codeNote": "`()` in a lambda means \"no inputs\". .NET's built-in events use the delegate `EventHandler`, whose handlers take `(object? sender, EventArgs e)`.",
+      "why": "Events let one class announce something without knowing who's listening, which keeps parts of an app loosely connected."
+    }
+  ],
+  "practice": {
+    "title": "Low-stock alerts",
+    "task": "A shop wants to know when a product is running low. When a sale leaves fewer than 5 items, the product raises a `LowStock` event. Two things listen: a lambda that emails the manager, and a method that reorders from the supplier. After the first reorder, the reorder method unsubscribes so it doesn't order twice.",
+    "steps": [
+      "Declare `delegate void StockHandler(string product, int left);`.",
+      "Create a `Product` class with `Name`, `Stock`, an `event StockHandler? LowStock`, and a `Sell(int quantity)` method that reduces the stock, prints the sale, and raises the event if fewer than 5 are left.",
+      "Subscribe a lambda that prints `Email to manager: ...`, and a named method `Reorder` that prints `Reorder placed for ...`.",
+      "Sell 3, then 4, unsubscribe `Reorder` with `-=`, then sell 2 more."
+    ],
+    "expected": [
+      "Sold 3 Pens. Left: 7",
+      "Sold 4 Pens. Left: 3",
+      "Email to manager: Pens low (3 left)",
+      "Reorder placed for Pens",
+      "Sold 2 Pens. Left: 1",
+      "Email to manager: Pens low (1 left)"
+    ],
+    "hint": "A named method can be removed with `-=`, because you can name it again. A lambda has no name, so subscribe the reorder logic as a method.",
+    "solution": [
+      "// Low-stock alerts",
+      "var pens = new Product(\"Pens\", 10);",
+      "pens.LowStock += (name, left) =>",
+      "    Console.WriteLine($\"Email to manager: {name} low ({left} left)\");",
+      "pens.LowStock += Reorder;",
+      "",
+      "pens.Sell(3);",
+      "pens.Sell(4);",
+      "pens.LowStock -= Reorder;           // one reorder is enough",
+      "pens.Sell(2);",
+      "",
+      "void Reorder(string name, int left)",
+      "{",
+      "    Console.WriteLine($\"Reorder placed for {name}\");",
+      "}",
+      "",
+      "delegate void StockHandler(string product, int left);",
+      "",
+      "class Product",
+      "{",
+      "    public string Name { get; }",
+      "    public int Stock { get; private set; }",
+      "    public event StockHandler? LowStock;",
+      "",
+      "    public Product(string name, int stock)",
+      "    {",
+      "        Name = name;",
+      "        Stock = stock;",
+      "    }",
+      "",
+      "    public void Sell(int quantity)",
+      "    {",
+      "        Stock -= quantity;",
+      "        Console.WriteLine($\"Sold {quantity} {Name}. Left: {Stock}\");",
+      "        if (Stock < 5)",
+      "            LowStock?.Invoke(Name, Stock);",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "Sold 3 Pens. Left: 7",
+      "Sold 4 Pens. Left: 3",
+      "Email to manager: Pens low (3 left)",
+      "Reorder placed for Pens",
+      "Sold 2 Pens. Left: 1",
+      "Email to manager: Pens low (1 left)"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is a delegate?",
+      "a": "A type that holds a reference to a method with a particular shape (its parameters and return type). You can store a method in a delegate variable, pass it to other methods, and call it later. It's often described as a type-safe function pointer.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between a delegate and an event?",
+      "a": "An event is built on a delegate but adds protection: outside code can only subscribe (`+=`) or unsubscribe (`-=`), and only the class that owns the event can raise it. With a plain public delegate, any code could call it or replace all its methods with `=`.",
+      "interview": true
+    },
+    {
+      "q": "Write a lambda expression that doubles a number, and explain each part.",
+      "a": "`n => n * 2`. On the left of `=>` is the input (`n`), and on the right is what comes back (`n * 2`). Stored in a delegate like `delegate int Change(int n);` as `Change twice = n => n * 2;`, calling `twice(5)` gives 10.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What is a delegate?",
+      "options": [
+        "A type that holds a reference to a method, so you can pass a method around and call it later",
+        "A class that inherits from two other classes",
+        "A special kind of loop",
+        "A variable that can hold any type of value"
+      ],
+      "answer": 0,
+      "why": "A delegate is like a phone number for a method: you can store it, hand it to someone else, and they can call it when the time comes.",
+      "topic": "delegates"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "Notify alert = SendEmail;",
+        "alert += SendSms;",
+        "alert(\"Order shipped\");",
+        "",
+        "void SendEmail(string m) { Console.WriteLine($\"Email: {m}\"); }",
+        "void SendSms(string m) { Console.WriteLine($\"SMS: {m}\"); }",
+        "",
+        "delegate void Notify(string message);"
+      ],
+      "options": [
+        "Email: Order shipped\nSMS: Order shipped",
+        "SMS: Order shipped",
+        "Email: Order shipped",
+        "SMS: Order shipped\nEmail: Order shipped"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`+=` adds a second method to the same delegate (a multicast delegate). Calling it runs every method, in the order they were added.",
+      "topic": "multicast-delegates"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "Calc square = x => x * x;",
+        "Console.WriteLine(square(5));",
+        "",
+        "delegate int Calc(int x);"
+      ],
+      "options": [
+        "25",
+        "10",
+        "5",
+        "x * x"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`x => x * x` is a lambda: a tiny method with no name that takes `x` and returns `x * x`. Calling it with 5 gives 25.",
+      "topic": "lambda-expressions"
+    },
+    {
+      "q": "Why use the `event` keyword instead of a public delegate field?",
+      "options": [
+        "Outside code can only subscribe (`+=`) or unsubscribe (`-=`); only the class that owns the event can raise it",
+        "Events run faster than delegates",
+        "An event can hold more methods than a delegate",
+        "You can't use `+=` with a delegate"
+      ],
+      "answer": 0,
+      "why": "It protects the event: nobody outside can fake a \"kettle boiled\" message, or wipe out everyone else's subscriptions with `=`.",
+      "topic": "events"
+    },
+    {
+      "q": "What is an anonymous method?",
+      "options": [
+        "A method with no name, written right where it's needed with the `delegate` keyword",
+        "A method that nothing ever calls",
+        "A private method",
+        "A method whose parameters have no names"
+      ],
+      "answer": 0,
+      "why": "Handy for short code used in one place, like `delegate (int n) { return n % 2 == 0; }`. Lambdas (`n => n % 2 == 0`) are the shorter, modern way to write the same thing.",
+      "topic": "anonymous-methods"
+    }
+  ]
+}

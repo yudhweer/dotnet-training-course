@@ -1,0 +1,271 @@
+{
+  "title": "Health Checks, Metrics and Tracing: Seeing Inside a Running API",
+  "short": "Observability",
+  "logo": "OBS",
+  "language": "csharp",
+  "web": true,
+  "subtitle": "Know how your API is doing once it is live: health checks for the platform, structured logs, metrics and traces with OpenTelemetry, and dashboards and alerts that show problems before your users do.",
+  "schedule": {
+    "length": "About 3 weeks",
+    "hoursPerDay": 1.5,
+    "daysPerWeek": 5,
+    "tools": "The .NET 10 SDK and VS Code or Visual Studio. Every example runs right here on the site. Docker Desktop is only needed in Module 5 and the capstone, to run a free dashboard on your own computer."
+  },
+  "audience": {
+    "summary": "This course is for people who have finished the ASP.NET Core Web API course, or can build an API with dependency injection and logging. You don't need any monitoring experience: every new word is explained the first time it appears.",
+    "points": [
+      "Your API is live, and when someone says \"it's slow\" you have no idea where to look",
+      "You see OpenTelemetry, Grafana or Application Insights in job adverts and want to know what they do",
+      "Your platform (Docker, Azure or Kubernetes) asks for a \"health check URL\" and you need to give it one"
+    ]
+  },
+  "outcomes": [
+    "Explain the three signals, logs, metrics and traces, and what each one answers",
+    "Write structured logs with scopes and trace ids, and know what must never be logged",
+    "Add health checks that tell a platform whether your API is alive and ready",
+    "Count and measure what matters with meters, counters and histograms",
+    "Trace a request through your own code and other services with spans and OpenTelemetry",
+    "Send everything to a dashboard, and set targets and alerts based on percentiles"
+  ],
+  "levels": [
+    {
+      "id": "beginner",
+      "name": "See what's happening",
+      "summary": "Logs you can search, trace ids, and health checks a platform can call."
+    },
+    {
+      "id": "intermediate",
+      "name": "Measure and trace",
+      "summary": "Metrics that count and time things, and traces that follow one request through every step."
+    },
+    {
+      "id": "advanced",
+      "name": "Watch it in production",
+      "summary": "One OpenTelemetry setup sending everything to a dashboard, with targets and alerts."
+    }
+  ],
+  "lessonFormat": {
+    "intro": "Every topic is short (about 2 minutes of reading) and always has the same four parts, so you always know where to look. Each module then ends with a hands-on practice, a self-check and a quiz.",
+    "parts": [
+      {
+        "key": "what",
+        "title": "What it is",
+        "text": "The idea in two or three plain sentences."
+      },
+      {
+        "key": "analogy",
+        "title": "Real-life comparison",
+        "text": "The same idea from everyday life."
+      },
+      {
+        "key": "code",
+        "title": "Tiny example",
+        "text": "A small API you can Run right here: the requests are sent for you, and you see the answers and what the app reports."
+      },
+      {
+        "key": "why",
+        "title": "Why it matters",
+        "text": "When a real developer uses it."
+      }
+    ],
+    "example": {
+      "title": "A health check",
+      "what": "A **health check** is a small URL, like `/health`, that answers \"Healthy\" when your API is working. Platforms such as Docker and Azure call it every few seconds and restart the app when it stops answering.",
+      "analogy": "A nurse checking your pulse: a quick sign that you're alive, without a full examination.",
+      "code": [
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddHealthChecks();",
+        "var app = builder.Build();",
+        "",
+        "app.MapHealthChecks(\"/health\");     // answers Healthy",
+        "app.Run();"
+      ],
+      "why": "Every hosting platform needs it to know when to send traffic to your API, and when to restart it."
+    }
+  },
+  "modules": [
+    {
+      "number": 1,
+      "slug": "obs-basics",
+      "title": "Seeing Inside Your API",
+      "level": "beginner",
+      "days": 2,
+      "topics": [
+        {
+          "slug": "three-signals",
+          "title": "Logs, metrics and traces"
+        },
+        {
+          "slug": "structured-logs",
+          "title": "Structured logs that tools can search"
+        },
+        {
+          "slug": "log-scopes",
+          "title": "Log scopes: context for a group of lines"
+        },
+        {
+          "slug": "trace-ids",
+          "title": "Trace ids: following one request"
+        },
+        {
+          "slug": "what-to-log",
+          "title": "What to log, and what never to log"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "slug": "obs-health",
+      "title": "Health Checks",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "health-endpoint",
+          "title": "Your first health check"
+        },
+        {
+          "slug": "custom-check",
+          "title": "Writing your own check"
+        },
+        {
+          "slug": "health-statuses",
+          "title": "Healthy, Degraded and Unhealthy"
+        },
+        {
+          "slug": "live-and-ready",
+          "title": "Liveness and readiness"
+        },
+        {
+          "slug": "health-report",
+          "title": "A detailed health report"
+        },
+        {
+          "slug": "database-check",
+          "title": "Checking the database"
+        },
+        {
+          "slug": "health-in-production",
+          "title": "Who calls your health checks"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "slug": "obs-metrics",
+      "title": "Metrics",
+      "level": "intermediate",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "what-are-metrics",
+          "title": "Metrics: numbers over time"
+        },
+        {
+          "slug": "meters-and-counters",
+          "title": "Meters and counters"
+        },
+        {
+          "slug": "metrics-in-aspnet",
+          "title": "Metrics in an API with IMeterFactory"
+        },
+        {
+          "slug": "histograms",
+          "title": "Histograms: how big, how long"
+        },
+        {
+          "slug": "builtin-metrics",
+          "title": "The metrics ASP.NET Core already has"
+        },
+        {
+          "slug": "dotnet-counters",
+          "title": "Watching metrics live with dotnet-counters"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "slug": "obs-tracing",
+      "title": "Tracing",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "traces-and-spans",
+          "title": "Traces and spans"
+        },
+        {
+          "slug": "activity-source",
+          "title": "Your own spans with ActivitySource"
+        },
+        {
+          "slug": "span-tags-events",
+          "title": "Tags, events and errors"
+        },
+        {
+          "slug": "propagation",
+          "title": "Following a request across services"
+        },
+        {
+          "slug": "opentelemetry-setup",
+          "title": "OpenTelemetry: one setup for everything"
+        },
+        {
+          "slug": "exporters",
+          "title": "Exporters: where the data goes"
+        },
+        {
+          "slug": "sampling",
+          "title": "Sampling: keeping some of the traces"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "slug": "obs-production",
+      "title": "Watching It in Production",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "logs-and-traces",
+          "title": "Linking logs to traces"
+        },
+        {
+          "slug": "otlp",
+          "title": "OTLP: one way to send everything"
+        },
+        {
+          "slug": "aspire-dashboard",
+          "title": "A free dashboard on your computer"
+        },
+        {
+          "slug": "azure-monitor",
+          "title": "Azure Monitor and Application Insights"
+        },
+        {
+          "slug": "percentiles-slos",
+          "title": "Averages hide problems: percentiles and targets"
+        },
+        {
+          "slug": "alerts",
+          "title": "Alerts that wake you only for real problems"
+        }
+      ]
+    }
+  ],
+  "finish": {
+    "title": "The Finish Line",
+    "days": 2,
+    "items": [
+      {
+        "slug": "obs-capstone",
+        "title": "Capstone project: make the hotel API observable"
+      },
+      {
+        "slug": "obs-next-steps",
+        "title": "What to learn next"
+      }
+    ]
+  }
+}

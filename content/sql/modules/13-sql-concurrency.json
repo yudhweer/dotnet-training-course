@@ -1,0 +1,516 @@
+{
+  "goals": [
+    "By the end you can name the four classic concurrency problems and recognise each one when you see it.",
+    "By the end you can choose an isolation level, from READ UNCOMMITTED to SERIALIZABLE, and know what each one costs.",
+    "By the end you can use row versioning (SNAPSHOT and READ COMMITTED SNAPSHOT) so that readers and writers don't block each other."
+  ],
+  "topics": [
+    {
+      "slug": "concurrency-problems",
+      "what": "When many people use the same data at once, four things can go wrong: a **dirty read**, a **lost update**, a **non-repeatable read** and a **phantom read** (the next topics show each one). SQL Server prevents them with **locks**: a transaction that changes a row locks it, and others must wait. The **isolation level** decides how strict that is: `READ UNCOMMITTED`, `READ COMMITTED` (the default), `REPEATABLE READ`, `SERIALIZABLE`, or `SNAPSHOT`.",
+      "analogy": "A shared online document: if two people type in the same sentence at the same moment, someone's words get mangled, unless one has to wait for the other.",
+      "steps": [
+        {
+          "window": 1,
+          "code": [
+            "BEGIN TRAN;",
+            "UPDATE Products SET Stock = 100 WHERE ProductId = 6;  -- not committed"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "SELECT Stock FROM Products WHERE ProductId = 6;  -- has to wait"
+          ]
+        },
+        {
+          "window": 1,
+          "code": [
+            "COMMIT;                                          -- now it can go on"
+          ]
+        }
+      ],
+      "output": [
+        "-- Step 1 (Window 1) --",
+        "(1 row affected)",
+        "",
+        "-- Step 2 (Window 2) --",
+        "Still running: Window 2 has to wait for another window.",
+        "",
+        "-- Step 3 (Window 1) --",
+        "Commands completed successfully.",
+        "",
+        "-- Step 2 (Window 2) finished waiting --",
+        "Stock",
+        "-----",
+        "100"
+      ],
+      "codeNote": "This example uses **two query windows**, like two people at two computers. In SSMS, open two New Query windows and run the steps in order. Window 2 waited until window 1 committed, so it read the finished value, 100. That waiting is READ COMMITTED protecting you.",
+      "why": "Every busy app (a shop on sale day, a bank at month end) has many users at once, so these problems are real, and a favourite interview topic."
+    },
+    {
+      "slug": "dirty-read",
+      "what": "A **dirty read** happens when one transaction reads a change that another hasn't committed yet, and that change is later undone. The reader acted on data that never really existed. `READ UNCOMMITTED` allows dirty reads, and so does the table hint `WITH (NOLOCK)`.",
+      "analogy": "Reading a draft email over someone's shoulder, acting on it, and then seeing them delete it without sending.",
+      "steps": [
+        {
+          "window": 1,
+          "code": [
+            "BEGIN TRAN;",
+            "UPDATE Products SET Price = 1.00 WHERE ProductId = 1;  -- a mistake..."
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;",
+            "SELECT Price FROM Products WHERE ProductId = 1;   -- reads 1.00!"
+          ]
+        },
+        {
+          "window": 1,
+          "code": [
+            "ROLLBACK;                                         -- ...undone"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "SELECT Price FROM Products WHERE ProductId = 1;   -- really 60.00"
+          ]
+        }
+      ],
+      "output": [
+        "-- Step 1 (Window 1) --",
+        "(1 row affected)",
+        "",
+        "-- Step 2 (Window 2) --",
+        "Price",
+        "-----",
+        "1.00",
+        "",
+        "-- Step 3 (Window 1) --",
+        "Commands completed successfully.",
+        "",
+        "-- Step 4 (Window 2) --",
+        "Price",
+        "-----",
+        "60.00"
+      ],
+      "codeNote": "Window 2 didn't wait: it read the uncommitted 1.00. With the default READ COMMITTED, it would have waited and read 60.00. You'll see `WITH (NOLOCK)` all over old code \"to make queries faster\"; it means exactly this risk.",
+      "why": "A dirty read can show a customer a price, a balance or a stock level that never existed. Know it so you can avoid NOLOCK habits."
+    },
+    {
+      "slug": "lost-update",
+      "what": "A **lost update** happens when two people read the same value, each works out a new value from it, and both save. The second save overwrites the first, and the first change is lost. It's usually caused by an app reading a value and writing back a number it worked out itself.",
+      "analogy": "Two cashiers both see \"12 headphones in stock\". One sells 1 and writes 11; the other sells 2 and writes 10. Three were sold, but the sheet says 10.",
+      "steps": [
+        {
+          "window": 1,
+          "code": [
+            "SELECT Stock FROM Products WHERE ProductId = 6;  -- Asha's app sees 12"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "SELECT Stock FROM Products WHERE ProductId = 6;  -- Ravi's app sees 12"
+          ]
+        },
+        {
+          "window": 1,
+          "code": [
+            "UPDATE Products SET Stock = 11 WHERE ProductId = 6;  -- sold 1"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "UPDATE Products SET Stock = 10 WHERE ProductId = 6;  -- sold 2"
+          ]
+        },
+        {
+          "window": 1,
+          "code": [
+            "SELECT Stock FROM Products WHERE ProductId = 6;  -- 10, not 9!"
+          ]
+        }
+      ],
+      "output": [
+        "-- Step 1 (Window 1) --",
+        "Stock",
+        "-----",
+        "12",
+        "",
+        "-- Step 2 (Window 2) --",
+        "Stock",
+        "-----",
+        "12",
+        "",
+        "-- Step 3 (Window 1) --",
+        "(1 row affected)",
+        "",
+        "-- Step 4 (Window 2) --",
+        "(1 row affected)",
+        "",
+        "-- Step 5 (Window 1) --",
+        "Stock",
+        "-----",
+        "10"
+      ],
+      "codeNote": "The simplest fix: let SQL Server do the maths in one statement, `UPDATE Products SET Stock = Stock - 1 …`, so each sale works on the current value. The practice shows another common fix, called optimistic concurrency.",
+      "why": "Lost updates quietly corrupt stock counts, bank balances and seat bookings, and they only show up when the app is busy."
+    },
+    {
+      "slug": "non-repeatable-read",
+      "what": "A **non-repeatable read** happens when a transaction reads the same row twice and gets different values, because someone else changed and committed it in between. READ COMMITTED allows this. `REPEATABLE READ` prevents it: it keeps the rows you've read locked until your transaction ends.",
+      "analogy": "You check a product's price, go to fetch your wallet, and at the till the price is different.",
+      "steps": [
+        {
+          "window": 1,
+          "code": [
+            "BEGIN TRAN;",
+            "SELECT Price FROM Products WHERE ProductId = 1;  -- 60.00"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "UPDATE Products SET Price = 70.00 WHERE ProductId = 1;  -- allowed"
+          ]
+        },
+        {
+          "window": 1,
+          "code": [
+            "SELECT Price FROM Products WHERE ProductId = 1;  -- now 70.00!",
+            "COMMIT;"
+          ]
+        }
+      ],
+      "output": [
+        "-- Step 1 (Window 1) --",
+        "Price",
+        "-----",
+        "60.00",
+        "",
+        "-- Step 2 (Window 2) --",
+        "(1 row affected)",
+        "",
+        "-- Step 3 (Window 1) --",
+        "Price",
+        "-----",
+        "70.00"
+      ],
+      "codeNote": "Start window 1 with `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;` and window 2's UPDATE would have to wait until window 1 commits, so both reads would say 60.00.",
+      "why": "Reports and calculations that read the same data twice (say, a total and then its details) can disagree with themselves if they don't protect against this."
+    },
+    {
+      "slug": "phantom-read",
+      "what": "A **phantom read** happens when a transaction runs the same query twice and the second time finds **new rows** that someone else inserted in between. REPEATABLE READ only protects the rows it has already read, so it can't stop new ones. `SERIALIZABLE` can: it locks the whole range of rows the query covers, so nobody can add to it.",
+      "analogy": "You count the people in a meeting room, look away for a moment, count again, and there's one more: someone slipped in.",
+      "steps": [
+        {
+          "window": 1,
+          "code": [
+            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;",
+            "BEGIN TRAN;",
+            "SELECT COUNT(*) AS Pending FROM Orders WHERE Status = 'Pending';"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "INSERT INTO Orders (CustomerId, OrderDate)  -- a new pending order",
+            "VALUES (5, '2026-04-01');"
+          ]
+        },
+        {
+          "window": 1,
+          "code": [
+            "SELECT COUNT(*) AS Pending FROM Orders WHERE Status = 'Pending';",
+            "COMMIT;"
+          ]
+        }
+      ],
+      "output": [
+        "-- Step 1 (Window 1) --",
+        "Pending",
+        "-------",
+        "2",
+        "",
+        "-- Step 2 (Window 2) --",
+        "(1 row affected)",
+        "",
+        "-- Step 3 (Window 1) --",
+        "Pending",
+        "-------",
+        "3"
+      ],
+      "codeNote": "The same count gave 2, then 3: a phantom row appeared. With `SERIALIZABLE` instead, window 2's INSERT would wait until window 1 commits. The price is more waiting for everyone, so SERIALIZABLE is used only where it really matters.",
+      "why": "Anything that checks \"is there room?\" and then acts (booking the last seat, giving out a unique number) can be fooled by phantoms."
+    },
+    {
+      "slug": "snapshot-isolation",
+      "what": "`SNAPSHOT` isolation gives each transaction a frozen picture of the data as it was when the transaction started. Readers never wait for writers: SQL Server keeps older versions of changed rows in tempdb (its scratch database). If a snapshot transaction tries to change a row someone else changed meanwhile, it gets an **update conflict** error instead of overwriting. It must be switched on for the database first.",
+      "analogy": "Taking a photo of the scoreboard: the photo doesn't change while the game goes on. But if you try to change the real board using your photo, the referee stops you.",
+      "steps": [
+        {
+          "window": 1,
+          "code": [
+            "ALTER DATABASE ShopDB SET ALLOW_SNAPSHOT_ISOLATION ON;",
+            "SET TRANSACTION ISOLATION LEVEL SNAPSHOT;",
+            "BEGIN TRAN;",
+            "SELECT Price FROM Products WHERE ProductId = 1;  -- 60.00"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "UPDATE Products SET Price = 70.00 WHERE ProductId = 1;  -- no waiting"
+          ]
+        },
+        {
+          "window": 1,
+          "code": [
+            "SELECT Price FROM Products WHERE ProductId = 1;  -- still 60.00",
+            "UPDATE Products SET Price = 65.00 WHERE ProductId = 1;  -- conflict"
+          ]
+        }
+      ],
+      "output": [
+        "-- Step 1 (Window 1) --",
+        "Price",
+        "-----",
+        "60.00",
+        "",
+        "-- Step 2 (Window 2) --",
+        "(1 row affected)",
+        "",
+        "-- Step 3 (Window 1) --",
+        "Price",
+        "-----",
+        "60.00",
+        "",
+        "Msg 3960, Level 16, State 2, Line 2",
+        "Snapshot isolation transaction aborted due to update conflict. You cannot use snapshot isolation to access table 'dbo.Products' directly or indirectly in database 'ShopDB' to update, delete, or insert the row that has been modified or deleted by another transaction. Retry the transaction or change the isolation level for the update/delete statement."
+      ],
+      "why": "Snapshot isolation lets long reports run without blocking the people taking orders, and still stops lost updates."
+    },
+    {
+      "slug": "read-committed-snapshot",
+      "what": "`READ_COMMITTED_SNAPSHOT` (RCSI) is a database setting that changes how the default READ COMMITTED level works. Instead of waiting for a writer, a reader gets the **last committed** version of the row. Every query in the database gets this, without changing any code. Writers still wait for other writers.",
+      "analogy": "A shop window display that's only updated overnight: shoppers always see the last finished arrangement, never the half-dressed mannequins.",
+      "steps": [
+        {
+          "window": 1,
+          "code": [
+            "ALTER DATABASE ShopDB SET READ_COMMITTED_SNAPSHOT ON;",
+            "BEGIN TRAN;",
+            "UPDATE Products SET Price = 70.00 WHERE ProductId = 1;"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "SELECT Price FROM Products WHERE ProductId = 1;  -- 60.00, no waiting"
+          ]
+        },
+        {
+          "window": 1,
+          "code": [
+            "COMMIT;"
+          ]
+        },
+        {
+          "window": 2,
+          "code": [
+            "SELECT Price FROM Products WHERE ProductId = 1;  -- now 70.00"
+          ]
+        }
+      ],
+      "output": [
+        "-- Step 1 (Window 1) --",
+        "(1 row affected)",
+        "",
+        "-- Step 2 (Window 2) --",
+        "Price",
+        "-----",
+        "60.00",
+        "",
+        "-- Step 3 (Window 1) --",
+        "Commands completed successfully.",
+        "",
+        "-- Step 4 (Window 2) --",
+        "Price",
+        "-----",
+        "70.00"
+      ],
+      "codeNote": "Compare this with the first topic of the module: there, the same kind of read had to wait. Switching RCSI on needs the database to yourself, so it's done once, at a quiet time.",
+      "why": "Many busy systems switch RCSI on to end reader-writer blocking; it's the default in Azure SQL Database."
+    },
+    {
+      "slug": "snapshot-vs-rcsi",
+      "what": "Both use row versions, so readers don't block. **SNAPSHOT** works per transaction: the whole transaction sees the data as it was when it began, each session must ask for it, and conflicting updates fail with an error. **RCSI** works per statement: each statement sees the latest committed data as it was when that statement began, it applies to everyone automatically, and updates simply wait for each other as usual.",
+      "analogy": "SNAPSHOT is one photo kept for the whole visit; RCSI is a fresh photo taken every time you look up.",
+      "code": [
+        "ALTER DATABASE ShopDB SET ALLOW_SNAPSHOT_ISOLATION ON;  -- allows SNAPSHOT",
+        "ALTER DATABASE ShopDB SET READ_COMMITTED_SNAPSHOT ON;   -- turns on RCSI",
+        "SELECT name,",
+        "       snapshot_isolation_state_desc AS SnapshotAllowed,",
+        "       is_read_committed_snapshot_on AS RCSI",
+        "FROM sys.databases",
+        "WHERE name = 'ShopDB';"
+      ],
+      "output": [
+        "name    SnapshotAllowed  RCSI",
+        "------  ---------------  ----",
+        "ShopDB  ON               1"
+      ],
+      "why": "Choosing between them (or using both) is a real design decision, and \"Snapshot vs Read Committed Snapshot\" is asked in senior interviews."
+    }
+  ],
+  "practice": {
+    "title": "Stop the lost update",
+    "task": "Apps often read a row, let the user think, and save later. Protect such a save with **optimistic concurrency**: add a `ROWVERSION` column (SQL Server changes it automatically on every update), save only if it hasn't changed since you read it, and tell the user if it has. Simulate another user's sale in between to prove it works.",
+    "steps": [
+      "Add a column `RowVer ROWVERSION` to `Products`.",
+      "Read product 6's stock and RowVer into two variables (this is \"the app reading\").",
+      "Simulate another user: `UPDATE Products SET Stock = Stock - 2 WHERE ProductId = 6;`.",
+      "Save the app's change (stock read minus 1) only `WHERE ProductId = 6 AND RowVer = @ver`.",
+      "If `@@ROWCOUNT` is 0, PRINT a warning. Then show the real stock."
+    ],
+    "expected": [
+      "(1 row affected)",
+      "(0 rows affected)",
+      "Someone else changed this product. Please reload and try again.",
+      "",
+      "Stock",
+      "-----",
+      "10"
+    ],
+    "hint": "Declare the version variable as `BINARY(8)`, the size of a ROWVERSION value. The ALTER TABLE needs its own batch (a GO after it), so the next batch can use the new column.",
+    "solution": [
+      "ALTER TABLE Products ADD RowVer ROWVERSION;  -- changes on every update",
+      "GO",
+      "DECLARE @stock INT, @ver BINARY(8);",
+      "SELECT @stock = Stock, @ver = RowVer        -- the app reads the row",
+      "FROM Products WHERE ProductId = 6;",
+      "",
+      "UPDATE Products SET Stock = Stock - 2       -- meanwhile, another sale",
+      "WHERE ProductId = 6;",
+      "",
+      "UPDATE Products SET Stock = @stock - 1      -- the app saves...",
+      "WHERE ProductId = 6 AND RowVer = @ver;      -- ...only if unchanged",
+      "IF @@ROWCOUNT = 0",
+      "    PRINT 'Someone else changed this product. Please reload and try again.';",
+      "",
+      "SELECT Stock FROM Products WHERE ProductId = 6;  -- 10: no sale was lost"
+    ],
+    "output": [
+      "(1 row affected)",
+      "(0 rows affected)",
+      "Someone else changed this product. Please reload and try again.",
+      "",
+      "Stock",
+      "-----",
+      "10"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "Name the four concurrency problems, and the lowest isolation level that prevents each.",
+      "a": "Dirty read: prevented by READ COMMITTED (the default). Lost update: by REPEATABLE READ (or by writing `SET x = x - 1`, or optimistic checks). Non-repeatable read: by REPEATABLE READ. Phantom read: by SERIALIZABLE. SNAPSHOT prevents all four, using row versions instead of read locks. A classic interview question."
+    },
+    {
+      "q": "Why is WITH (NOLOCK) risky?",
+      "a": "It reads without waiting for locks, which means it can read changes that are later rolled back (dirty reads), and while data is moving it can even skip rows or read the same row twice. It's fine for a rough count, never for money or decisions."
+    },
+    {
+      "q": "What's the main difference between SNAPSHOT and READ COMMITTED SNAPSHOT?",
+      "a": "SNAPSHOT keeps one consistent view for the whole transaction, must be requested by each session, and fails conflicting updates with an error. RCSI gives each statement the latest committed data, applies to everyone automatically, and lets writers wait for each other as normal."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Which isolation level does SQL Server use by default?",
+      "options": [
+        "READ COMMITTED",
+        "READ UNCOMMITTED",
+        "SERIALIZABLE",
+        "SNAPSHOT"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "READ COMMITTED is the default: you never read uncommitted changes, but rows can change between two reads.",
+      "topic": "concurrency-problems"
+    },
+    {
+      "q": "Reading another transaction's change before it's committed (and it's later rolled back) is called a…",
+      "options": [
+        "Dirty read",
+        "Phantom read",
+        "Lost update",
+        "Non-repeatable read"
+      ],
+      "answer": 0,
+      "why": "The data was \"dirty\": not committed, and in the end never real.",
+      "topic": "dirty-read"
+    },
+    {
+      "q": "Which isolation level also stops new rows appearing in a range you've read (phantoms)?",
+      "options": [
+        "SERIALIZABLE",
+        "REPEATABLE READ",
+        "READ COMMITTED",
+        "READ UNCOMMITTED"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "SERIALIZABLE locks the whole range a query covers. REPEATABLE READ only locks the rows already read, so new ones can still slip in.",
+      "topic": "phantom-read"
+    },
+    {
+      "q": "What does `WITH (NOLOCK)` on a table do?",
+      "options": [
+        "Reads it like READ UNCOMMITTED, so it can see uncommitted changes",
+        "Locks the table so nobody else can read it",
+        "Makes the query read only committed data, faster",
+        "Stops anyone changing the table"
+      ],
+      "answer": 0,
+      "why": "NOLOCK means \"don't wait for locks\": the query reads whatever is there, finished or not.",
+      "topic": "dirty-read"
+    },
+    {
+      "q": "What happens when you run this (snapshot isolation hasn't been switched on)?",
+      "code": [
+        "SET TRANSACTION ISOLATION LEVEL SNAPSHOT;",
+        "BEGIN TRAN;",
+        "SELECT COUNT(*) FROM Products;",
+        "COMMIT;"
+      ],
+      "options": [
+        "The SELECT fails: snapshot isolation isn't allowed in this database",
+        "It returns 10",
+        "It silently uses READ COMMITTED instead",
+        "It switches snapshot isolation on automatically"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "SNAPSHOT only works after `ALTER DATABASE … SET ALLOW_SNAPSHOT_ISOLATION ON`. Without it, the first query in the transaction fails.",
+      "topic": "snapshot-isolation"
+    },
+    {
+      "q": "With READ_COMMITTED_SNAPSHOT on, you read a row that another transaction is changing (not committed yet). What happens?",
+      "options": [
+        "You get the last committed value, without waiting",
+        "You wait until the other transaction finishes",
+        "You see the uncommitted new value",
+        "Your query fails with an error"
+      ],
+      "answer": 0,
+      "why": "RCSI gives readers the last committed version from the row versions in tempdb, so they don't wait and never see unfinished work.",
+      "topic": "read-committed-snapshot"
+    }
+  ]
+}

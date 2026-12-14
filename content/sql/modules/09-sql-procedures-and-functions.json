@@ -1,0 +1,468 @@
+{
+  "goals": [
+    "By the end you can write small scripts with variables, IF and WHILE.",
+    "By the end you can save reusable code as a stored procedure with parameters, output parameters and a return value.",
+    "By the end you can write scalar and table-valued functions, and say when to use a procedure and when a function."
+  ],
+  "topics": [
+    {
+      "slug": "variables-if-while",
+      "what": "SQL can run small programs. `DECLARE` makes a variable, and `SELECT @x = column` copies a value from a table into it. `IF … ELSE` runs code only when a test is true, and `WHILE` repeats code as long as a test is true. `BEGIN … END` groups several statements into one block. `PRINT` shows a message.",
+      "analogy": "A recipe card: \"If the dough is sticky, add flour. While it's still sticky, keep kneading.\"",
+      "code": [
+        "DECLARE @Stock INT;",
+        "SELECT @Stock = Stock FROM Products WHERE ProductId = 6;",
+        "IF @Stock < 20                       -- a test",
+        "    PRINT 'Headphones: order more!';  -- runs when it's true",
+        "ELSE",
+        "    PRINT 'Headphones: stock is fine.';",
+        "DECLARE @i INT = 1;",
+        "WHILE @i <= 3                        -- repeat while it's true",
+        "BEGIN",
+        "    PRINT CONCAT('Round ', @i);",
+        "    SET @i += 1;                      -- or the loop never ends!",
+        "END;"
+      ],
+      "output": [
+        "Headphones: order more!",
+        "Round 1",
+        "Round 2",
+        "Round 3"
+      ],
+      "why": "Procedures, functions and triggers (the rest of this module and the next ones) are all built from these pieces."
+    },
+    {
+      "slug": "stored-procedure",
+      "what": "A **stored procedure** is a script saved in the database under a name, so anyone can run it again with `EXEC`. **Parameters** (like `@CategoryId`) let the caller pass in values each time. Write `CREATE OR ALTER PROCEDURE` to make it, or to change it later.",
+      "analogy": "A saved recipe on a food-delivery app: you just tap \"order again\", and only choose the quantity each time.",
+      "code": [
+        "CREATE PROCEDURE GetProductsByCategory  -- a saved, named script",
+        "    @CategoryId INT                      -- a value the caller gives",
+        "AS",
+        "BEGIN",
+        "    SELECT Name, Price FROM Products",
+        "    WHERE CategoryId = @CategoryId",
+        "    ORDER BY Price;",
+        "END;",
+        "GO",
+        "EXEC GetProductsByCategory @CategoryId = 3;  -- run it"
+      ],
+      "output": [
+        "Name              Price",
+        "----------------  ------",
+        "SQL Made Simple   399.00",
+        "C# for Beginners  450.00"
+      ],
+      "codeNote": "`GO` isn't SQL: it tells SSMS to send everything above it to the server as one **batch**. CREATE PROCEDURE must be the first statement in its batch, so it needs a GO after the code before it, and the EXEC after it.",
+      "why": "Apps often call procedures instead of sending raw SQL. That keeps the SQL in one place, makes it fast to run again, and lets you allow users to run a procedure without touching the tables."
+    },
+    {
+      "slug": "procedure-return-value",
+      "what": "A procedure can send values back in two ways. An **OUTPUT parameter** carries back any value, like a count or a new ID; mark it `OUTPUT` both in the procedure and in the EXEC. `RETURN` sends back one whole number, used as a status code: 0 means \"all fine\", anything else means a problem.",
+      "analogy": "Sending a parcel: the tracking number you get back is the OUTPUT parameter; the \"delivered / not delivered\" status is the RETURN value.",
+      "code": [
+        "CREATE PROCEDURE CountOrders",
+        "    @CustomerId INT,",
+        "    @OrderCount INT OUTPUT       -- a value sent back to the caller",
+        "AS",
+        "BEGIN",
+        "    SELECT @OrderCount = COUNT(*) FROM Orders",
+        "    WHERE CustomerId = @CustomerId;",
+        "    IF @OrderCount = 0 RETURN 1; -- a status code: 1 = none found",
+        "    RETURN 0;                    -- 0 = all fine",
+        "END;",
+        "GO",
+        "DECLARE @n INT, @status INT;",
+        "EXEC @status = CountOrders @CustomerId = 1, @OrderCount = @n OUTPUT;",
+        "SELECT @n AS Orders, @status AS Status;"
+      ],
+      "output": [
+        "Orders  Status",
+        "------  ------",
+        "3       0"
+      ],
+      "why": "Apps read output parameters to get things like the ID of a newly saved order, and check the return code to know whether the procedure worked."
+    },
+    {
+      "slug": "temporary-procedure",
+      "what": "A procedure whose name starts with `#` is **temporary**: only your connection (your query window) can see it, and it disappears when the connection closes. A name starting with `##` makes a global temporary procedure, which every connection can use until the one that made it closes.",
+      "analogy": "A sticky note on your own desk (#) versus one on the office noticeboard (##). Both get thrown away at the end of the day.",
+      "code": [
+        "CREATE PROCEDURE #ShowCheapest  -- # = temporary: just for this session",
+        "AS",
+        "    SELECT TOP (1) Name, Price",
+        "    FROM Products",
+        "    ORDER BY Price;",
+        "GO",
+        "EXEC #ShowCheapest;"
+      ],
+      "output": [
+        "Name     Price",
+        "-------  -----",
+        "Gel Pen  25.00"
+      ],
+      "why": "Temporary procedures are handy for one-off jobs and testing, without leaving clutter in the database."
+    },
+    {
+      "slug": "encryption-recompile",
+      "what": "`WITH ENCRYPTION` hides a procedure's code: it still runs, but nobody can read its text, not even in SSMS. `WITH RECOMPILE` makes SQL Server work out a fresh plan (its way of running the query) on every run, instead of reusing the saved one. That helps when different parameter values need very different plans.",
+      "analogy": "A sealed recipe envelope: the kitchen can cook from it, but can't read it. Recompiling is choosing a new route every time you drive, instead of always taking the usual one.",
+      "code": [
+        "CREATE PROCEDURE SecretPrice",
+        "WITH ENCRYPTION                 -- hide the procedure's code",
+        "AS",
+        "    SELECT Name, Price * 0.9 AS MemberPrice",
+        "    FROM Products WHERE ProductId = 1;",
+        "GO",
+        "EXEC SecretPrice;               -- it still runs...",
+        "SELECT OBJECT_DEFINITION(OBJECT_ID('SecretPrice')) AS Code;  -- hidden"
+      ],
+      "output": [
+        "Name      MemberPrice",
+        "--------  -----------",
+        "Notebook  54.000",
+        "",
+        "Code",
+        "----",
+        "NULL"
+      ],
+      "codeNote": "`OBJECT_DEFINITION` normally shows a procedure's code; for an encrypted one it gives NULL. Keep your own copy of the code: encryption can't be undone. To recompile just once, write `EXEC SomeProcedure WITH RECOMPILE;`.",
+      "why": "Software vendors encrypt procedures to protect their work. RECOMPILE is a fix for a well-known speed problem called \"parameter sniffing\"."
+    },
+    {
+      "slug": "scalar-function",
+      "what": "A **scalar function** takes some values and gives back **one** value, so you can use it inside a SELECT, just like `LEN` or `UPPER`. You declare the type it returns with `RETURNS`, and give the value with `RETURN`. When you call it, put the schema name in front: `dbo.PriceWithTax(…)`.",
+      "analogy": "A calculator button you made yourself: put a number in, one answer comes out.",
+      "code": [
+        "CREATE FUNCTION dbo.PriceWithTax (@Price DECIMAL(10,2))",
+        "RETURNS DECIMAL(10,2)          -- the one value it gives back",
+        "AS",
+        "BEGIN",
+        "    RETURN @Price * 1.18;      -- add 18% tax",
+        "END;",
+        "GO",
+        "SELECT Name, Price, dbo.PriceWithTax(Price) AS WithTax",
+        "FROM Products WHERE CategoryId = 3;"
+      ],
+      "output": [
+        "Name              Price   WithTax",
+        "----------------  ------  -------",
+        "C# for Beginners  450.00  531.00",
+        "SQL Made Simple   399.00  470.82"
+      ],
+      "codeNote": "`dbo` is the **schema**: a folder for objects inside a database. Tables live in it too (`dbo.Products`), but SQL Server only insists on it when you call your own scalar function.",
+      "why": "Functions keep a calculation (tax, discounts, formatting) in one place, so every query works it out the same way."
+    },
+    {
+      "slug": "inline-table-function",
+      "what": "An **inline table-valued function** gives back a whole table, made by a single SELECT. You use it in a FROM, like a table that takes parameters. SQL Server folds its query into yours, so it's usually as fast as writing the SELECT yourself.",
+      "analogy": "A saved search in an online shop, like \"orders for customer ___\": fill in the blank, and you get a list.",
+      "code": [
+        "CREATE FUNCTION dbo.OrdersOf (@CustomerId INT)",
+        "RETURNS TABLE                      -- gives back rows, not one value",
+        "AS",
+        "RETURN (SELECT OrderId, OrderDate, Status",
+        "        FROM Orders",
+        "        WHERE CustomerId = @CustomerId);",
+        "GO",
+        "SELECT * FROM dbo.OrdersOf(1)      -- use it like a table",
+        "ORDER BY OrderDate;"
+      ],
+      "output": [
+        "OrderId  OrderDate   Status",
+        "-------  ----------  ---------",
+        "1        2026-01-05  Delivered",
+        "3        2026-01-20  Delivered",
+        "9        2026-03-15  Pending"
+      ],
+      "why": "Inline functions are reusable building blocks for queries: you can filter them, join them and sort them like any table."
+    },
+    {
+      "slug": "multi-statement-table-function",
+      "what": "A **multi-statement table-valued function** declares a table variable (`RETURNS @Report TABLE (…)`), fills it step by step with several statements, then ends with `RETURN`. Use it when one SELECT isn't enough. It's usually slower than an inline function, because SQL Server can't look inside it.",
+      "analogy": "Making a report by hand: you add one section, then another, and hand over the finished sheet.",
+      "code": [
+        "CREATE FUNCTION dbo.StockReport ()",
+        "RETURNS @Report TABLE (Product NVARCHAR(100), Advice NVARCHAR(20))",
+        "AS",
+        "BEGIN",
+        "    INSERT INTO @Report             -- step 1: low stock",
+        "    SELECT Name, 'Order more' FROM Products WHERE Stock < 20;",
+        "    INSERT INTO @Report             -- step 2: too much stock",
+        "    SELECT Name, 'Too much' FROM Products WHERE Stock > 200;",
+        "    RETURN;                         -- hand back the filled table",
+        "END;",
+        "GO",
+        "SELECT * FROM dbo.StockReport();"
+      ],
+      "output": [
+        "Product       Advice",
+        "------------  ----------",
+        "Headphones    Order more",
+        "Water Bottle  Order more",
+        "Gel Pen       Too much"
+      ],
+      "codeNote": "`INSERT INTO … SELECT …` adds every row a query returns, instead of rows typed out with VALUES.",
+      "why": "When a result needs several steps or some logic in between, a multi-statement function packages it so callers can just SELECT from it."
+    },
+    {
+      "slug": "function-encryption-schemabinding",
+      "what": "Functions can use `WITH ENCRYPTION` to hide their code, just like procedures. `WITH SCHEMABINDING` ties a function to the tables it reads: those tables can't be dropped or changed in a way that would break it. Schema-bound functions must name tables with their schema, like `dbo.Fruits`.",
+      "analogy": "A shop that rents a space in a mall: while the lease (the binding) runs, the landlord can't knock that wall down.",
+      "code": [
+        "CREATE TABLE Fruits (Name NVARCHAR(20));",
+        "GO",
+        "CREATE FUNCTION dbo.FruitCount () RETURNS INT",
+        "WITH SCHEMABINDING                 -- protect the table it uses",
+        "AS",
+        "BEGIN",
+        "    RETURN (SELECT COUNT(*) FROM dbo.Fruits);",
+        "END;",
+        "GO",
+        "DROP TABLE Fruits;                 -- refused while the function exists"
+      ],
+      "output": [
+        "Msg 3729, Level 16, State 1, Line 10",
+        "Cannot DROP TABLE 'Fruits' because it is being referenced by object 'FruitCount'."
+      ],
+      "why": "Schema binding stops someone from quietly breaking a function by changing a table, and it's required for indexed views (Module 11)."
+    },
+    {
+      "slug": "deterministic-functions",
+      "what": "A **deterministic** function always gives the same result for the same input, like `UPPER('a')` or `LEN('abc')`. A **non-deterministic** one can give a different result each time, like `GETDATE()` or `NEWID()`. SQL Server only lets you index (store and search) results that are deterministic. `OBJECTPROPERTY(…, 'IsDeterministic')` tells you which kind your function is.",
+      "analogy": "A calculator (2 + 2 is always 4) versus a clock (the answer changes every second).",
+      "code": [
+        "CREATE FUNCTION dbo.Twice (@n INT) RETURNS INT",
+        "WITH SCHEMABINDING AS BEGIN RETURN @n * 2; END;",
+        "GO",
+        "CREATE FUNCTION dbo.DaysSince (@d DATE) RETURNS INT",
+        "WITH SCHEMABINDING AS BEGIN RETURN DATEDIFF(DAY, @d, GETDATE()); END;",
+        "GO",
+        "SELECT OBJECTPROPERTY(OBJECT_ID('dbo.Twice'), 'IsDeterministic')",
+        "           AS Twice,      -- 1: same input, same answer",
+        "       OBJECTPROPERTY(OBJECT_ID('dbo.DaysSince'), 'IsDeterministic')",
+        "           AS DaysSince;  -- 0: it depends on today's date"
+      ],
+      "output": [
+        "Twice  DaysSince",
+        "-----  ---------",
+        "1      0"
+      ],
+      "codeNote": "SQL Server only marks your own function as deterministic if it's created `WITH SCHEMABINDING`.",
+      "why": "It decides whether a function can be used in an indexed view or an indexed computed column, two tools for speeding up big reports."
+    }
+  ],
+  "practice": {
+    "title": "A safe price rise",
+    "task": "Write a procedure `PriceRise` that raises the price of every product in a category by a percentage. It must refuse rises over 20% (print a message and return 1), and send back how many products it changed through an OUTPUT parameter. Try it with 10% and with 50% on category 1.",
+    "steps": [
+      "Create the procedure with three parameters: `@CategoryId INT`, `@Percent INT` and `@Changed INT OUTPUT`.",
+      "If `@Percent` is more than 20, PRINT a message and `RETURN 1`.",
+      "Otherwise UPDATE the prices, put `@@ROWCOUNT` (the number of rows the last statement changed) into `@Changed`, and `RETURN 0`.",
+      "Call it with 10%, then 50%, showing the status and the count, and finally show the category's prices."
+    ],
+    "expected": [
+      "(3 rows affected)",
+      "",
+      "Status  Changed",
+      "------  -------",
+      "0       3",
+      "",
+      "Refused: a price rise must be 20% or less.",
+      "",
+      "Status",
+      "------",
+      "1",
+      "",
+      "Name        Price",
+      "----------  -----",
+      "Notebook    66.00",
+      "Gel Pen     27.50",
+      "Pencil Box  99.00"
+    ],
+    "hint": "The new price is `Price * (100 + @Percent) / 100.0`. Writing `100.0` (not `100`) keeps the division exact. `@@ROWCOUNT` must be read straight after the UPDATE, before any other statement.",
+    "solution": [
+      "CREATE PROCEDURE PriceRise",
+      "    @CategoryId INT,",
+      "    @Percent    INT,",
+      "    @Changed    INT OUTPUT",
+      "AS",
+      "BEGIN",
+      "    IF @Percent > 20",
+      "    BEGIN",
+      "        PRINT 'Refused: a price rise must be 20% or less.';",
+      "        RETURN 1;",
+      "    END;",
+      "    UPDATE Products",
+      "    SET Price = Price * (100 + @Percent) / 100.0",
+      "    WHERE CategoryId = @CategoryId;",
+      "    SET @Changed = @@ROWCOUNT;   -- how many rows the UPDATE changed",
+      "    RETURN 0;",
+      "END;",
+      "GO",
+      "DECLARE @n INT, @status INT;",
+      "EXEC @status = PriceRise @CategoryId = 1, @Percent = 10,",
+      "                         @Changed = @n OUTPUT;",
+      "SELECT @status AS Status, @n AS Changed;",
+      "",
+      "EXEC @status = PriceRise @CategoryId = 1, @Percent = 50,",
+      "                         @Changed = @n OUTPUT;",
+      "SELECT @status AS Status;",
+      "",
+      "SELECT Name, Price FROM Products WHERE CategoryId = 1;"
+    ],
+    "output": [
+      "(3 rows affected)",
+      "",
+      "Status  Changed",
+      "------  -------",
+      "0       3",
+      "",
+      "Refused: a price rise must be 20% or less.",
+      "",
+      "Status",
+      "------",
+      "1",
+      "",
+      "Name        Price",
+      "----------  -----",
+      "Notebook    66.00",
+      "Gel Pen     27.50",
+      "Pencil Box  99.00"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between a stored procedure and a function?",
+      "a": "A function gives back a value or a table and can be used inside a SELECT, but it can't change data in tables. A procedure is run with EXEC, can't be used inside a SELECT, and can do almost anything: change data, use transactions, return several result sets. A very common interview question."
+    },
+    {
+      "q": "Why do companies use stored procedures?",
+      "a": "The SQL lives in one place and is reused; SQL Server can reuse its plan, so it runs fast; users can be allowed to run a procedure without direct access to the tables; and parameters protect against SQL injection (Module 17)."
+    },
+    {
+      "q": "Inline or multi-statement table-valued function: which is usually faster, and why?",
+      "a": "Inline. It's a single SELECT, and SQL Server folds it into the calling query and plans everything together. A multi-statement function fills a table variable step by step, and SQL Server can't see inside it to plan well."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this return?",
+      "code": [
+        "DECLARE @i INT = 1, @total INT = 0;",
+        "WHILE @i <= 4",
+        "BEGIN",
+        "    SET @total += @i;",
+        "    SET @i += 1;",
+        "END;",
+        "SELECT @total;"
+      ],
+      "options": [
+        "10",
+        "4",
+        "5",
+        "15"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "The loop adds 1, 2, 3 and 4 to the total (1 + 2 + 3 + 4 = 10), then stops when @i becomes 5.",
+      "topic": "variables-if-while"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "CREATE FUNCTION dbo.Half (@n INT) RETURNS INT",
+        "AS BEGIN RETURN @n / 2; END;",
+        "GO",
+        "SELECT dbo.Half(9);"
+      ],
+      "options": [
+        "4",
+        "4.5",
+        "5",
+        "9"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "@n is an INT, so 9 / 2 is whole-number division and gives 4. The function also RETURNS INT, so no decimals can come back.",
+      "topic": "scalar-function"
+    },
+    {
+      "q": "How do you run a stored procedure called DailyReport?",
+      "options": [
+        "EXEC DailyReport;",
+        "SELECT DailyReport();",
+        "RUN DailyReport;",
+        "CALL DailyReport;"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Procedures are run with EXEC (or EXECUTE). Functions are the ones you call inside a SELECT.",
+      "topic": "stored-procedure"
+    },
+    {
+      "q": "What happens when you run this?",
+      "code": [
+        "CREATE FUNCTION dbo.Wipe () RETURNS INT",
+        "AS",
+        "BEGIN",
+        "    DELETE FROM Products;",
+        "    RETURN 0;",
+        "END;"
+      ],
+      "options": [
+        "It fails: a function isn't allowed to change data in a table",
+        "The function is created, and deletes every product when called",
+        "It deletes every product straight away",
+        "It's created, but the DELETE is skipped"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "Functions must not have side effects on tables: no INSERT, UPDATE or DELETE. Changing data is a job for a stored procedure.",
+      "topic": "scalar-function"
+    },
+    {
+      "q": "What can the RETURN statement send back from a stored procedure?",
+      "options": [
+        "One whole number, usually a status code (0 = success)",
+        "Any value: text, dates or numbers",
+        "A whole table of rows",
+        "Nothing: procedures can't send anything back"
+      ],
+      "answer": 0,
+      "why": "RETURN gives back a single INT. Other values go back through OUTPUT parameters, and rows go back as result sets from a SELECT.",
+      "topic": "procedure-return-value"
+    },
+    {
+      "q": "Who can use a procedure called `#Report`?",
+      "options": [
+        "Only the connection that created it, until it closes",
+        "Every user, for ever",
+        "Every connection, until the server restarts",
+        "Only the database owner"
+      ],
+      "answer": 0,
+      "why": "One # makes a local temporary procedure: private to your connection, and gone when it closes. Two (##) would make it visible to every connection.",
+      "topic": "temporary-procedure"
+    },
+    {
+      "q": "What happens when you run this?",
+      "code": [
+        "CREATE FUNCTION dbo.Twice (@n INT) RETURNS INT",
+        "AS BEGIN RETURN @n * 2; END;",
+        "GO",
+        "SELECT Twice(5);"
+      ],
+      "options": [
+        "It fails: your own scalar functions must be called with the schema, dbo.Twice(5)",
+        "It returns 10",
+        "It returns 5",
+        "It returns NULL"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "Without `dbo.`, SQL Server looks for a built-in function called Twice and doesn't find one. `SELECT dbo.Twice(5);` returns 10.",
+      "topic": "scalar-function"
+    }
+  ]
+}

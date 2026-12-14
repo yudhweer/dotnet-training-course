@@ -1,0 +1,337 @@
+{
+  "goals": [
+    "By the end you can pick out just the rows you need with WHERE, and sort them with ORDER BY.",
+    "By the end you can show the top few rows, or one page of rows at a time.",
+    "By the end you can summarise data with COUNT, SUM and AVG, per group, and filter those groups with HAVING."
+  ],
+  "topics": [
+    {
+      "slug": "where-clause",
+      "what": "A table can hold thousands of rows, but you usually want only some of them. `WHERE` is a test that every row must pass to be in the result. It goes after `FROM`. Tests use `=`, `<`, `>`, `<=`, `>=` and `<>` (not equal), and text values go in single quotes.",
+      "analogy": "In a clothes shop you ask, \"Show me only the blue shirts in size M.\" The shop has many shirts, but you see only the ones that match.",
+      "code": [
+        "SELECT Name, Price     -- the columns we want",
+        "FROM Products          -- the table to look in",
+        "WHERE Price < 100;     -- only rows that pass this test",
+        "",
+        "SELECT Name, City",
+        "FROM Customers",
+        "WHERE City = 'Delhi';  -- text goes in single quotes"
+      ],
+      "output": [
+        "Name        Price",
+        "----------  -----",
+        "Notebook    60.00",
+        "Gel Pen     25.00",
+        "Pencil Box  90.00",
+        "",
+        "Name        City",
+        "----------  -----",
+        "Ravi Kumar  Delhi",
+        "Neha Gupta  Delhi"
+      ],
+      "why": "Almost every real query has a WHERE. Without it, an app would load every customer just to show one."
+    },
+    {
+      "slug": "order-by",
+      "what": "`ORDER BY` sorts the result. `ASC` (the default) means smallest first, A to Z, or oldest date first; `DESC` means the other way round. You can sort by several columns: the second one only decides between rows that tie on the first. Without ORDER BY, SQL Server may return rows in any order.",
+      "analogy": "A class list sorted by section, and then by name inside each section.",
+      "code": [
+        "SELECT Name, Department, Salary",
+        "FROM Employees",
+        "ORDER BY Department ASC,  -- A to Z by department first",
+        "         Salary DESC,     -- then the highest salary first",
+        "         Name;            -- and by name when salaries are equal"
+      ],
+      "output": [
+        "Name          Department  Salary",
+        "------------  ----------  --------",
+        "Rahul Verma   IT          65000.00",
+        "Divya Pillai  IT          50000.00",
+        "Karan Joshi   IT          48000.00",
+        "Vikram Mehta  Management  90000.00",
+        "Sunita Iyer   Sales       60000.00",
+        "Anita Desai   Sales       35000.00",
+        "Farhan Ali    Sales       35000.00",
+        "Pooja Reddy   Support     30000.00"
+      ],
+      "why": "Lists on screens and in reports are nearly always sorted: newest orders first, products A to Z, highest scores on top."
+    },
+    {
+      "slug": "top-n",
+      "what": "`TOP (n)` keeps only the first n rows, so use it with ORDER BY to say which rows count as \"first\". `TOP (n) WITH TIES` also keeps rows that tie with the last one. To show one **page** of results (rows 4 to 6, say), add `OFFSET … ROWS FETCH NEXT … ROWS ONLY` after the ORDER BY.",
+      "analogy": "A podium shows the top 3 runners. A search engine shows results 10 at a time: page 1, page 2, and so on.",
+      "code": [
+        "SELECT TOP (3) Name, Price  -- just 3 rows...",
+        "FROM Products",
+        "ORDER BY Price DESC;        -- ...the 3 most expensive",
+        "",
+        "SELECT Name, Price",
+        "FROM Products",
+        "ORDER BY Price DESC",
+        "OFFSET 3 ROWS FETCH NEXT 3 ROWS ONLY;  -- \"page 2\": rows 4 to 6"
+      ],
+      "output": [
+        "Name            Price",
+        "--------------  -------",
+        "Headphones      1499.00",
+        "Wireless Mouse  650.00",
+        "Gift Card       500.00",
+        "",
+        "Name              Price",
+        "----------------  ------",
+        "C# for Beginners  450.00",
+        "SQL Made Simple   399.00",
+        "Water Bottle      299.00"
+      ],
+      "why": "\"Top 10 best sellers\" and \"page 2 of the results\" are in almost every app. Loading one page at a time keeps screens fast."
+    },
+    {
+      "slug": "aggregate-functions",
+      "what": "An **aggregate function** turns many rows into one value. `COUNT(*)` counts rows, `SUM` adds values up, `AVG` gives the average, and `MIN` and `MAX` give the smallest and the largest. They leave out missing (NULL) values; Module 5 explains NULL.",
+      "analogy": "At the end of a shopping trip you don't read every item on the receipt; you look at the number of items and the total.",
+      "code": [
+        "SELECT COUNT(*)   AS Products,    -- how many rows",
+        "       SUM(Stock) AS TotalStock,  -- everything added up",
+        "       AVG(Price) AS AvgPrice,    -- the average",
+        "       MIN(Price) AS Cheapest,    -- the smallest",
+        "       MAX(Price) AS Dearest      -- the largest",
+        "FROM Products;"
+      ],
+      "output": [
+        "Products  TotalStock  AvgPrice    Cheapest  Dearest",
+        "--------  ----------  ----------  --------  -------",
+        "10        732         417.100000  25.00     1499.00"
+      ],
+      "codeNote": "The average of a `DECIMAL` column comes back with extra decimal places (417.100000). Module 8 shows how to round it.",
+      "why": "Dashboards are full of aggregates: total sales today, number of new customers, average order value."
+    },
+    {
+      "slug": "group-by",
+      "what": "`GROUP BY` puts rows that share a value into groups, and each aggregate then gives one value **per group**. Every column in the SELECT must either be in the GROUP BY or be inside an aggregate.",
+      "analogy": "Sorting a jar of coins into piles by value, then counting each pile.",
+      "code": [
+        "SELECT Department,                -- one row per department",
+        "       COUNT(*)    AS People,     -- how many in each",
+        "       SUM(Salary) AS SalaryBill  -- total salary of each",
+        "FROM Employees",
+        "GROUP BY Department               -- make the groups",
+        "ORDER BY Department;"
+      ],
+      "output": [
+        "Department  People  SalaryBill",
+        "----------  ------  ----------",
+        "IT          3       163000.00",
+        "Management  1       90000.00",
+        "Sales       3       130000.00",
+        "Support     1       30000.00"
+      ],
+      "codeNote": "Try adding `Name` to the SELECT list: SQL Server refuses, because a department has several names in it. Which one should it show?",
+      "why": "\"Sales per month\", \"orders per customer\" and \"products per category\" are all GROUP BY queries."
+    },
+    {
+      "slug": "having",
+      "what": "`HAVING` filters **groups**, the way WHERE filters rows. It comes after GROUP BY and can test aggregate values, like `HAVING COUNT(*) >= 2`. Groups that fail the test are left out of the result.",
+      "analogy": "After sorting coins into piles, you keep only the piles with at least 10 coins.",
+      "code": [
+        "SELECT CustomerId,",
+        "       COUNT(*) AS Orders  -- orders per customer",
+        "FROM Orders",
+        "GROUP BY CustomerId       -- one group per customer",
+        "HAVING COUNT(*) >= 2      -- keep groups with 2 or more orders",
+        "ORDER BY CustomerId;"
+      ],
+      "output": [
+        "CustomerId  Orders",
+        "----------  ------",
+        "1           3",
+        "2           2",
+        "4           2"
+      ],
+      "why": "Questions like \"which customers ordered more than 5 times?\" or \"which products sold under 10 units?\" need HAVING."
+    },
+    {
+      "slug": "where-vs-having",
+      "what": "`WHERE` filters **rows** before they're grouped, so it can't use aggregates. `HAVING` filters **groups** after grouping, so it usually tests an aggregate. A query can use both. SQL Server works in this order: FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY.",
+      "analogy": "At an exam hall, WHERE checks each student's hall ticket at the door. HAVING looks at each room afterwards and keeps only the rooms with 30 or more students.",
+      "code": [
+        "SELECT CustomerId, COUNT(*) AS Delivered",
+        "FROM Orders",
+        "WHERE Status = 'Delivered'  -- rows: only delivered orders",
+        "GROUP BY CustomerId",
+        "HAVING COUNT(*) >= 2        -- groups: customers with 2 or more",
+        "ORDER BY CustomerId;"
+      ],
+      "output": [
+        "CustomerId  Delivered",
+        "----------  ---------",
+        "1           2"
+      ],
+      "codeNote": "Put row tests in WHERE, not HAVING: rows thrown away early make less work for the grouping, so the query runs faster.",
+      "why": "Mixing them up gives errors or slow queries, and \"WHERE vs HAVING\" is one of the most asked SQL interview questions."
+    }
+  ],
+  "practice": {
+    "title": "Best sellers",
+    "task": "The shop wants to know which products brought in the most money. Using the `OrderItems` table, show each product's ID, the number of units sold and the money it brought in. Keep only products that brought in 1000 or more, highest first.",
+    "steps": [
+      "Group the rows of `OrderItems` by `ProductId`.",
+      "Show `SUM(Quantity)` as `UnitsSold`, and the money as `SUM(Quantity * UnitPrice)` named `Revenue`.",
+      "Keep only the groups whose revenue is 1000 or more.",
+      "Sort so that the highest revenue comes first."
+    ],
+    "expected": [
+      "ProductId  UnitsSold  Revenue",
+      "---------  ---------  -------",
+      "6          2          2998.00",
+      "7          3          1350.00",
+      "4          2          1300.00"
+    ],
+    "hint": "The money for one row is `Quantity * UnitPrice`. HAVING can't use the `Revenue` name (it runs before SELECT names things), so repeat the sum there; ORDER BY runs last, so it can use `Revenue`.",
+    "solution": [
+      "SELECT ProductId,",
+      "       SUM(Quantity) AS UnitsSold,",
+      "       SUM(Quantity * UnitPrice) AS Revenue",
+      "FROM OrderItems",
+      "GROUP BY ProductId",
+      "HAVING SUM(Quantity * UnitPrice) >= 1000",
+      "ORDER BY Revenue DESC;"
+    ],
+    "output": [
+      "ProductId  UnitsSold  Revenue",
+      "---------  ---------  -------",
+      "6          2          2998.00",
+      "7          3          1350.00",
+      "4          2          1300.00"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between WHERE and HAVING?",
+      "a": "WHERE filters single **rows** before grouping, and can't use aggregates like COUNT. HAVING filters **groups** after GROUP BY, and usually tests an aggregate. One of the most common SQL interview questions."
+    },
+    {
+      "q": "Why can ORDER BY use a column name made with AS, while WHERE can't?",
+      "a": "SQL Server works in the order FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY. The AS names are made in the SELECT step, so they don't exist yet in WHERE or HAVING, but ORDER BY runs after SELECT and can use them."
+    },
+    {
+      "q": "How do you show only the 5 newest orders?",
+      "a": "Sort by date, newest first, and keep the first 5: `SELECT TOP (5) * FROM Orders ORDER BY OrderDate DESC;`. Without the ORDER BY, TOP would return any 5 rows."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this query return?",
+      "code": [
+        "SELECT COUNT(*) FROM Customers WHERE City = 'Mumbai';"
+      ],
+      "options": [
+        "2",
+        "1",
+        "8",
+        "Mumbai"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "COUNT(*) counts the rows that passed the WHERE test. Two customers (Asha and Arjun) live in Mumbai.",
+      "topic": "aggregate-functions"
+    },
+    {
+      "q": "What does this query return?",
+      "code": [
+        "SELECT TOP (1) Name",
+        "FROM Products",
+        "ORDER BY Price;"
+      ],
+      "options": [
+        "Gel Pen",
+        "Headphones",
+        "Notebook",
+        "Any product: TOP picks at random"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "ORDER BY Price sorts cheapest first (ASC is the default), and TOP (1) keeps the first row: the Gel Pen at 25.00.",
+      "topic": "top-n"
+    },
+    {
+      "q": "What happens when you run this?",
+      "code": [
+        "SELECT Department, COUNT(*)",
+        "FROM Employees",
+        "WHERE COUNT(*) > 1",
+        "GROUP BY Department;"
+      ],
+      "options": [
+        "It fails: an aggregate can't be used in WHERE (use HAVING)",
+        "It shows departments with more than one employee",
+        "It shows every department",
+        "It counts all employees once"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "WHERE runs before the groups exist, so there's nothing to count yet. Testing a group's COUNT is HAVING's job: `GROUP BY Department HAVING COUNT(*) > 1`.",
+      "topic": "where-vs-having"
+    },
+    {
+      "q": "What does this query return?",
+      "code": [
+        "SELECT MAX(Salary) - MIN(Salary) AS Gap",
+        "FROM Employees;"
+      ],
+      "options": [
+        "60000.00",
+        "90000.00",
+        "30000.00",
+        "0.00"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "The highest salary is 90000.00 (the store manager) and the lowest is 30000.00, so the gap is 60000.00.",
+      "topic": "aggregate-functions"
+    },
+    {
+      "q": "What happens when you run this?",
+      "code": [
+        "SELECT Department, Name, COUNT(*)",
+        "FROM Employees",
+        "GROUP BY Department;"
+      ],
+      "options": [
+        "It fails: Name is neither grouped nor inside an aggregate",
+        "It shows the first name in each department",
+        "It shows every employee with a count of 1",
+        "It groups by Name too, automatically"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "Each department is one row in the result but holds several names, so SQL Server can't choose one. Every SELECT column must be in the GROUP BY or inside an aggregate.",
+      "topic": "group-by"
+    },
+    {
+      "q": "Which query shows rows 21 to 30 of the products, sorted by name?",
+      "options": [
+        "SELECT Name FROM Products ORDER BY Name OFFSET 20 ROWS FETCH NEXT 10 ROWS ONLY;",
+        "SELECT Name FROM Products ORDER BY Name OFFSET 21 ROWS FETCH NEXT 30 ROWS ONLY;",
+        "SELECT TOP (21, 30) Name FROM Products ORDER BY Name;",
+        "SELECT Name FROM Products WHERE ROWS BETWEEN 21 AND 30;"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "OFFSET says how many rows to skip (20), and FETCH NEXT says how many to show after that (10). So you get rows 21 to 30.",
+      "topic": "top-n"
+    },
+    {
+      "q": "In which order does SQL Server process these parts of a query?",
+      "options": [
+        "FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY",
+        "SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY",
+        "FROM, GROUP BY, WHERE, SELECT, HAVING, ORDER BY",
+        "SELECT, WHERE, FROM, ORDER BY, GROUP BY, HAVING"
+      ],
+      "answer": 0,
+      "why": "We write SELECT first, but SQL Server starts with FROM (which table), filters rows (WHERE), groups them, filters groups (HAVING), picks the columns (SELECT), and sorts last.",
+      "topic": "where-vs-having"
+    }
+  ]
+}

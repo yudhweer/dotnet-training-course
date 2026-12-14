@@ -1,0 +1,276 @@
+{
+  "goals": [
+    "By the end you can run your own SQL queries with FromSql and SqlQuery, and still add LINQ on top",
+    "By the end you can run SQL commands with ExecuteSql, and explain why interpolated parameters stop SQL injection",
+    "By the end you can call stored procedures from EF Core"
+  ],
+  "topics": [
+    {
+      "slug": "raw-sql-queries",
+      "what": "Sometimes you want to write the SQL yourself. `FromSql($\"...\")` on a DbSet runs your query and returns tracked entities; you can add LINQ such as `OrderBy` after it. `Database.SqlQuery<T>($\"...\")` returns any shape you like, such as a small report class that isn't a table. Values in `{ }` become **parameters**, never part of the SQL text.",
+      "analogy": "Usually the waiter (LINQ) writes your order for the kitchen. Sometimes you write the note yourself, but you still hand it over through the waiter.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "string city = \"Mumbai\";",
+        "var people = db.Customers",
+        "    .FromSql($\"SELECT * FROM Customers WHERE City = {city}\")  // parameter",
+        "    .OrderBy(c => c.Name)                                    // LINQ on top",
+        "    .Select(c => c.Name)",
+        "    .ToList();",
+        "Console.WriteLine(string.Join(\", \", people));",
+        "",
+        "var cities = db.Database.SqlQuery<CityCount>($\"\"\"",
+        "    SELECT City, COUNT(*) AS Customers FROM Customers",
+        "    WHERE City IS NOT NULL GROUP BY City",
+        "    \"\"\").OrderByDescending(c => c.Customers).ThenBy(c => c.City).Take(2);",
+        "foreach (var c in cities)",
+        "    Console.WriteLine($\"{c.City}: {c.Customers}\");",
+        "",
+        "public class CityCount                     // not a table: just a shape",
+        "{",
+        "    public string City { get; set; } = \"\";",
+        "    public int Customers { get; set; }",
+        "}"
+      ],
+      "output": [
+        "Arjun Singh, Asha Rao",
+        "Delhi: 2",
+        "Mumbai: 2"
+      ],
+      "codeNote": "`$\"\"\"` is a raw string (C# Module 23) with `{ }` holes. The column names in your SQL must match the property names. For `FromSql`, the query must return every column of the entity.",
+      "why": "Complex reports, database-specific features and hand-tuned queries are easier in SQL, and EF Core lets you mix them with LINQ safely."
+    },
+    {
+      "slug": "sql-commands",
+      "what": "`Database.ExecuteSql($\"...\")` runs a command that changes data (`UPDATE`, `DELETE`, `INSERT`) and returns how many rows changed. Both `FromSql` and `ExecuteSql` have **Raw** versions (`FromSqlRaw`, `ExecuteSqlRaw`) that take plain text. Never glue user input into that text: it allows **SQL injection** (a user typing SQL that your app then runs).",
+      "analogy": "Writing a customer's words on a form's \"name\" box is safe. Pasting their words straight into your instructions to the bank clerk is not.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "int category = 2;",
+        "int changed = db.Database.ExecuteSql($\"\"\"",
+        "    UPDATE Products SET Stock = Stock + 10",
+        "    WHERE CategoryId = {category}",
+        "    \"\"\");",
+        "Console.WriteLine($\"Restocked: {changed}\");",
+        "",
+        "string typed = \"x' OR '1'='1\";               // a trick typed into a form",
+        "int glued = db.Customers.FromSqlRaw(         // DANGER: text glued in",
+        "    \"SELECT * FROM Customers WHERE City = '\" + typed + \"'\").Count();",
+        "int safe = db.Customers.FromSql(             // safe: a parameter",
+        "    $\"SELECT * FROM Customers WHERE City = {typed}\").Count();",
+        "Console.WriteLine($\"Glued: {glued} customers. Parameter: {safe}\");"
+      ],
+      "allowWarnings": true,
+      "output": [
+        "Restocked: 3",
+        "Glued: 8 customers. Parameter: 0"
+      ],
+      "codeNote": "Glued in, the trick turns the filter into `City = 'x' OR '1'='1'`, which is true for every row, so all 8 customers leak out. As a parameter, it is just a strange city name that matches nobody. The SQL course showed the same attack in Module 17. Built on your own computer, the `FromSqlRaw` line also gets warning **EF1003** from EF Core 10: it spots text glued into SQL. In real code, treat that warning as a bug.",
+      "why": "SQL injection is one of the most common and most damaging security holes, and interpolated `FromSql`/`ExecuteSql` prevent it for you."
+    },
+    {
+      "slug": "stored-procedures",
+      "what": "A **stored procedure** is a SQL program saved inside SQL Server (SQL course, Module 9). Call one that returns rows with `FromSql($\"EXEC ...\")` on the matching DbSet, and one that changes data with `ExecuteSql`. You can't add LINQ after `EXEC`, so sort and filter inside the procedure. SQLite has no procedures, so this example ran on SQL Server.",
+      "analogy": "A restaurant's set menu: you order \"Lunch Special 2\" by name, and the kitchen already knows every step.",
+      "lang": "csharp",
+      "fragment": true,
+      "code": [
+        "// SQL Server only. The procedures were created in SQL Server first,",
+        "// for example:",
+        "//   CREATE PROCEDURE RaisePrices @CategoryId int, @Percent int AS",
+        "//       UPDATE Products SET Price = Price * (100 + @Percent) / 100",
+        "//       WHERE CategoryId = @CategoryId;",
+        "",
+        "using var db = new ShopContext();         // set up with UseSqlServer",
+        "int stationery = 1;",
+        "",
+        "var products = db.Products",
+        "    .FromSql($\"EXEC GetProductsByCategory {stationery}\")",
+        "    .ToList();                            // nothing can follow EXEC",
+        "foreach (var p in products)",
+        "    Console.WriteLine($\"{p.Name}: {p.Price}\");",
+        "",
+        "int changed = db.Database.ExecuteSql($\"EXEC RaisePrices {stationery}, 10\");",
+        "Console.WriteLine($\"Prices raised: {changed}\");"
+      ],
+      "output": [
+        "Notebook: 60.00",
+        "Gel Pen: 25.00",
+        "Pencil Box: 90.00",
+        "Prices raised: 3"
+      ],
+      "codeNote": "This output was recorded on SQL Server LocalDB, where prices are `decimal(10,2)`, so they show two decimal places. Adding `.OrderBy(...)` after the `EXEC` throws an error saying the SQL is \"non-composable\". For output parameters, pass a `SqlParameter` with `Direction = ParameterDirection.Output`.",
+      "why": "Many company databases keep important logic in stored procedures, and EF Core apps must call them."
+    }
+  ],
+  "practice": {
+    "title": "A raw SQL report",
+    "task": "Build part of a shop report with your own SQL, and use parameters for every value. List the low-stock products with `FromSql` plus LINQ, list the big spenders with `SqlQuery<T>`, and cancel old pending orders with `ExecuteSql`.",
+    "steps": [
+      "With `FromSql`, load products whose stock is below `limit` (30), then sort them by name with LINQ and print the names on one line.",
+      "Write a `CustomerSpend` class with `Name` and `Spent` (decimal). With `SqlQuery<CustomerSpend>`, total each customer's spending on **Delivered** orders (`SUM(i.Quantity * i.UnitPrice)`), keep those with at least `min` (1000), and print them biggest first.",
+      "With `ExecuteSql`, set `Status` to 'Cancelled' for pending orders placed before `cutoff` (`new DateOnly(2026, 3, 20)`), and print how many changed."
+    ],
+    "starter": [
+      "// A raw SQL report",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "using var db = ShopContext.Fresh();",
+      "int limit = 30;",
+      "int min = 1000;                     // whole rupees",
+      "var cutoff = new DateOnly(2026, 3, 20);",
+      "",
+      "// 1. Low stock (FromSql + LINQ)",
+      "// 2. Big spenders (SqlQuery<CustomerSpend>)",
+      "// 3. Cancel old pending orders (ExecuteSql)",
+      "",
+      "// Write the CustomerSpend class here"
+    ],
+    "expected": [
+      "Low stock: C# for Beginners, Headphones, SQL Made Simple, Water Bottle",
+      "Meera Shah: 1499.00",
+      "Asha Rao: 1154.00",
+      "Old pending orders cancelled: 1"
+    ],
+    "hint": "Join three tables in the report: `Customers`, `Orders` and `OrderItems`, then `GROUP BY c.Name`, `HAVING SUM(...) >= {min}` and `ORDER BY Spent DESC`. Name the columns `AS Name` and `AS Spent` so they match the class. Sort in the SQL: on SQLite, EF Core can't sort a `decimal` of a class that isn't in the model. Keep `min` an `int`: SQLite receives a `decimal` parameter as text, and text never equals or beats a number there.",
+    "solution": [
+      "// A raw SQL report",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "using var db = ShopContext.Fresh();",
+      "int limit = 30;",
+      "int min = 1000;                     // whole rupees",
+      "var cutoff = new DateOnly(2026, 3, 20);",
+      "",
+      "var low = db.Products",
+      "    .FromSql($\"SELECT * FROM Products WHERE Stock < {limit}\")",
+      "    .OrderBy(p => p.Name)",
+      "    .Select(p => p.Name)",
+      "    .ToList();",
+      "Console.WriteLine($\"Low stock: {string.Join(\", \", low)}\");",
+      "",
+      "var spenders = db.Database.SqlQuery<CustomerSpend>($\"\"\"",
+      "    SELECT c.Name AS Name, SUM(i.Quantity * i.UnitPrice) AS Spent",
+      "    FROM Customers AS c",
+      "    JOIN Orders AS o ON o.CustomerId = c.CustomerId",
+      "    JOIN OrderItems AS i ON i.OrderId = o.OrderId",
+      "    WHERE o.Status = 'Delivered'",
+      "    GROUP BY c.Name",
+      "    HAVING SUM(i.Quantity * i.UnitPrice) >= {min}",
+      "    ORDER BY Spent DESC",
+      "    \"\"\").ToList();",
+      "foreach (var s in spenders)",
+      "    Console.WriteLine($\"{s.Name}: {s.Spent:0.00}\");",
+      "",
+      "int cancelled = db.Database.ExecuteSql($\"\"\"",
+      "    UPDATE Orders SET Status = 'Cancelled'",
+      "    WHERE Status = 'Pending' AND OrderDate < {cutoff}",
+      "    \"\"\");",
+      "Console.WriteLine($\"Old pending orders cancelled: {cancelled}\");",
+      "",
+      "public class CustomerSpend",
+      "{",
+      "    public string Name { get; set; } = \"\";",
+      "    public decimal Spent { get; set; }",
+      "}"
+    ],
+    "output": [
+      "Low stock: C# for Beginners, Headphones, SQL Made Simple, Water Bottle",
+      "Meera Shah: 1499.00",
+      "Asha Rao: 1154.00",
+      "Old pending orders cancelled: 1"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "When would you use raw SQL instead of LINQ in EF Core?",
+      "a": "When LINQ can't express the query well or makes slow SQL: complex reports, database-specific features (like full-text search or window functions), calling stored procedures, or a query a DBA has tuned by hand. For everyday queries, LINQ is safer and easier to change.",
+      "interview": true
+    },
+    {
+      "q": "How do `FromSql` and `ExecuteSql` protect you from SQL injection?",
+      "a": "They take an interpolated string, and EF Core turns every `{value}` into a SQL parameter instead of pasting it into the SQL text. A parameter is always treated as data, so typed-in SQL can't run. The `Raw` versions take plain text, so you must never build that text from user input.",
+      "interview": true
+    },
+    {
+      "q": "Can you add `Where` or `OrderBy` after calling a stored procedure with `FromSql`?",
+      "a": "No. SQL Server can't use `EXEC` inside another query, so EF Core throws an error about \"non-composable SQL\". Do the filtering and sorting inside the procedure, or call `.AsEnumerable()` and then sort in C# memory.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does `FromSql` on a DbSet return?",
+      "options": [
+        "Entities of that DbSet's type, tracked like any other query",
+        "Only a number of rows",
+        "A string of SQL",
+        "Nothing until you call SaveChanges"
+      ],
+      "answer": 0,
+      "why": "It works like a LINQ query that starts from your SQL, so the results are normal entities, and you can add LINQ after it.",
+      "topic": "raw-sql-queries"
+    },
+    {
+      "q": "You need a report with the city and number of customers, which isn't a table. What do you use?",
+      "options": [
+        "`Database.SqlQuery<CityCount>(...)` with a small class",
+        "`FromSql` on `db.Customers`",
+        "`ExecuteSql`",
+        "`AddRange`"
+      ],
+      "answer": 0,
+      "why": "`SqlQuery<T>` maps the result columns to any class with matching property names, even one that isn't a table.",
+      "topic": "raw-sql-queries"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "int n = db.Database.ExecuteSql(",
+        "    $\"DELETE FROM OrderItems WHERE Quantity > {1}\");",
+        "Console.WriteLine(n);"
+      ],
+      "options": [
+        "7",
+        "8",
+        "15",
+        "1"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`ExecuteSql` returns the number of rows changed: 7 order items have a quantity above 1.",
+      "topic": "sql-commands"
+    },
+    {
+      "q": "Which line is open to SQL injection?",
+      "options": [
+        "`db.Customers.FromSqlRaw(\"SELECT * FROM Customers WHERE City = '\" + city + \"'\")`",
+        "`db.Customers.FromSql($\"SELECT * FROM Customers WHERE City = {city}\")`",
+        "`db.Customers.Where(c => c.City == city)`",
+        "`db.Database.ExecuteSql($\"DELETE FROM Customers WHERE City = {city}\")`"
+      ],
+      "answer": 0,
+      "why": "Only the first one glues the text into the SQL. The interpolated versions and LINQ send `city` as a parameter.",
+      "topic": "sql-commands"
+    },
+    {
+      "q": "How do you call a stored procedure that changes data?",
+      "options": [
+        "`db.Database.ExecuteSql($\"EXEC ProcedureName {value}\")`",
+        "`db.Procedures.Run(\"ProcedureName\")`",
+        "`db.SaveChanges(\"ProcedureName\")`",
+        "You can't call procedures from EF Core"
+      ],
+      "answer": 0,
+      "why": "`ExecuteSql` runs any command, including `EXEC`, and returns the number of rows changed.",
+      "topic": "stored-procedures"
+    }
+  ]
+}

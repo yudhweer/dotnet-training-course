@@ -1,0 +1,393 @@
+{
+  "goals": [
+    "By the end you can recognise each OOP idea in the kinds of code real apps contain: carts, deliveries, reports.",
+    "By the end you can choose between inheritance, an interface and an abstract class for a real problem.",
+    "By the end you can combine all four pillars in one small program."
+  ],
+  "topics": [
+    {
+      "slug": "encapsulation-example",
+      "what": "**Scenario: an online shopping cart.** The cart keeps its total and item count `private set`, so no other code can quietly change the bill. Items can only be added through `Add`, which refuses impossible quantities, and a coupon can only be used once.",
+      "analogy": "A supermarket till: you can't type your own total, you can only scan items, and the till keeps the count honest.",
+      "code": [
+        "var cart = new Cart();",
+        "cart.Add(250, 2);                 // 2 items at 250",
+        "cart.Add(100, -3);                // refused: impossible quantity",
+        "cart.ApplyCoupon();               // 10% off, once",
+        "cart.ApplyCoupon();               // refused: already used",
+        "Console.WriteLine($\"{cart.Items} items, total {cart.Total}\");",
+        "",
+        "class Cart",
+        "{",
+        "    private bool couponUsed;",
+        "    public int Items { get; private set; }",
+        "    public decimal Total { get; private set; }",
+        "    public void Add(decimal price, int quantity)",
+        "    {",
+        "        if (quantity < 1) return;           // the rule protects the data",
+        "        Items += quantity;",
+        "        Total += price * quantity;",
+        "    }",
+        "    public void ApplyCoupon()",
+        "    {",
+        "        if (couponUsed) return;",
+        "        Total -= Total * 0.10m;",
+        "        couponUsed = true;",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "2 items, total 450.00"
+      ],
+      "codeNote": "`return;` in a `void` method means \"stop here and go back\". The total shows `450.00` because multiplying by `0.10m` keeps two decimal places, which suits money.",
+      "why": "Bugs like a double discount or a negative quantity cost real shops real money. Encapsulation makes them impossible."
+    },
+    {
+      "slug": "abstraction-example",
+      "what": "**Scenario: placing an order in a food app.** The rest of the app calls one method, `PlaceOrder`. Behind it, the order service checks stock, takes payment and tells the kitchen, but those steps are `private`, so nobody needs to know them, and they can be changed later without breaking anything.",
+      "analogy": "Tapping \"Order\" in a food app: one tap, while the restaurant, payment and delivery rider are all handled for you.",
+      "code": [
+        "var orders = new OrderService();",
+        "orders.PlaceOrder(\"Veg biryani\");      // the only thing callers see",
+        "",
+        "class OrderService",
+        "{",
+        "    public void PlaceOrder(string dish)     // the simple outside",
+        "    {",
+        "        CheckStock(dish);",
+        "        TakePayment();",
+        "        NotifyKitchen(dish);",
+        "    }",
+        "    void CheckStock(string d) { Console.WriteLine($\"{d}: in stock\"); }",
+        "    void TakePayment() { Console.WriteLine(\"Payment received\"); }",
+        "    void NotifyKitchen(string d) { Console.WriteLine($\"Cook: {d}\"); }",
+        "}"
+      ],
+      "output": [
+        "Veg biryani: in stock",
+        "Payment received",
+        "Cook: Veg biryani"
+      ],
+      "why": "When the payment company changes, only `TakePayment` changes. Every screen that calls `PlaceOrder` keeps working.",
+      "codeNote": "Members with no access specifier are `private` by default (Module 6), so the three helper steps are hidden."
+    },
+    {
+      "slug": "inheritance-example",
+      "what": "**Scenario: a school management app.** Students and teachers both have a name and phone number and can introduce themselves, so that lives once in a `Person` base class. `Student` adds a class grade and `Teacher` adds a subject. Each child passes the shared data up with `: base(...)`.",
+      "analogy": "A school's admission form and staff form both start with the same \"personal details\" section, then add their own pages.",
+      "code": [
+        "var s = new Student(\"Asha\", \"98450 11111\", 8);",
+        "var t = new Teacher(\"Mr Rao\", \"98450 22222\", \"Maths\");",
+        "s.Introduce();",
+        "t.Introduce();",
+        "Console.WriteLine($\"{s.Name} is in grade {s.Grade}\");",
+        "Console.WriteLine($\"{t.Name} teaches {t.Subject}\");",
+        "",
+        "class Person",
+        "{",
+        "    public string Name { get; }",
+        "    public string Phone { get; }",
+        "    public Person(string name, string phone) { Name = name; Phone = phone; }",
+        "    public void Introduce() { Console.WriteLine($\"Hi, I'm {Name}\"); }",
+        "}",
+        "class Student : Person",
+        "{",
+        "    public int Grade { get; }",
+        "    public Student(string n, string p, int grade) : base(n, p)",
+        "    {",
+        "        Grade = grade;",
+        "    }",
+        "}",
+        "class Teacher : Person",
+        "{",
+        "    public string Subject { get; }",
+        "    public Teacher(string n, string p, string subject) : base(n, p)",
+        "    {",
+        "        Subject = subject;",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Hi, I'm Asha",
+        "Hi, I'm Mr Rao",
+        "Asha is in grade 8",
+        "Mr Rao teaches Maths"
+      ],
+      "why": "When the school later adds an email address for everyone, it's added once in `Person`, and both students and teachers get it."
+    },
+    {
+      "slug": "polymorphism-example",
+      "what": "**Scenario: delivery charges in an online shop.** Each delivery option works out its cost differently, so each class overrides `Cost`. The checkout loop just calls `option.Cost(weight)` on every option, and polymorphism picks the right rule for each one.",
+      "analogy": "A courier counter: you say the weight, and standard post, express and store pickup each quote their own price.",
+      "code": [
+        "Delivery[] options = [new Standard(), new Express(), new Pickup()];",
+        "foreach (Delivery option in options)",
+        "    Console.WriteLine($\"{option.Name}: {option.Cost(3)}\");   // 3 kg",
+        "",
+        "abstract class Delivery",
+        "{",
+        "    public abstract string Name { get; }",
+        "    public abstract decimal Cost(int kg);",
+        "}",
+        "class Standard : Delivery",
+        "{",
+        "    public override string Name { get { return \"Standard\"; } }",
+        "    public override decimal Cost(int kg) { return 40 + kg * 10; }",
+        "}",
+        "class Express : Delivery",
+        "{",
+        "    public override string Name { get { return \"Express\"; } }",
+        "    public override decimal Cost(int kg) { return 100 + kg * 20; }",
+        "}",
+        "class Pickup : Delivery",
+        "{",
+        "    public override string Name { get { return \"Store pickup\"; } }",
+        "    public override decimal Cost(int kg) { return 0; }",
+        "}"
+      ],
+      "output": [
+        "Standard: 70",
+        "Express: 160",
+        "Store pickup: 0"
+      ],
+      "codeNote": "Properties can be abstract too: every child must provide its own `Name`.",
+      "why": "Adding \"Same-day delivery\" later means writing one new class. The checkout loop doesn't change at all."
+    },
+    {
+      "slug": "interface-example",
+      "what": "**Scenario: exporting a report.** A `ReportService` needs to save reports, but shouldn't care whether they become PDF or CSV files. So it works with an `IExporter` interface, and any exporter is handed to it when it's created. Switching format means passing a different object: the service doesn't change.",
+      "analogy": "A wall socket: the socket doesn't care whether you plug in a lamp or a phone charger, as long as the plug fits.",
+      "code": [
+        "var pdfReports = new ReportService(new PdfExporter());",
+        "var csvReports = new ReportService(new CsvExporter());",
+        "pdfReports.Save(\"March sales\");",
+        "csvReports.Save(\"March sales\");",
+        "",
+        "interface IExporter { void Export(string title); }",
+        "class PdfExporter : IExporter",
+        "{",
+        "    public void Export(string title) { Console.WriteLine($\"{title}.pdf\"); }",
+        "}",
+        "class CsvExporter : IExporter",
+        "{",
+        "    public void Export(string title) { Console.WriteLine($\"{title}.csv\"); }",
+        "}",
+        "class ReportService",
+        "{",
+        "    private readonly IExporter exporter;   // any exporter will do",
+        "    public ReportService(IExporter e) { exporter = e; }",
+        "    public void Save(string title) { exporter.Export(title); }",
+        "}"
+      ],
+      "output": [
+        "March sales.pdf",
+        "March sales.csv"
+      ],
+      "codeNote": "Handing a class the objects it needs through its constructor is called **dependency injection**. ASP.NET Core is built around it.",
+      "why": "This is how professional apps stay flexible and testable: classes depend on interfaces, not on one fixed class."
+    },
+    {
+      "slug": "abstract-class-example",
+      "what": "**Scenario: generating reports.** Every report follows the same steps: header, body, footer. The abstract class `Report` fixes those steps in `Print()` and writes the shared header and footer once. Each kind of report only fills in its own `Body`, which is `abstract`, so it can't be forgotten.",
+      "analogy": "Every school exam has the same routine (hand out papers, write, collect), but each subject writes its own questions.",
+      "code": [
+        "Report[] reports = [new SalesReport(), new StockReport()];",
+        "foreach (Report r in reports) r.Print();",
+        "",
+        "abstract class Report",
+        "{",
+        "    public void Print()                         // the fixed steps",
+        "    {",
+        "        Console.WriteLine(\"== Shop Ltd ==\");      // shared header",
+        "        Body();                                    // differs per report",
+        "        Console.WriteLine(\"-- end --\");          // shared footer",
+        "    }",
+        "    protected abstract void Body();",
+        "}",
+        "class SalesReport : Report",
+        "{",
+        "    protected override void Body() { Console.WriteLine(\"Sales: 42000\"); }",
+        "}",
+        "class StockReport : Report",
+        "{",
+        "    protected override void Body() { Console.WriteLine(\"Pens left: 120\"); }",
+        "}"
+      ],
+      "output": [
+        "== Shop Ltd ==",
+        "Sales: 42000",
+        "-- end --",
+        "== Shop Ltd ==",
+        "Pens left: 120",
+        "-- end --"
+      ],
+      "codeNote": "An abstract class that fixes the steps and lets children fill in some of them is a well-known design called the **template method** pattern.",
+      "why": "Choose an abstract class over an interface when the children share real code, like the header and footer here."
+    }
+  ],
+  "practice": {
+    "title": "Parking lot billing",
+    "task": "A parking lot charges by the hour: bikes 10 per hour and cars 30 per hour. Electric cars are cars that pay half the car price. Stays are always between 1 and 24 hours; anything outside that is corrected. Print each vehicle's fee and the total collected.",
+    "steps": [
+      "Create an `abstract class Vehicle` with a `Plate` property, an `Hours` property with `private set`, a constructor that keeps hours between 1 and 24 (encapsulation), and `public abstract decimal Fee();`.",
+      "Create `Bike` and `Car` classes that override `Fee()` with their hourly price (inheritance + abstraction).",
+      "Create `ElectricCar : Car`. Its `Fee()` returns half of `base.Fee()`, so mark `Car`'s `Fee` with `override` (it's still overridable).",
+      "Put all the vehicles in one array, loop through it, print each plate and fee, and add up the total (polymorphism)."
+    ],
+    "expected": [
+      "KA01 1234: 30",
+      "KA02 5678: 60",
+      "KA03 9999: 60",
+      "KA04 4321: 720",
+      "Total collected: 870"
+    ],
+    "hint": "An `override` method can be overridden again by a grandchild, so `ElectricCar` can override `Car`'s `Fee()` and call `base.Fee()` to get the normal car price. The last car stayed 30 hours, so it is charged for 24.",
+    "solution": [
+      "// Parking lot billing",
+      "Vehicle[] parked =",
+      "[",
+      "    new Bike(\"KA01 1234\", 3),",
+      "    new Car(\"KA02 5678\", 2),",
+      "    new ElectricCar(\"KA03 9999\", 4),",
+      "    new Car(\"KA04 4321\", 30)          // corrected to 24 hours",
+      "];",
+      "",
+      "decimal total = 0;",
+      "foreach (Vehicle v in parked)",
+      "{",
+      "    Console.WriteLine($\"{v.Plate}: {v.Fee()}\");",
+      "    total += v.Fee();",
+      "}",
+      "Console.WriteLine($\"Total collected: {total}\");",
+      "",
+      "abstract class Vehicle",
+      "{",
+      "    public string Plate { get; }",
+      "    public int Hours { get; private set; }",
+      "    protected Vehicle(string plate, int hours)",
+      "    {",
+      "        Plate = plate;",
+      "        if (hours < 1) hours = 1;",
+      "        if (hours > 24) hours = 24;",
+      "        Hours = hours;",
+      "    }",
+      "    public abstract decimal Fee();",
+      "}",
+      "",
+      "class Bike : Vehicle",
+      "{",
+      "    public Bike(string plate, int hours) : base(plate, hours) { }",
+      "    public override decimal Fee() { return Hours * 10; }",
+      "}",
+      "",
+      "class Car : Vehicle",
+      "{",
+      "    public Car(string plate, int hours) : base(plate, hours) { }",
+      "    public override decimal Fee() { return Hours * 30; }",
+      "}",
+      "",
+      "class ElectricCar : Car",
+      "{",
+      "    public ElectricCar(string plate, int hours) : base(plate, hours) { }",
+      "    public override decimal Fee() { return base.Fee() / 2; }",
+      "}"
+    ],
+    "output": [
+      "KA01 1234: 30",
+      "KA02 5678: 60",
+      "KA03 9999: 60",
+      "KA04 4321: 720",
+      "Total collected: 870"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "In the delivery example, how would you add a \"Same-day\" option, and what existing code would change?",
+      "a": "Write one new class, `SameDay : Delivery`, that overrides `Name` and `Cost`, and add it to the array. The checkout loop and the other delivery classes don't change at all. That's the main benefit of polymorphism."
+    },
+    {
+      "q": "In a real application, when would you choose an interface over an abstract class?",
+      "a": "Choose an interface when unrelated classes just need to promise the same ability (like any exporter, any logger, any payment method), or when a class needs several such roles. Choose an abstract class when the children are one family that shares real code, like the shared header and footer of every report.",
+      "interview": true
+    },
+    {
+      "q": "Why does the `ReportService` take an `IExporter` in its constructor instead of creating a `PdfExporter` itself?",
+      "a": "So it isn't tied to one format. Any exporter can be handed in, including future ones or a fake one used for testing, without changing `ReportService`. This is called dependency injection.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "In a bank app, why is `Balance` a property with a `private set`, changed only by `Deposit` and `Withdraw`?",
+      "options": [
+        "So no code can set a wrong balance directly; the methods check the rules first, like refusing to withdraw more than there is",
+        "Because properties are faster than fields",
+        "Because otherwise the balance couldn't be printed",
+        "Because C# requires it for `decimal` values"
+      ],
+      "answer": 0,
+      "why": "That's encapsulation in real life: the data is protected, and every change goes through a method that keeps it valid.",
+      "topic": "encapsulation-example"
+    },
+    {
+      "q": "A checkout calls `payment.Pay(amount)`. It might be a `CardPayment`, a `UpiPayment` or a `CashPayment`, and each one pays in its own way. Which OOP idea is this?",
+      "options": [
+        "Polymorphism",
+        "Encapsulation",
+        "Boxing",
+        "Recursion"
+      ],
+      "answer": 0,
+      "why": "One call, many behaviours. The checkout doesn't need to know which kind of payment it has, so adding a new one doesn't change the checkout code.",
+      "topic": "polymorphism-example"
+    },
+    {
+      "q": "When should you choose an abstract class instead of an interface?",
+      "options": [
+        "When the related classes should share real code and data, not just a list of methods",
+        "When a class needs to inherit from several parents",
+        "When you want to create objects of it directly with `new`",
+        "Never: interfaces have replaced abstract classes"
+      ],
+      "answer": 0,
+      "why": "An abstract class can hold shared fields and finished methods, plus abstract ones to fill in. An interface is mainly a promise: \"these methods exist\".",
+      "topic": "abstract-class-example"
+    },
+    {
+      "q": "Why would a shop app use an `INotifier` interface with `EmailNotifier` and `SmsNotifier` classes?",
+      "options": [
+        "Other code can send notifications without caring how, and a new way (like WhatsApp) can be added without changing that code",
+        "Interfaces make the program run faster",
+        "A class can't have a method called `Send` without one",
+        "So the notifiers can share their private fields"
+      ],
+      "answer": 0,
+      "why": "The code depends on the promise (`INotifier`), not on one particular class. That makes it easy to add, swap and test the ways of notifying.",
+      "topic": "interface-example"
+    },
+    {
+      "q": "`Manager` and `Developer` both inherit from an `Employee` base class. What's the main benefit?",
+      "options": [
+        "Shared things like `Name` and `Salary` are written once in `Employee`; each kind of employee only adds what's different",
+        "Managers and developers no longer need constructors",
+        "It stops anyone from creating `Employee` objects",
+        "Every class gets its own separate copy of all the code"
+      ],
+      "answer": 0,
+      "why": "Inheritance removes repetition: fix a bug in `Employee` once, and every kind of employee gets the fix.",
+      "topic": "inheritance-example"
+    },
+    {
+      "q": "In a real app, what does abstraction mean?",
+      "options": [
+        "Showing only what users of a class need (like `car.Start()`) and hiding the complicated details inside",
+        "Writing as little code as possible",
+        "Making every member of every class private",
+        "Using only abstract classes, never normal ones"
+      ],
+      "answer": 0,
+      "why": "You drive a car with a key and pedals, without knowing how the engine works inside. A good class works the same way.",
+      "topic": "abstraction-example"
+    }
+  ]
+}

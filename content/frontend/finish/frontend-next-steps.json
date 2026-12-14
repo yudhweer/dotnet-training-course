@@ -1,0 +1,33 @@
+{
+  "intro": "You can now build a front end for your API in Vue or Blazor: pages and forms, sign-in with tokens, the API's errors in the right place, and one address for both. Here are good next steps, roughly in the order they become useful.",
+  "items": [
+    {
+      "title": "TypeScript",
+      "text": "JavaScript with types, so the editor catches a wrong field name like a C# compiler would. Vue works with it from the start: choose TypeScript when you run create-vue."
+    },
+    {
+      "title": "Pinia",
+      "text": "Vue's official store, for state many pages share, like the signed-in guest or a basket, with tools to watch every change."
+    },
+    {
+      "title": "Testing front ends",
+      "text": "Vitest and Vue Test Utils check components on their own; Playwright drives a real browser through whole journeys, like the runs in this course. bUnit does the same for Blazor components."
+    },
+    {
+      "title": "Safer sign-in",
+      "text": "The BFF pattern (backend for frontend): a small server keeps the tokens and gives the browser an HttpOnly cookie, so scripts never see them. Duende's BFF library and YARP help build one."
+    },
+    {
+      "title": "Accessibility",
+      "text": "Labels, keyboard use, focus and contrast, so everyone can use your site, including people with screen readers. Browser tools like Lighthouse check the basics."
+    },
+    {
+      "title": "Blazor WebAssembly and Auto",
+      "text": "Run your Blazor components in the browser, or start on the server and move to WebAssembly once it has downloaded, and call the API from the browser with tokens."
+    },
+    {
+      "title": "A component library",
+      "text": "Ready-made tables, date pickers and dialogs: Vuetify or PrimeVue for Vue, MudBlazor or FluentUI for Blazor."
+    }
+  ]
+}

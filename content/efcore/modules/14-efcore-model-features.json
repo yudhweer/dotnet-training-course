@@ -1,0 +1,382 @@
+{
+  "goals": [
+    "By the end you can group several saves into one transaction, so they all work or none do",
+    "By the end you can fill a new database with starting data using HasData and UseSeeding",
+    "By the end you can keep extra columns out of your classes with shadow properties, and hide rows everywhere with a global query filter"
+  ],
+  "topics": [
+    {
+      "slug": "transactions",
+      "what": "Each `SaveChanges()` is already a transaction (SQL course Module 10): all its changes work, or none do. When a job needs **several** steps, such as a save plus an `ExecuteUpdate`, wrap them in `db.Database.BeginTransaction()` and call `Commit()` at the end. If something fails before `Commit()`, everything is undone (**rolled back**) when the transaction is disposed.",
+      "analogy": "A bank transfer: taking money from one account and adding it to another must both happen, or neither. Half a transfer is not allowed.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "PlaceOrder(db, quantity: 5);                 // 12 headphones in stock",
+        "PlaceOrder(db, quantity: 20);                // too many",
+        "int left = db.Products.Single(p => p.ProductId == 6).Stock;",
+        "Console.WriteLine($\"Orders: {db.Orders.Count()}, headphones left: {left}\");",
+        "",
+        "static void PlaceOrder(ShopContext db, int quantity)",
+        "{",
+        "    using var tx = db.Database.BeginTransaction();",
+        "    try",
+        "    {",
+        "        var order = new Order { CustomerId = 1,",
+        "                                OrderDate = new(2026, 4, 1) };",
+        "        order.Items.Add(new OrderItem { ProductId = 6, Quantity = quantity,",
+        "                                        UnitPrice = 1499m });",
+        "        db.Orders.Add(order);",
+        "        db.SaveChanges();                                   // step 1",
+        "        int changed = db.Products",
+        "            .Where(p => p.ProductId == 6 && p.Stock >= quantity)",
+        "            .ExecuteUpdate(s => s.SetProperty(p => p.Stock,",
+        "                                              p => p.Stock - quantity));",
+        "        if (changed == 0)                                   // step 2 failed",
+        "            throw new InvalidOperationException(\"not enough stock\");",
+        "        tx.Commit();                                        // keep both",
+        "        Console.WriteLine($\"Order {order.OrderId} placed\");",
+        "    }",
+        "    catch (InvalidOperationException e)",
+        "    {",
+        "        tx.Rollback();                                      // undo step 1",
+        "        db.ChangeTracker.Clear();",
+        "        Console.WriteLine($\"Undone: {e.Message}\");",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Order 11 placed",
+        "Undone: not enough stock",
+        "Orders: 11, headphones left: 7"
+      ],
+      "codeNote": "The second order was saved in step 1, but step 2 found too little stock, so the rollback removed that order again. There are still 11 orders, not 12. `ChangeTracker.Clear()` makes the context forget the order that no longer exists.",
+      "why": "Any job with more than one step, such as orders and stock, or transfers between accounts, needs a transaction to stay correct when something fails halfway."
+    },
+    {
+      "slug": "seed-data",
+      "what": "**Seed data** is the starting data a new database needs. `HasData` in `OnModelCreating` adds fixed rows, with their keys, to the model: `EnsureCreated` and migrations insert them. Shop.cs seeds the whole practice shop this way. For data that needs code, such as \"add an admin user if there is none\", EF Core 9 added `UseSeeding`.",
+      "analogy": "A new phone comes with a calculator and a clock already installed (HasData), and asks you to create your account the first time you switch it on (UseSeeding).",
+      "shared": false,
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = new SetupContext();",
+        "db.Database.EnsureDeleted();",
+        "db.Database.EnsureCreated();               // HasData, then UseSeeding",
+        "var names = db.Countries.OrderBy(c => c.Name).Select(c => c.Name);",
+        "Console.WriteLine($\"Countries: {string.Join(\", \", names)}\");",
+        "var users = db.Users.Select(u => u.Name);",
+        "Console.WriteLine($\"Users: {string.Join(\", \", users)}\");",
+        "",
+        "public class Country",
+        "{",
+        "    public int CountryId { get; set; }",
+        "    public string Name { get; set; } = \"\";",
+        "}",
+        "",
+        "public class AppUser",
+        "{",
+        "    public int AppUserId { get; set; }",
+        "    public string Name { get; set; } = \"\";",
+        "}",
+        "",
+        "public class SetupContext : DbContext",
+        "{",
+        "    public DbSet<Country> Countries => Set<Country>();",
+        "    public DbSet<AppUser> Users => Set<AppUser>();",
+        "",
+        "    protected override void OnConfiguring(DbContextOptionsBuilder o)",
+        "        => o.UseSqlite(\"Data Source=setup.db\")",
+        "            .UseSeeding((context, _) =>         // code that seeds",
+        "            {",
+        "                if (!context.Set<AppUser>().Any())",
+        "                {",
+        "                    var admin = new AppUser { Name = \"admin\" };",
+        "                    context.Set<AppUser>().Add(admin);",
+        "                    context.SaveChanges();",
+        "                }",
+        "            });",
+        "",
+        "    protected override void OnModelCreating(ModelBuilder model)",
+        "        => model.Entity<Country>().HasData(      // fixed rows, keys given",
+        "            new Country { CountryId = 1, Name = \"India\" },",
+        "            new Country { CountryId = 2, Name = \"Nepal\" },",
+        "            new Country { CountryId = 3, Name = \"Bhutan\" });",
+        "}"
+      ],
+      "output": [
+        "Countries: Bhutan, India, Nepal",
+        "Users: admin"
+      ],
+      "codeNote": "`HasData` rows need their keys, because EF Core compares them with the model to plan migrations: change a seeded row and the next migration updates it. Microsoft recommends also writing `UseAsyncSeeding` with the same logic, for code that creates the database asynchronously.",
+      "why": "Every app needs some starting data, such as countries, roles or an admin account, and seeding creates it the same way on every computer."
+    },
+    {
+      "slug": "shadow-properties",
+      "what": "A **shadow property** is a column that EF Core knows about but your class doesn't have. You add it with `Property<string>(\"SavedBy\")`, read or set it through `Entry(x).Property(\"SavedBy\")`, and use it in queries with `EF.Property<string>(x, \"SavedBy\")`. It is handy for audit columns that your app's code shouldn't touch.",
+      "analogy": "A library stamps the return date inside the book's cover. Readers never write it, but the library can still look it up.",
+      "shared": false,
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = new NotesContext();",
+        "db.Database.EnsureDeleted();",
+        "db.Database.EnsureCreated();",
+        "db.Notes.Add(new Note { Text = \"Buy milk\" });",
+        "db.SaveChanges();",
+        "",
+        "var note = db.Notes.Single();",
+        "var by = db.Entry(note).Property(\"SavedBy\").CurrentValue;",
+        "Console.WriteLine($\"{note.Text}, saved by {by}\");",
+        "int mine = db.Notes.Count(n => EF.Property<string>(n, \"SavedBy\") == \"asha\");",
+        "Console.WriteLine($\"Notes saved by asha: {mine}\");",
+        "",
+        "public class Note                                // no SavedBy here",
+        "{",
+        "    public int NoteId { get; set; }",
+        "    public string Text { get; set; } = \"\";",
+        "}",
+        "",
+        "public class NotesContext : DbContext",
+        "{",
+        "    public DbSet<Note> Notes => Set<Note>();",
+        "",
+        "    protected override void OnConfiguring(DbContextOptionsBuilder o)",
+        "        => o.UseSqlite(\"Data Source=notes.db\");",
+        "",
+        "    protected override void OnModelCreating(ModelBuilder model)",
+        "        => model.Entity<Note>().Property<string>(\"SavedBy\");",
+        "",
+        "    public override int SaveChanges()            // fill it in every time",
+        "    {",
+        "        foreach (var e in ChangeTracker.Entries<Note>())",
+        "            if (e.State == EntityState.Added)",
+        "                e.Property(\"SavedBy\").CurrentValue = \"asha\";",
+        "        return base.SaveChanges();",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Buy milk, saved by asha",
+        "Notes saved by asha: 1"
+      ],
+      "codeNote": "In a real app, \"asha\" would be the signed-in user. Overriding `SaveChanges` means no one can forget to fill in the column. EF Core also makes shadow properties by itself: a navigation without a foreign key property gets a shadow foreign key.",
+      "why": "Audit columns (who saved a row, and when) are required in many companies, and shadow properties keep them out of the everyday classes."
+    },
+    {
+      "slug": "global-query-filters",
+      "what": "A **global query filter** is a `Where` that EF Core adds to **every** query for an entity, set once with `HasQueryFilter`. The classic use is **soft delete**: rows are marked `IsDeleted` instead of being removed, and the filter hides them everywhere. `IgnoreQueryFilters()` turns the filter off for one query, for example on an admin page.",
+      "analogy": "Archived emails: they are still in your account, but the inbox hides them unless you open the archive.",
+      "shared": false,
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = new TodoContext();",
+        "db.Database.EnsureDeleted();",
+        "db.Database.EnsureCreated();",
+        "db.Todos.AddRange(new Todo { Title = \"Write report\" },",
+        "                  new Todo { Title = \"Old idea\", IsDeleted = true },",
+        "                  new Todo { Title = \"Call the bank\" });",
+        "db.SaveChanges();",
+        "",
+        "Console.WriteLine($\"Visible: {db.Todos.Count()}\");",
+        "Console.WriteLine($\"Everything: {db.Todos.IgnoreQueryFilters().Count()}\");",
+        "var startsWithC = db.Todos.Where(t => t.Title.StartsWith(\"C\"));",
+        "Console.WriteLine(startsWithC.ToQueryString());",
+        "",
+        "public class Todo",
+        "{",
+        "    public int TodoId { get; set; }",
+        "    public string Title { get; set; } = \"\";",
+        "    public bool IsDeleted { get; set; }",
+        "}",
+        "",
+        "public class TodoContext : DbContext",
+        "{",
+        "    public DbSet<Todo> Todos => Set<Todo>();",
+        "",
+        "    protected override void OnConfiguring(DbContextOptionsBuilder o)",
+        "        => o.UseSqlite(\"Data Source=todo.db\");",
+        "",
+        "    protected override void OnModelCreating(ModelBuilder model)",
+        "        => model.Entity<Todo>().HasQueryFilter(t => !t.IsDeleted);",
+        "}"
+      ],
+      "output": [
+        "Visible: 2",
+        "Everything: 3",
+        "SELECT \"t\".\"TodoId\", \"t\".\"IsDeleted\", \"t\".\"Title\"",
+        "FROM \"Todos\" AS \"t\"",
+        "WHERE NOT (\"t\".\"IsDeleted\") AND \"t\".\"Title\" LIKE 'C%'"
+      ],
+      "codeNote": "The SQL shows both conditions: yours (`LIKE 'C%'`) and the filter (`NOT (\"t\".\"IsDeleted\")`). Filters also apply inside `Include`, so a customer's deleted orders stay hidden. Another common use is **multi-tenancy** (one app shared by many companies), where each company only sees its own rows.",
+      "why": "Soft delete keeps history and lets users undo mistakes, and a global filter makes sure no query forgets to hide deleted rows."
+    }
+  ],
+  "practice": {
+    "title": "Soft-delete products",
+    "task": "Sold products can't really be deleted (Shop.cs restricts that). Build a `SafeShop` context that turns every product delete into a soft delete, using a shadow property and a global query filter. Then \"delete\" two products that have been sold and show what each query sees.",
+    "steps": [
+      "Write `class SafeShop : ShopContext`. Override `OnModelCreating`: call `base.OnModelCreating(model)`, add a shadow `bool` property \"IsDeleted\" to `Product` with `.HasDefaultValue(false)`, and a query filter `p => !EF.Property<bool>(p, \"IsDeleted\")`.",
+      "Override `SaveChanges()`: for each `Product` entry in the `Deleted` state, change the state to `Modified` and set \"IsDeleted\" to `true`. Then call `base.SaveChanges()`.",
+      "Create the database with `EnsureDeleted()` and `EnsureCreated()`, then remove \"Water Bottle\" and \"Gift Card\" with `Remove` and save.",
+      "Print how many products are visible, how many there are with `IgnoreQueryFilters()`, and the names of the hidden ones."
+    ],
+    "starter": [
+      "// Soft-delete products",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "// 1. A fresh SafeShop database",
+      "// 2. \"Delete\" two products that have been sold",
+      "// 3. Visible, all, and hidden products",
+      "",
+      "// Write the SafeShop class here"
+    ],
+    "expected": [
+      "Visible products: 8",
+      "All products: 10",
+      "Hidden: Gift Card, Water Bottle"
+    ],
+    "hint": "Shop.cs seeds the products with `HasData`, and seed rows must have a value for every column, which is why `IsDeleted` needs `HasDefaultValue(false)`. Change the state with `entry.State = EntityState.Modified;` and set the flag with `entry.Property(\"IsDeleted\").CurrentValue = true;`. To find the hidden ones: `IgnoreQueryFilters().Where(p => EF.Property<bool>(p, \"IsDeleted\"))`.",
+    "solution": [
+      "// Soft-delete products",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "using var db = new SafeShop();",
+      "db.Database.EnsureDeleted();",
+      "db.Database.EnsureCreated();",
+      "",
+      "var gone = db.Products",
+      "    .Where(p => p.Name == \"Water Bottle\" || p.Name == \"Gift Card\");",
+      "db.Products.RemoveRange(gone);",
+      "db.SaveChanges();                       // becomes an UPDATE",
+      "",
+      "Console.WriteLine($\"Visible products: {db.Products.Count()}\");",
+      "var all = db.Products.IgnoreQueryFilters();",
+      "Console.WriteLine($\"All products: {all.Count()}\");",
+      "var hidden = all.Where(p => EF.Property<bool>(p, \"IsDeleted\"))",
+      "                .OrderBy(p => p.Name).Select(p => p.Name);",
+      "Console.WriteLine($\"Hidden: {string.Join(\", \", hidden)}\");",
+      "",
+      "public class SafeShop : ShopContext",
+      "{",
+      "    protected override void OnModelCreating(ModelBuilder model)",
+      "    {",
+      "        base.OnModelCreating(model);",
+      "        model.Entity<Product>().Property<bool>(\"IsDeleted\")",
+      "            .HasDefaultValue(false);         // seeded rows need a value",
+      "        model.Entity<Product>()",
+      "            .HasQueryFilter(p => !EF.Property<bool>(p, \"IsDeleted\"));",
+      "    }",
+      "",
+      "    public override int SaveChanges()",
+      "    {",
+      "        foreach (var entry in ChangeTracker.Entries<Product>())",
+      "        {",
+      "            if (entry.State != EntityState.Deleted) continue;",
+      "            entry.State = EntityState.Modified;    // keep the row",
+      "            entry.Property(\"IsDeleted\").CurrentValue = true;",
+      "        }",
+      "        return base.SaveChanges();",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "Visible products: 8",
+      "All products: 10",
+      "Hidden: Gift Card, Water Bottle"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "How do you make several `SaveChanges()` calls (or a save and an `ExecuteUpdate`) succeed or fail together?",
+      "a": "Start a transaction with `using var tx = db.Database.BeginTransaction();`, do all the steps, and call `tx.Commit()` at the end. If an error happens before `Commit()`, call `tx.Rollback()` (or just let the transaction be disposed) and every step is undone.",
+      "interview": true
+    },
+    {
+      "q": "What is a shadow property? Give an example.",
+      "a": "A property that exists in EF Core's model and in the table, but not in your C# class. Examples are audit columns like `CreatedBy` or `LastUpdated`, set in an overridden `SaveChanges`, or a foreign key column when the class only has the navigation. You read it with `Entry(x).Property(\"Name\")` and query it with `EF.Property<T>(x, \"Name\")`.",
+      "interview": true
+    },
+    {
+      "q": "What is a global query filter, and what is it often used for?",
+      "a": "A condition set once with `HasQueryFilter` that EF Core adds to every query for that entity, including inside `Include`. It is often used for soft delete (hide rows marked as deleted) and multi-tenancy (show each company only its own rows). `IgnoreQueryFilters()` switches it off for one query.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "using (var tx = db.Database.BeginTransaction())",
+        "{",
+        "    db.OrderItems.ExecuteDelete();       // no Commit",
+        "}",
+        "Console.WriteLine(db.OrderItems.Count());"
+      ],
+      "options": [
+        "15",
+        "0",
+        "14",
+        "An error"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "The transaction was disposed without `Commit()`, so the delete was rolled back and all 15 items are still there.",
+      "topic": "transactions"
+    },
+    {
+      "q": "Is a single `SaveChanges()` call already a transaction?",
+      "options": [
+        "Yes: all its changes are saved, or none are",
+        "No: each row is saved separately",
+        "Only on SQL Server",
+        "Only if you call BeginTransaction first"
+      ],
+      "answer": 0,
+      "why": "EF Core wraps each `SaveChanges()` in a transaction for you. You need `BeginTransaction` only to group several operations.",
+      "topic": "transactions"
+    },
+    {
+      "q": "Why must rows added with `HasData` include their key values?",
+      "options": [
+        "EF Core compares seed rows with the model to plan migrations, so it must know exactly which row is which",
+        "Because SQLite can't make keys",
+        "Keys are optional for HasData",
+        "To make the rows load faster"
+      ],
+      "answer": 0,
+      "why": "With fixed keys, EF Core can tell that a seeded row was changed or removed, and generate the right `UPDATE` or `DELETE` in the next migration.",
+      "topic": "seed-data"
+    },
+    {
+      "q": "How do you use a shadow property called \"SavedBy\" in a LINQ query?",
+      "options": [
+        "`EF.Property<string>(n, \"SavedBy\")`",
+        "`n.SavedBy`",
+        "`n[\"SavedBy\"]`",
+        "You can't query shadow properties"
+      ],
+      "answer": 0,
+      "why": "`EF.Property` names the property in a way that EF Core can turn into SQL, even though the class has no such member.",
+      "topic": "shadow-properties"
+    },
+    {
+      "q": "A query filter hides soft-deleted products. How does an admin page list every product, deleted ones included?",
+      "options": [
+        "`db.Products.IgnoreQueryFilters()`",
+        "`db.Products.AsNoTracking()`",
+        "`db.Products.Include(p => p.IsDeleted)`",
+        "It can't: the filter always applies"
+      ],
+      "answer": 0,
+      "why": "`IgnoreQueryFilters()` turns off the global filters for that one query.",
+      "topic": "global-query-filters"
+    }
+  ]
+}

@@ -1,0 +1,306 @@
+{
+  "goals": [
+    "By the end you can save a query as a view and use it like a table.",
+    "By the end you can weigh up what views are good and bad at, including views over several tables.",
+    "By the end you can protect a view with CHECK OPTION, ENCRYPTION and SCHEMABINDING, and speed one up by indexing it."
+  ],
+  "topics": [
+    {
+      "slug": "views",
+      "what": "A **view** is a saved SELECT with a name. You use it like a table (SELECT from it, filter it, join it), but it stores no data of its own: each time, SQL Server runs the saved query, so the results are always up to date. `CREATE VIEW` must be the first statement in its batch, so put a GO before what follows.",
+      "analogy": "A saved filter in your email, like \"Unread from my boss\": no messages are copied; it just shows the matching ones from your inbox each time.",
+      "code": [
+        "CREATE VIEW ProductList AS            -- a saved query with a name",
+        "SELECT p.Name, c.Name AS Category, p.Price",
+        "FROM Products AS p",
+        "JOIN Categories AS c ON c.CategoryId = p.CategoryId;",
+        "GO",
+        "SELECT * FROM ProductList             -- use it like a table",
+        "WHERE Category = 'Books';"
+      ],
+      "output": [
+        "Name              Category  Price",
+        "----------------  --------  ------",
+        "C# for Beginners  Books     450.00",
+        "SQL Made Simple   Books     399.00"
+      ],
+      "why": "Views give a long query a short name, so reports and apps can reuse it without copying the joins every time."
+    },
+    {
+      "slug": "view-pros-cons",
+      "what": "**Pros:** a view hides complicated joins, keeps a business rule in one place, and protects data: people can be allowed to read the view without seeing the table, so columns like Salary stay hidden. **Cons:** a view can't take parameters (use an inline function for that), a view built on views can get slow, and a view can't sort its rows with ORDER BY.",
+      "analogy": "A shop window: passers-by see a neat selection of products, but not the storeroom, the prices paid to suppliers, or the mess.",
+      "code": [
+        "CREATE VIEW StaffDirectory AS  -- every column except Salary",
+        "SELECT Name, JobTitle, Department",
+        "FROM Employees;",
+        "GO",
+        "SELECT * FROM StaffDirectory",
+        "WHERE Department = 'IT';"
+      ],
+      "output": [
+        "Name          JobTitle   Department",
+        "------------  ---------  ----------",
+        "Rahul Verma   IT Lead    IT",
+        "Divya Pillai  Developer  IT",
+        "Karan Joshi   Developer  IT"
+      ],
+      "codeNote": "In Module 12 you'll create users. Then `GRANT SELECT ON StaffDirectory TO SomeUser;` lets someone read the directory without being able to see anyone's salary.",
+      "why": "Views are a simple, common way to give different people different slices of the same data."
+    },
+    {
+      "slug": "complex-views",
+      "what": "A view can contain any SELECT: several joins, GROUP BY, aggregates. That makes it a ready-made report. But SQL Server can only change data **through** a view when each row of the view clearly comes from one row of one table. A grouped or worked-out column can't be updated.",
+      "analogy": "A summary on a school report card: you can read the average, but you can't change the average directly; you'd have to change the marks it came from.",
+      "code": [
+        "CREATE VIEW CategorySales AS",
+        "SELECT c.Name AS Category,",
+        "       SUM(oi.Quantity * oi.UnitPrice) AS Revenue",
+        "FROM Categories AS c",
+        "JOIN Products AS p    ON p.CategoryId = c.CategoryId",
+        "JOIN OrderItems AS oi ON oi.ProductId = p.ProductId",
+        "GROUP BY c.Name;",
+        "GO",
+        "SELECT * FROM CategorySales ORDER BY Revenue DESC;",
+        "GO",
+        "UPDATE CategorySales SET Revenue = 0;  -- refused: it's worked out"
+      ],
+      "output": [
+        "Category     Revenue",
+        "-----------  -------",
+        "Electronics  4895.00",
+        "Books        1749.00",
+        "Stationery   795.00",
+        "Kitchen      598.00",
+        "",
+        "Msg 4406, Level 16, State 1, Line 11",
+        "Update or insert of view or function 'CategorySales' failed because it contains a derived or constant field."
+      ],
+      "why": "Reporting views like this feed dashboards and exports, so the joins and sums are written, and checked, only once.",
+      "codeNote": "The UPDATE has its own batch (after GO) because SQL Server checks a whole batch before running any of it. In the same batch, its error would have stopped the SELECT too."
+    },
+    {
+      "slug": "view-options",
+      "what": "`WITH CHECK OPTION` makes sure that rows changed through the view still match its WHERE; otherwise the change is refused. `WITH ENCRYPTION` hides the view's code. `WITH SCHEMABINDING` stops the tables underneath from being dropped or changed in a way that would break the view.",
+      "analogy": "A \"10 items or fewer\" checkout: the till refuses a basket with 11 items, even though it's a perfectly good basket.",
+      "code": [
+        "CREATE VIEW CheapProducts AS",
+        "SELECT ProductId, Name, Price FROM Products",
+        "WHERE Price < 100",
+        "WITH CHECK OPTION;                 -- changes must keep it under 100",
+        "GO",
+        "UPDATE CheapProducts SET Price = 80 WHERE ProductId = 1;   -- fine",
+        "UPDATE CheapProducts SET Price = 500 WHERE ProductId = 2;  -- refused",
+        "SELECT * FROM CheapProducts;"
+      ],
+      "output": [
+        "(1 row affected)",
+        "Msg 550, Level 16, State 1, Line 7",
+        "The attempted insert or update failed because the target view either specifies WITH CHECK OPTION or spans a view that specifies WITH CHECK OPTION and one or more rows resulting from the operation did not qualify under the CHECK OPTION constraint.",
+        "The statement has been terminated.",
+        "",
+        "ProductId  Name        Price",
+        "---------  ----------  -----",
+        "1          Notebook    80.00",
+        "2          Gel Pen     25.00",
+        "3          Pencil Box  90.00"
+      ],
+      "codeNote": "Without CHECK OPTION, the second UPDATE would work, and the Gel Pen would quietly vanish from the view, because it no longer costs under 100.",
+      "why": "CHECK OPTION keeps a view's promise (\"only cheap products here\") true, even when apps write through it."
+    },
+    {
+      "slug": "indexed-view",
+      "what": "An **indexed view** stores its result on disk and keeps it up to date automatically, whenever the tables change. You make one by adding a unique clustered index to a view. The rules: the view needs `WITH SCHEMABINDING` and names like `dbo.Visits`, and if it uses GROUP BY it must count with `COUNT_BIG(*)`.",
+      "analogy": "A shop that keeps a running total on a whiteboard, updated with every sale, instead of adding up all the receipts whenever someone asks.",
+      "code": [
+        "CREATE VIEW dbo.VisitsPerPage",
+        "WITH SCHEMABINDING                    -- required for an index",
+        "AS",
+        "SELECT Page, COUNT_BIG(*) AS Visits   -- COUNT_BIG: also required",
+        "FROM dbo.Visits",
+        "GROUP BY Page;",
+        "GO",
+        "CREATE UNIQUE CLUSTERED INDEX CIX_VisitsPerPage",
+        "    ON dbo.VisitsPerPage (Page);      -- store the result",
+        "GO",
+        "SET STATISTICS IO ON;",
+        "SELECT Page, Visits FROM dbo.VisitsPerPage WITH (NOEXPAND)",
+        "ORDER BY Page;                        -- 2 pages instead of 125"
+      ],
+      "output": [
+        "Page             Visits",
+        "---------------  ------",
+        "Cart             3333",
+        "Checkout         3333",
+        "Help             3333",
+        "Home             3333",
+        "Product details  3334",
+        "Products         3334",
+        "",
+        "Table 'VisitsPerPage'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0."
+      ],
+      "codeNote": "`WITH (NOEXPAND)` tells SQL Server to read the stored result. The Enterprise edition does that by itself; the Express and Standard editions need the hint.",
+      "why": "Indexed views make heavy summaries (totals, counts) almost instant, at the cost of a little extra work on every change to the table."
+    }
+  ],
+  "practice": {
+    "title": "A customer summary view",
+    "task": "Create a view `CustomerSummary` that shows, for **every** customer: their ID, name, city ('Unknown' if missing), number of orders and total money spent (0 if none). Then use it to list the customers who spent more than 1000, biggest spenders first.",
+    "steps": [
+      "Start from `Customers` and LEFT JOIN `Orders` and `OrderItems`, so customers with no orders are kept.",
+      "Group by the customer's ID, name and city.",
+      "Count orders with `COUNT(DISTINCT o.OrderId)` (an order has several items, so a plain count would count items), and add up `Quantity * UnitPrice`, using ISNULL for the empty ones.",
+      "After a GO, select from the view: spent more than 1000, highest first."
+    ],
+    "expected": [
+      "Name         City    Orders  TotalSpent",
+      "-----------  ------  ------  ----------",
+      "Asha Rao     Mumbai  3       3303.00",
+      "Meera Shah   Pune    1       1499.00",
+      "Arjun Singh  Mumbai  2       1349.00",
+      "Ravi Kumar   Delhi   2       1288.00",
+      "",
+      "Warning: Null value is eliminated by an aggregate or other SET operation."
+    ],
+    "hint": "`ISNULL(SUM(oi.Quantity * oi.UnitPrice), 0)` turns \"no orders\" into 0. The warning about NULL values being eliminated is normal: SUM and COUNT skipped the empty rows of customers who never ordered.",
+    "solution": [
+      "CREATE VIEW CustomerSummary AS",
+      "SELECT c.CustomerId, c.Name,",
+      "       ISNULL(c.City, 'Unknown') AS City,",
+      "       COUNT(DISTINCT o.OrderId) AS Orders,",
+      "       ISNULL(SUM(oi.Quantity * oi.UnitPrice), 0) AS TotalSpent",
+      "FROM Customers AS c",
+      "LEFT JOIN Orders AS o      ON o.CustomerId = c.CustomerId",
+      "LEFT JOIN OrderItems AS oi ON oi.OrderId = o.OrderId",
+      "GROUP BY c.CustomerId, c.Name, c.City;",
+      "GO",
+      "SELECT Name, City, Orders, TotalSpent",
+      "FROM CustomerSummary",
+      "WHERE TotalSpent > 1000",
+      "ORDER BY TotalSpent DESC;"
+    ],
+    "output": [
+      "Name         City    Orders  TotalSpent",
+      "-----------  ------  ------  ----------",
+      "Asha Rao     Mumbai  3       3303.00",
+      "Meera Shah   Pune    1       1499.00",
+      "Arjun Singh  Mumbai  2       1349.00",
+      "Ravi Kumar   Delhi   2       1288.00",
+      "",
+      "Warning: Null value is eliminated by an aggregate or other SET operation."
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "Does a view store data?",
+      "a": "A normal view doesn't: it stores only its SELECT, which runs every time you use the view, so the results are always current. An indexed view is the exception: its result is stored and kept up to date. A common interview question."
+    },
+    {
+      "q": "What does WITH CHECK OPTION do?",
+      "a": "It refuses any INSERT or UPDATE made through the view that would produce a row the view itself wouldn't show (one that fails the view's WHERE)."
+    },
+    {
+      "q": "When would you use an inline table-valued function instead of a view?",
+      "a": "When the query needs a parameter, like \"orders for customer X\". A view can't take parameters; an inline function can, and it's just as fast."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "A view is created on Products. Later a product's price changes in the table. What does the view show?",
+      "options": [
+        "The new price: a view runs its query each time it's used",
+        "The old price until the view is created again",
+        "Nothing until you run REFRESH VIEW",
+        "Both prices"
+      ],
+      "answer": 0,
+      "why": "A normal view stores only the query, not the data, so it always shows the table's current values.",
+      "topic": "views"
+    },
+    {
+      "q": "What happens when you run this?",
+      "code": [
+        "CREATE VIEW SortedProducts AS",
+        "SELECT Name, Price FROM Products",
+        "ORDER BY Price;"
+      ],
+      "options": [
+        "It fails: a view can't have ORDER BY (sort when you SELECT from it)",
+        "It creates a view that always returns rows sorted by price",
+        "It creates the view and ignores the ORDER BY",
+        "It sorts the Products table itself"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "A view is treated like a table, and a table has no order. Put ORDER BY in the query that reads the view instead.",
+      "topic": "view-pros-cons"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "CREATE VIEW InStock AS",
+        "SELECT Name FROM Products WHERE Stock > 0;",
+        "GO",
+        "UPDATE Products SET Stock = 0 WHERE ProductId = 1;",
+        "SELECT COUNT(*) FROM InStock;"
+      ],
+      "options": [
+        "8",
+        "9",
+        "10",
+        "0"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "9 products had stock (the Water Bottle already had none). The UPDATE empties the Notebook's stock, and the view shows the table as it is now: 8.",
+      "topic": "views"
+    },
+    {
+      "q": "Which of these is required for an indexed view?",
+      "options": [
+        "WITH SCHEMABINDING",
+        "WITH ENCRYPTION",
+        "WITH CHECK OPTION",
+        "An ORDER BY"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "The stored result must not be broken by changes to the tables underneath, so SQL Server insists on schema binding. Encryption and CHECK OPTION are optional.",
+      "topic": "indexed-view"
+    },
+    {
+      "q": "What's a common reason to give people a view instead of the table?",
+      "options": [
+        "To hide some columns or rows, like salaries",
+        "Because views always run faster than tables",
+        "Because views use less disk space than a SELECT",
+        "So that the data can't be changed by anyone"
+      ],
+      "answer": 0,
+      "why": "A view can show just the columns and rows someone should see. A normal view isn't faster than its query, and data can still be changed through some views.",
+      "topic": "view-pros-cons"
+    },
+    {
+      "q": "What happens to the second UPDATE?",
+      "code": [
+        "CREATE VIEW Mumbai AS",
+        "SELECT CustomerId, Name, City FROM Customers",
+        "WHERE City = 'Mumbai'",
+        "WITH CHECK OPTION;",
+        "GO",
+        "UPDATE Mumbai SET Name = 'Asha R.' WHERE CustomerId = 1;",
+        "UPDATE Mumbai SET City = 'Goa' WHERE CustomerId = 1;"
+      ],
+      "options": [
+        "It fails: Asha would no longer be in the view",
+        "It moves Asha to Goa",
+        "It moves every Mumbai customer to Goa",
+        "It's skipped without a message"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "The first UPDATE keeps Asha in Mumbai, so it's allowed. The second would take her out of the view, and CHECK OPTION refuses that.",
+      "topic": "view-options"
+    }
+  ]
+}

@@ -1,0 +1,250 @@
+{
+  "title": "Real-Time Updates with SignalR",
+  "short": "SignalR",
+  "logo": "SR",
+  "language": "csharp",
+  "web": true,
+  "selfHosted": true,
+  "subtitle": "Push news to browsers and apps the moment it happens: hubs, groups, users, streaming and reconnecting with ASP.NET Core SignalR, then securing it, scaling it across servers and testing it.",
+  "schedule": {
+    "length": "About 3 weeks",
+    "hoursPerDay": 1.5,
+    "daysPerWeek": 5,
+    "tools": "The .NET 10 SDK and VS Code or Visual Studio. Almost every example runs right here on the site: each program starts its own hub and connects its own clients to it, so you see both sides. Docker Desktop is only needed for the Redis lesson in Module 4."
+  },
+  "audience": {
+    "summary": "This course is for people who have finished the ASP.NET Core Web API course, or can build an API with minimal APIs, dependency injection and JWT authentication. Every new word is explained the first time it appears.",
+    "points": [
+      "Your users keep pressing refresh to see whether something has changed",
+      "You need live dashboards, notifications, chat or progress bars in a .NET app",
+      "You hear \"WebSockets\", \"hubs\" or \"backplane\" and want to know what they mean"
+    ]
+  },
+  "outcomes": [
+    "Explain push versus polling, and how SignalR connects over WebSockets and other transports",
+    "Build hubs that talk to all clients, groups and single users, also from outside the hub",
+    "Connect from .NET and from the browser, reconnect after drops, and stream data both ways",
+    "Protect hubs with tokens, filter calls, and run SignalR on several servers with Redis or Azure",
+    "Test hubs, tune timeouts and limits, and choose between SignalR, Server-Sent Events and polling"
+  ],
+  "levels": [
+    {
+      "id": "beginner",
+      "name": "Live messages",
+      "summary": "Hubs, clients, groups and messages from anywhere in your app."
+    },
+    {
+      "id": "intermediate",
+      "name": "Real clients",
+      "summary": "Browsers and .NET apps, reconnecting, streaming, security and scale."
+    },
+    {
+      "id": "advanced",
+      "name": "Production",
+      "summary": "Testing, errors, limits and choosing the right tool."
+    }
+  ],
+  "lessonFormat": {
+    "intro": "Every topic is short (about 2 minutes of reading) and always has the same four parts, so you always know where to look. Each module then ends with a hands-on practice, a self-check and a quiz.",
+    "parts": [
+      {
+        "key": "what",
+        "title": "What it is",
+        "text": "The idea in two or three plain sentences."
+      },
+      {
+        "key": "analogy",
+        "title": "Real-life comparison",
+        "text": "The same idea from everyday life."
+      },
+      {
+        "key": "code",
+        "title": "Tiny example",
+        "text": "A small program you can Run right here. It starts its own hub, connects clients to it, and prints what each one hears."
+      },
+      {
+        "key": "why",
+        "title": "Why it matters",
+        "text": "When a real developer uses it."
+      }
+    ],
+    "example": {
+      "title": "Hubs",
+      "what": "A **hub** is a class on the server that clients stay connected to. Clients call its methods, and it can call methods on the clients at any moment, without being asked.",
+      "analogy": "A walkie-talkie channel instead of a letterbox: anyone on it hears news as soon as it is said.",
+      "code": [
+        "public class RoomsHub : Hub",
+        "{",
+        "    public Task RoomCleaned(int room) =>",
+        "        Clients.All.SendAsync(\"RoomReady\", room);   // tell everyone",
+        "}"
+      ],
+      "why": "Live updates feel instant to users and save the server from endless \"anything new?\" requests."
+    }
+  },
+  "modules": [
+    {
+      "number": 1,
+      "slug": "sr-basics",
+      "title": "Real-Time Basics",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "why-real-time",
+          "title": "Push instead of asking again and again"
+        },
+        {
+          "slug": "how-it-connects",
+          "title": "WebSockets and the other ways SignalR connects"
+        },
+        {
+          "slug": "first-hub",
+          "title": "Your first hub"
+        },
+        {
+          "slug": "calling-clients",
+          "title": "The server calls the clients"
+        },
+        {
+          "slug": "typed-hubs",
+          "title": "Strongly typed hubs"
+        },
+        {
+          "slug": "connections",
+          "title": "Connections coming and going"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "slug": "sr-groups",
+      "title": "Groups, Users and Messages from Anywhere",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "groups",
+          "title": "Groups"
+        },
+        {
+          "slug": "hub-context",
+          "title": "Sending from outside a hub"
+        },
+        {
+          "slug": "from-a-worker",
+          "title": "Sending from a background service"
+        },
+        {
+          "slug": "who-is-online",
+          "title": "Keeping track of who is online"
+        },
+        {
+          "slug": "client-results",
+          "title": "Asking one client and waiting for its answer"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "slug": "sr-clients",
+      "title": "Clients in .NET and the Browser",
+      "level": "intermediate",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "js-client",
+          "title": "The JavaScript client in a web page"
+        },
+        {
+          "slug": "reconnecting",
+          "title": "Reconnecting automatically"
+        },
+        {
+          "slug": "streaming",
+          "title": "Streaming from the server"
+        },
+        {
+          "slug": "client-streaming",
+          "title": "Streaming to the server"
+        },
+        {
+          "slug": "messagepack",
+          "title": "Smaller messages with MessagePack"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "slug": "sr-security",
+      "title": "Security and Scale",
+      "level": "intermediate",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "authorize-hubs",
+          "title": "Only signed-in users"
+        },
+        {
+          "slug": "send-to-user",
+          "title": "Sending to one user"
+        },
+        {
+          "slug": "hub-filters",
+          "title": "Hub filters"
+        },
+        {
+          "slug": "scale-out",
+          "title": "More than one server: the Redis backplane"
+        },
+        {
+          "slug": "azure-signalr",
+          "title": "Azure SignalR Service"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "slug": "sr-production",
+      "title": "Testing and Running for Real",
+      "level": "advanced",
+      "days": 2,
+      "topics": [
+        {
+          "slug": "testing-hubs",
+          "title": "Testing a hub"
+        },
+        {
+          "slug": "hub-errors",
+          "title": "Errors the client can see"
+        },
+        {
+          "slug": "timeouts-limits",
+          "title": "Keep-alives, timeouts and size limits"
+        },
+        {
+          "slug": "server-sent-events",
+          "title": "Server-Sent Events: the simpler option"
+        },
+        {
+          "slug": "choosing-real-time",
+          "title": "Choosing polling, SSE, SignalR or WebSockets"
+        }
+      ]
+    }
+  ],
+  "finish": {
+    "title": "The Finish Line",
+    "days": 2,
+    "items": [
+      {
+        "slug": "sr-capstone",
+        "title": "Capstone project: the hotel's live front desk"
+      },
+      {
+        "slug": "sr-next-steps",
+        "title": "What to learn next"
+      }
+    ]
+  }
+}

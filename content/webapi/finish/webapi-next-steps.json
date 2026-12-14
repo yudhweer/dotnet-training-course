@@ -1,0 +1,45 @@
+{
+  "intro": "Well done! You've gone from your first endpoint to EF Core, security, JWT, versioning, minimal APIs and tests. Here's what to learn next, roughly in this order. Each one builds on what you learned here.",
+  "items": [
+    {
+      "title": "Deploying your API",
+      "text": "Publish with `dotnet publish`, put the app in a **Docker** container, and host it on Azure App Service, Azure Container Apps or a Linux server, with HTTPS and settings kept out of the code.",
+      "course": "deploy"
+    },
+    {
+      "title": "Clean Architecture",
+      "text": "Split a growing API into layers (domain, application, infrastructure, web) so business rules don't depend on EF Core or ASP.NET Core, and each part can be tested on its own.",
+      "course": "cleanarch"
+    },
+    {
+      "title": "Health checks, metrics and tracing",
+      "text": "Add `/health` endpoints, and use **OpenTelemetry** to see request timings and follow one request across several services, in tools like Grafana or Azure Monitor.",
+      "course": "observability"
+    },
+    {
+      "title": "Background work and messaging",
+      "text": "Run jobs outside the request with `BackgroundService` and Hangfire, and connect services with message queues like RabbitMQ or Azure Service Bus.",
+      "course": "background"
+    },
+    {
+      "title": "Real identity providers",
+      "text": "Replace the demo logins with **ASP.NET Core Identity**, or with Microsoft Entra ID, Auth0 or Keycloak using OpenID Connect, for sign-up, password reset and two-step login.",
+      "course": "identity"
+    },
+    {
+      "title": "Real-time updates with SignalR",
+      "text": "Push changes to browsers and apps the moment they happen, such as \"room 102 was just booked\", instead of making them ask again and again.",
+      "course": "signalr"
+    },
+    {
+      "title": "gRPC and GraphQL",
+      "text": "Two other ways to build APIs: gRPC for fast service-to-service calls, and GraphQL (with Hot Chocolate) when callers want to choose exactly which fields they get.",
+      "course": "apis"
+    },
+    {
+      "title": "A front end for your API",
+      "text": "Build a website that calls your API, with Blazor in C#, or with Vue, React or Angular in JavaScript, and set up CORS (Module 16) to let it in.",
+      "course": "frontend"
+    }
+  ]
+}

@@ -1,0 +1,490 @@
+{
+  "goals": [
+    "By the end you can design a class with fields, properties, methods and constructors, and create objects from it.",
+    "By the end you can explain references, access specifiers, and the difference between static and instance members.",
+    "By the end you can protect an object's data with properties, `const` and `readonly`."
+  ],
+  "topics": [
+    {
+      "slug": "intro-to-oop",
+      "what": "**Object-oriented programming** (OOP) organises code around **objects**: things that have data (what they know) and behaviour (what they can do). A bank account knows its balance and can take a deposit; a car knows its speed and can brake. You describe a kind of thing once in a **class**, then create as many objects from it as you need.\n\nOOP rests on four ideas you'll learn in Modules 7 and 8: encapsulation, abstraction, inheritance and polymorphism.",
+      "analogy": "A cookie cutter (the class) and the cookies you cut with it (the objects): one shape, as many cookies as you like.",
+      "code": [
+        "var mine = new Account();           // create an object from the class",
+        "mine.Deposit(500);                  // ask the object to do something",
+        "Console.WriteLine(mine.Balance);    // ask what it knows: 500",
+        "",
+        "class Account                       // the blueprint: data + behaviour",
+        "{",
+        "    public decimal Balance;                                    // data",
+        "    public void Deposit(decimal amount) { Balance += amount; } // behaviour",
+        "}"
+      ],
+      "output": [
+        "500"
+      ],
+      "why": "Nearly all professional C# code is organised into classes, so OOP is how real .NET projects are built."
+    },
+    {
+      "slug": "classes-and-objects",
+      "what": "A **class** is a blueprint that lists the **fields** (data) and **methods** (actions) a kind of thing has. An **object** is one real thing built from that blueprint with `new`. Each object has its own copy of the data, so changing one object doesn't change another.",
+      "analogy": "A house plan and the houses built from it: one plan, but each house can have its own paint colour.",
+      "code": [
+        "var a = new Car();                     // object 1",
+        "var b = new Car();                     // object 2, with its own data",
+        "a.Colour = \"Red\";",
+        "b.Colour = \"Blue\";",
+        "a.Honk();",
+        "b.Honk();",
+        "",
+        "class Car",
+        "{",
+        "    public string Colour = \"\";         // field: data every car has",
+        "    // method: something every car can do",
+        "    public void Honk() { Console.WriteLine($\"{Colour} car: beep!\"); }",
+        "}"
+      ],
+      "output": [
+        "Red car: beep!",
+        "Blue car: beep!"
+      ],
+      "codeNote": "Classes go at the bottom of `Program.cs`, after your other code, just like functions and enums.",
+      "why": "Classes let you model the real things your program deals with (customers, orders, products) in one tidy place each."
+    },
+    {
+      "slug": "reference-vs-instance",
+      "what": "`new Car()` creates the **instance**: the actual object in memory. The variable doesn't hold the object itself; it holds a **reference**, which works like an address pointing to the object. So `var c2 = c1;` doesn't copy the car: both variables now point to the same object, and a change made through one is seen through the other.",
+      "analogy": "Two people with the same house address on a slip of paper: if one of them paints the house, the other sees the new colour too.",
+      "code": [
+        "var c1 = new Car();             // one instance, made with new",
+        "c1.Colour = \"Red\";",
+        "var c2 = c1;                    // copies the reference, NOT the car",
+        "c2.Colour = \"Green\";            // change it through c2...",
+        "Console.WriteLine(c1.Colour);   // ...and c1 sees it: Green",
+        "",
+        "class Car { public string Colour = \"\"; }"
+      ],
+      "output": [
+        "Green"
+      ],
+      "why": "This explains a classic surprise: you change an object in one place, and it seems to change \"somewhere else\" too. It's the same object."
+    },
+    {
+      "slug": "constructors",
+      "what": "A **constructor** is a special method that runs automatically when an object is created with `new`. It has the same name as the class and no return type. Use it to give a new object its starting values, so it's ready to use from the first moment.",
+      "analogy": "Setting up a new phone: the moment you switch it on for the first time, it asks for your language and Wi-Fi so it's ready to use.",
+      "code": [
+        "var s = new Student(\"Asha\", 20);       // the constructor runs here",
+        "Console.WriteLine($\"{s.Name}, {s.Age}\");",
+        "",
+        "class Student",
+        "{",
+        "    public string Name;",
+        "    public int Age;",
+        "    // constructor: same name as the class, no return type",
+        "    public Student(string name, int age) { Name = name; Age = age; }",
+        "}"
+      ],
+      "output": [
+        "Asha, 20"
+      ],
+      "why": "Constructors make sure every object starts life with sensible values, instead of being filled in bit by bit later."
+    },
+    {
+      "slug": "types-of-constructors",
+      "what": "A **default** constructor takes no parameters and sets standard starting values; if you write no constructor at all, C# quietly adds an empty one. A **parameterized** constructor takes values to start with. A **copy** constructor takes another object of the same class and copies its data. (Static and private constructors get their own topics next.)",
+      "analogy": "Ordering a pizza: the standard one (default), one with your own choices (parameterized), or \"the same as that table\" (copy).",
+      "code": [
+        "var a = new Pizza();                 // default",
+        "var b = new Pizza(\"Large\");          // parameterized",
+        "var c = new Pizza(b);                // copy",
+        "Console.WriteLine($\"{a.Size} {b.Size} {c.Size}\");",
+        "",
+        "class Pizza",
+        "{",
+        "    public string Size;",
+        "    public Pizza() { Size = \"Medium\"; }",
+        "    public Pizza(string size) { Size = size; }",
+        "    public Pizza(Pizza other) { Size = other.Size; }",
+        "}"
+      ],
+      "output": [
+        "Medium Large Large"
+      ],
+      "why": "Several constructors let people create objects in whatever way suits them, while every object still starts in a valid state."
+    },
+    {
+      "slug": "why-constructors",
+      "what": "Without a constructor, someone can create an object and forget to fill in important data, leaving it half-ready and causing bugs later. A constructor with parameters **forces** every object to be created with the data it needs, in one line. It also keeps the setup code in one place, instead of repeating it wherever objects are made.",
+      "analogy": "A bank won't open an account without your name and ID. The form makes sure no account exists with missing details.",
+      "code": [
+        "var ok = new Account(\"Ravi\");       // the owner can't be forgotten",
+        "Console.WriteLine(ok.Owner);",
+        "// var bad = new Account();         // error: Account needs an owner",
+        "",
+        "class Account",
+        "{",
+        "    public string Owner;",
+        "    public Account(string owner) { Owner = owner; }",
+        "}"
+      ],
+      "output": [
+        "Ravi"
+      ],
+      "why": "Objects that are complete from the start mean fewer \"missing value\" bugs, which are among the most common bugs of all."
+    },
+    {
+      "slug": "static-vs-non-static-constructors",
+      "what": "A normal (**non-static**) constructor runs every time you create an object, to set up **that** object. A **static** constructor runs only **once** for the whole class, just before the class is first used, to set up shared data. It has no parameters and no `public`, and you never call it yourself. (`static` means \"belongs to the class itself\"; it gets its own topic shortly.)",
+      "analogy": "A new restaurant sets up its kitchen once (static), but lays a fresh table for every customer (non-static).",
+      "code": [
+        "var a = new Shop();",
+        "var b = new Shop();",
+        "",
+        "class Shop",
+        "{",
+        "    static Shop() { Console.WriteLine(\"Static: once for the class\"); }",
+        "    public Shop() { Console.WriteLine(\"Normal: once per object\"); }",
+        "}"
+      ],
+      "output": [
+        "Static: once for the class",
+        "Normal: once per object",
+        "Normal: once per object"
+      ],
+      "why": "Use a static constructor for one-time setup shared by everyone, like loading settings or a price list, before the class is first used."
+    },
+    {
+      "slug": "private-constructors",
+      "what": "A **private** constructor can only be used from inside the class itself, so outside code can't create objects with `new`. It's used when a class must have exactly **one** object (a **singleton**), or when a class only holds shared helpers and should never be created at all.",
+      "analogy": "There's only one head office. You can't open another one; everyone goes to the existing one.",
+      "code": [
+        "var s1 = Settings.Instance;          // get the one and only object",
+        "var s2 = Settings.Instance;",
+        "Console.WriteLine(s1 == s2);         // True: they are the same object",
+        "// var s3 = new Settings();          // error: the constructor is private",
+        "",
+        "class Settings",
+        "{",
+        "    public static Settings Instance = new Settings();  // made inside",
+        "    private Settings() { }                             // no new outside",
+        "}"
+      ],
+      "output": [
+        "True"
+      ],
+      "why": "Some things must exist only once in an app, like its settings or a connection to a printer. A private constructor guarantees it."
+    },
+    {
+      "slug": "access-specifiers",
+      "what": "**Access specifiers** (also called access modifiers) decide who can use a class's members. `public`: anyone. `private`: only code inside the same class, and it's the default if you write nothing. `protected`: the class and the classes that inherit from it (Module 7). `internal`: any code in the same project.",
+      "analogy": "A house: the front garden is public, your diary is private, and the family room is for the family (protected).",
+      "code": [
+        "var p = new Phone();",
+        "Console.WriteLine(p.Unlock(1111));     // False: public method, wrong PIN",
+        "Console.WriteLine(p.Unlock(4321));     // True",
+        "// Console.WriteLine(p.pin);           // error: pin is private",
+        "",
+        "class Phone",
+        "{",
+        "    private int pin = 4321;                               // hidden",
+        "    public bool Unlock(int code) { return code == pin; }  // open to all",
+        "}"
+      ],
+      "output": [
+        "False",
+        "True"
+      ],
+      "why": "Keep data `private` and make public only what others need. Then no other code can break an object by changing its data directly."
+    },
+    {
+      "slug": "properties",
+      "what": "A **property** looks like a field from outside, but it controls access with a `get` part (read) and a `set` part (write). The short form `public string Name { get; set; }` (an **auto-property**) simply stores the value. The full form lets you add rules, like refusing a negative price. Leave out `set` to make a property read-only (set only in the constructor), or write `private set` so only the class can change it.",
+      "analogy": "A reception desk: you can't walk into the office, but you can ask the receptionist, who follows the rules about what's allowed.",
+      "code": [
+        "var item = new Product();",
+        "item.Price = 250;                        // set: accepted",
+        "item.Price = -5;                         // set: refused by the rule",
+        "Console.WriteLine(item.Price);           // get: 250",
+        "",
+        "class Product",
+        "{",
+        "    private decimal price;               // the real value, kept hidden",
+        "    public decimal Price",
+        "    {",
+        "        get { return price; }",
+        "        set { if (value >= 0) price = value; }   // value = the new value",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "250"
+      ],
+      "why": "Properties are how C# classes share their data safely. Professional code almost always uses properties instead of public fields."
+    },
+    {
+      "slug": "static-keyword",
+      "what": "A `static` member belongs to the **class itself**, not to any one object, so there's only one copy, shared by everyone. You use it through the class name, like `Math.Sqrt(9)` or `Visitor.Count`, without `new`. Normal members belong to each object separately.",
+      "analogy": "In a classroom, each student has their own notebook, but there's one clock on the wall that everyone shares. The clock is static.",
+      "code": [
+        "var a = new Visitor();",
+        "var b = new Visitor();",
+        "var c = new Visitor();",
+        "Console.WriteLine(Visitor.Count);    // 3: one counter, shared by all",
+        "",
+        "class Visitor",
+        "{",
+        "    public static int Count;         // shared by every visitor",
+        "    public Visitor() { Count++; }    // each new visitor adds 1",
+        "}"
+      ],
+      "output": [
+        "3"
+      ],
+      "why": "Use `static` for things that don't belong to one object: shared counters, app-wide settings, and helpers like `Math.Max`."
+    },
+    {
+      "slug": "static-vs-non-static-members",
+      "what": "**Non-static** (instance) members belong to each object: every object has its own copy, and you use them through an object, like `a.Colour`. **Static** members belong to the class: one shared copy, used through the class name, like `Car.Made`. A static method can't use instance members directly, because it isn't attached to any particular object.",
+      "analogy": "Each employee has their own name badge (instance), but the company name on the building is shared by all of them (static).",
+      "code": [
+        "var a = new Car(\"Red\");",
+        "var b = new Car(\"Blue\");",
+        "Console.WriteLine($\"{a.Colour} {b.Colour}\");   // each car's own colour",
+        "Console.WriteLine(Car.Made);                   // 2: one shared count",
+        "",
+        "class Car",
+        "{",
+        "    public string Colour { get; }                  // instance",
+        "    public static int Made { get; private set; }   // static",
+        "    public Car(string colour) { Colour = colour; Made++; }",
+        "}"
+      ],
+      "output": [
+        "Red Blue",
+        "2"
+      ],
+      "why": "Put data that's different for each object in instance members, and data that's the same for everyone in static ones."
+    },
+    {
+      "slug": "static-class",
+      "what": "A **static class** can only contain static members and can never be turned into an object with `new`. It's a toolbox of helper methods that don't need any object's data. `Math` and `Console` are static classes you've used since day one.",
+      "analogy": "A calculator app: you don't build a calculator first, you just press its buttons.",
+      "code": [
+        "Console.WriteLine(Converter.ToFahrenheit(30));   // 86: no object needed",
+        "Console.WriteLine(Converter.ToCelsius(212));     // 100",
+        "// var c = new Converter();                      // error: static class",
+        "",
+        "static class Converter",
+        "{",
+        "    public static double ToFahrenheit(double c) { return c * 9 / 5 + 32; }",
+        "    public static double ToCelsius(double f) { return (f - 32) * 5 / 9; }",
+        "}"
+      ],
+      "output": [
+        "86",
+        "100"
+      ],
+      "why": "Static classes hold handy helpers used all over an app, like formatting money or converting units."
+    },
+    {
+      "slug": "const-and-readonly",
+      "what": "Both stop a value from changing. A `const` is fixed when you write the code, is the same for everyone, and must be a simple value like a number or text. A `readonly` field can be set when it's declared or in the constructor, and is then locked, so different objects can have different readonly values.",
+      "analogy": "`const` is like the number of days in a week: decided forever. `readonly` is like your date of birth: set when you're born, then never changed.",
+      "code": [
+        "var p = new Person(2001);",
+        "Console.WriteLine($\"Born {p.BirthYear}, adult at {Person.AdultAge}\");",
+        "// p.BirthYear = 2005;              // error: readonly can't change now",
+        "",
+        "class Person",
+        "{",
+        "    public const int AdultAge = 18;      // const: fixed for everyone",
+        "    public readonly int BirthYear;       // readonly: set once per object",
+        "    public Person(int year) { BirthYear = year; }   // ...here",
+        "}"
+      ],
+      "output": [
+        "Born 2001, adult at 18"
+      ],
+      "codeNote": "A `const` is automatically shared by the whole class, so you use it through the class name: `Person.AdultAge`.",
+      "why": "Locking values that shouldn't change prevents accidental bugs, and tells other developers \"this never changes\"."
+    }
+  ],
+  "practice": {
+    "title": "Build a bank account class",
+    "task": "Create a `BankAccount` class. Each account has an owner and a balance. You can deposit and withdraw money, but the balance can never go below zero, and no code outside the class can set the balance directly. Also count how many accounts have been opened.",
+    "steps": [
+      "Write a class `BankAccount` with a get-only `Owner` property and a `Balance` property with `private set`.",
+      "Add a constructor that takes the owner's name, and a `static` counter that goes up by 1 each time an account is opened.",
+      "Add `Deposit(decimal amount)` and `Withdraw(decimal amount)` methods. `Withdraw` should refuse, with a message, if there isn't enough money.",
+      "In your main code, open two accounts, try some deposits and withdrawals, then print each balance and the number of accounts opened."
+    ],
+    "expected": [
+      "Ravi: not enough money for 500",
+      "Asha: 700",
+      "Ravi: 200",
+      "Accounts opened: 2"
+    ],
+    "hint": "`private set` means anyone can read `Balance`, but only code inside `BankAccount` can change it. In `Withdraw`, compare `amount` with `Balance` before taking any money out.",
+    "solution": [
+      "// Bank accounts",
+      "var asha = new BankAccount(\"Asha\");",
+      "var ravi = new BankAccount(\"Ravi\");",
+      "asha.Deposit(1000);",
+      "asha.Withdraw(300);",
+      "ravi.Deposit(200);",
+      "ravi.Withdraw(500);                       // not enough money: refused",
+      "Console.WriteLine($\"{asha.Owner}: {asha.Balance}\");",
+      "Console.WriteLine($\"{ravi.Owner}: {ravi.Balance}\");",
+      "Console.WriteLine($\"Accounts opened: {BankAccount.Opened}\");",
+      "",
+      "class BankAccount",
+      "{",
+      "    public static int Opened { get; private set; }  // shared counter",
+      "    public string Owner { get; }                     // set once",
+      "    public decimal Balance { get; private set; }     // class-only changes",
+      "",
+      "    public BankAccount(string owner)",
+      "    {",
+      "        Owner = owner;",
+      "        Opened++;",
+      "    }",
+      "",
+      "    public void Deposit(decimal amount)",
+      "    {",
+      "        if (amount > 0) Balance += amount;",
+      "    }",
+      "",
+      "    public void Withdraw(decimal amount)",
+      "    {",
+      "        if (amount > Balance)",
+      "            Console.WriteLine($\"{Owner}: not enough money for {amount}\");",
+      "        else",
+      "            Balance -= amount;",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "Ravi: not enough money for 500",
+      "Asha: 700",
+      "Ravi: 200",
+      "Accounts opened: 2"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between a class and an object?",
+      "a": "A class is the blueprint that describes data and behaviour. An object is one real thing created from that blueprint with `new`. One class can have many objects, each with its own data.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between `const` and `readonly`?",
+      "a": "A `const` is fixed when the code is written, is the same for everyone, and can only be a simple value. A `readonly` field can be set when it's declared or in the constructor, so each object can have its own value; after that it can't change.",
+      "interview": true
+    },
+    {
+      "q": "When does a static constructor run, compared with a normal constructor?",
+      "a": "A static constructor runs once only, automatically, just before the class is used for the first time. A normal constructor runs every time an object is created with `new`.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What's the difference between a class and an object?",
+      "options": [
+        "A class is the blueprint; an object is one real thing built from it",
+        "They are the same thing",
+        "An object is the blueprint; a class is built from it",
+        "A class holds numbers and an object holds text"
+      ],
+      "answer": 0,
+      "why": "One `Car` class (the blueprint) can create many car objects, each with its own colour and mileage.",
+      "topic": "classes-and-objects"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "var a = new Counter();",
+        "var b = a;",
+        "b.Count = 5;",
+        "Console.WriteLine(a.Count);",
+        "",
+        "class Counter",
+        "{",
+        "    public int Count { get; set; }",
+        "}"
+      ],
+      "options": [
+        "5",
+        "0",
+        "Nothing",
+        "1"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`var b = a;` copies the reference, not the object. Both variables point to the same `Counter`, so a change made through `b` shows up through `a`.",
+      "topic": "reference-vs-instance"
+    },
+    {
+      "q": "What does a constructor do?",
+      "options": [
+        "It runs automatically when an object is created, to give it a correct starting state",
+        "It deletes the object when you're finished with it",
+        "It's a method you must remember to call yourself after `new`",
+        "It copies one object into another"
+      ],
+      "answer": 0,
+      "why": "`new` calls the constructor for you. It's the place to make sure every new object starts valid, like a bank account that always has an owner.",
+      "topic": "constructors"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "new Visitor();",
+        "new Visitor();",
+        "new Visitor();",
+        "Console.WriteLine(Visitor.Total);",
+        "",
+        "class Visitor",
+        "{",
+        "    public static int Total;",
+        "    public Visitor() { Total++; }",
+        "}"
+      ],
+      "options": [
+        "3",
+        "1",
+        "0",
+        "Nothing"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`static` means one shared value for the whole class, not one per object. Each of the 3 constructor calls adds 1 to the same `Total`.",
+      "topic": "static-keyword"
+    },
+    {
+      "q": "What's the difference between `const` and `readonly`?",
+      "options": [
+        "A `const` is fixed when you write the code; a `readonly` field can be set once, in the constructor, while the program runs",
+        "A `readonly` field is fixed when you write the code; a `const` can be set in the constructor",
+        "They are exactly the same",
+        "`const` only works with text"
+      ],
+      "answer": 0,
+      "why": "Use `const` for values known in advance, like the number of days in a week. Use `readonly` for values that are only known when the object is created, like an account number.",
+      "topic": "const-and-readonly"
+    },
+    {
+      "q": "Why write `public int Age { get; private set; }` instead of a public field?",
+      "options": [
+        "Other code can read `Age`, but only the class itself can change it, so the class stays in control",
+        "It makes the program run faster",
+        "A property can hold bigger numbers than a field",
+        "Fields aren't allowed in classes"
+      ],
+      "answer": 0,
+      "why": "A property is a controlled doorway to the data. Here anyone can look, but only the class can change the value, so no other code can set a wrong age.",
+      "topic": "properties"
+    }
+  ]
+}

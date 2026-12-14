@@ -1,0 +1,331 @@
+{
+  "goals": [
+    "By the end you can query and save asynchronously with ToListAsync and SaveChangesAsync",
+    "By the end you can add, change and delete many rows efficiently, including with ExecuteUpdate and ExecuteDelete",
+    "By the end you can judge third-party bulk libraries, and measure the speed of each approach"
+  ],
+  "topics": [
+    {
+      "slug": "async-operations",
+      "what": "Every query and save has an **async** version: `ToListAsync`, `FirstOrDefaultAsync`, `CountAsync`, `SaveChangesAsync` and more. With `await`, the thread is free to do other work while the database answers (as in Module 17 of the C# course). Web apps use async everywhere, so one server can handle many users at once.",
+      "analogy": "Ordering at a food court with a buzzer: you don't stand at the counter waiting, you sit down and the buzzer calls you when it's ready.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;            // the Async methods",
+        "",
+        "await using var db = ShopContext.Fresh();",
+        "",
+        "var pending = await db.Orders",
+        "    .Where(o => o.Status == \"Pending\")",
+        "    .ToListAsync();                            // waits without blocking",
+        "Console.WriteLine($\"Pending orders: {pending.Count}\");",
+        "",
+        "foreach (var o in pending) o.Status = \"Shipped\";",
+        "int saved = await db.SaveChangesAsync();",
+        "Console.WriteLine($\"Saved: {saved}\");",
+        "int shipped = await db.Orders.CountAsync(o => o.Status == \"Shipped\");",
+        "Console.WriteLine($\"Shipped now: {shipped}\");"
+      ],
+      "output": [
+        "Pending orders: 2",
+        "Saved: 2",
+        "Shipped now: 4"
+      ],
+      "codeNote": "`await using` disposes the context asynchronously (C# Module 22). A DbContext can do only one thing at a time: never start two queries on the same context together with `Task.WhenAll`. Use one context per task instead.",
+      "why": "ASP.NET Core apps use async EF Core calls in almost every request, so a busy website doesn't run out of threads."
+    },
+    {
+      "slug": "bulk-operations",
+      "what": "`AddRange` and `RemoveRange` add or remove many objects in one call. The big win comes from calling `SaveChanges()` **once**: all the changes go in one transaction, and on SQL Server EF Core also packs many rows into each command (**batching**). Calling `SaveChanges()` after every single row is the slow way.",
+      "analogy": "Posting 50 letters in one trip to the post box, not one trip per letter.",
+      "code": [
+        "await using var db = ShopContext.Fresh();",
+        "",
+        "var newItems = Enumerable.Range(1, 3)",
+        "    .Select(i => new Product { Name = $\"Sticker pack {i}\", Price = 20m })",
+        "    .ToList();",
+        "db.Products.AddRange(newItems);                // plan 3 inserts",
+        "",
+        "var unsold = db.Products.Where(p => p.Name.StartsWith(\"Pencil\")).ToList();",
+        "db.Products.RemoveRange(unsold);               // plan the deletes",
+        "",
+        "Console.WriteLine($\"Rows saved: {await db.SaveChangesAsync()}\");  // once",
+        "Console.WriteLine($\"Products now: {db.Products.Count()}\");"
+      ],
+      "output": [
+        "Rows saved: 4",
+        "Products now: 12"
+      ],
+      "codeNote": "One `SaveChanges()` runs everything in one transaction, so it all works or nothing does. In our test, saving 500 rows with one call took about 0.1 seconds, while saving 200 rows one call at a time took 0.65 seconds: more than 10 times slower per row.",
+      "why": "Imports, sync jobs and \"apply to all\" buttons change many rows, and saving once is the first and easiest speed-up."
+    },
+    {
+      "slug": "execute-update-delete",
+      "what": "`ExecuteUpdate` and `ExecuteDelete` (EF Core 7 and newer) change or delete rows with **one SQL statement**, without loading them first. They run straight away, not at `SaveChanges()`, and the change tracker doesn't notice them, so objects you already loaded keep their old values.",
+      "analogy": "The school principal announces \"everyone in class 5 moves to room 12\" over the speaker, instead of walking to tell each student.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "await using var db = ShopContext.Fresh(showSql: true);",
+        "int restocked = await db.Products",
+        "    .Where(p => p.Stock < 25)                         // which rows",
+        "    .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock,",
+        "                                           p => p.Stock + 50));",
+        "Console.WriteLine($\"Restocked: {restocked}\");",
+        "",
+        "db.ShowSql = false;",
+        "int removed = await db.OrderItems",
+        "    .Where(i => i.Order.Status == \"Cancelled\")",
+        "    .ExecuteDeleteAsync();                            // one DELETE",
+        "Console.WriteLine($\"Removed items: {removed}\");"
+      ],
+      "output": [
+        "UPDATE \"Products\" AS \"p\"",
+        "SET \"Stock\" = \"p\".\"Stock\" + 50",
+        "WHERE \"p\".\"Stock\" < 25",
+        "",
+        "Restocked: 3",
+        "Removed items: 1"
+      ],
+      "codeNote": "Three products had fewer than 25 in stock, and one SQL `UPDATE` changed all of them. Old guides show third-party libraries for this; since EF Core 7 it is built in.",
+      "why": "\"Archive all orders older than a year\" or \"raise every price in a category\" become one fast statement instead of loading thousands of rows."
+    },
+    {
+      "slug": "z-ef-extensions",
+      "what": "**Entity Framework Extensions** (by ZZZ Projects) is a paid library that adds very fast bulk methods: `BulkInsert`, `BulkUpdate`, `BulkDelete`, `BulkMerge` (insert or update) and `BulkSaveChanges`. It uses the database's own bulk-loading features, so it can save hundreds of thousands of rows quickly. It needs a paid licence for real use.",
+      "analogy": "Hiring a removals lorry instead of moving house with your car: much faster for a big move, but you pay for it.",
+      "lang": "csharp",
+      "fragment": true,
+      "code": [
+        "// After:  dotnet add package Z.EntityFramework.Extensions.EFCore@10.106.0",
+        "// (a paid library: check its licence before you use it at work)",
+        "",
+        "var products = LoadProductsFromFile();     // say, 100,000 products",
+        "",
+        "db.BulkInsert(products);                   // insert them all, fast",
+        "db.BulkUpdate(products);                   // update them all",
+        "db.BulkMerge(products);                    // insert new, update old",
+        "db.BulkDelete(products);                   // delete them all",
+        "db.BulkSaveChanges();                      // a faster SaveChanges"
+      ],
+      "codeNote": "This course doesn't run this example, because the library needs a licence. For most apps, one `SaveChanges()`, `ExecuteUpdate` and `ExecuteDelete` are fast enough. Reach for a bulk library only when you have measured that you need it.",
+      "why": "Data imports and nightly sync jobs that move huge amounts of rows are where bulk libraries pay for themselves."
+    },
+    {
+      "slug": "efcore-bulkextensions",
+      "what": "**EFCore.BulkExtensions** is another popular bulk library, with methods such as `BulkInsert`, `BulkInsertOrUpdate`, `BulkUpdate`, `BulkDelete` and `BulkRead`. Each database has its own package, like `EFCore.BulkExtensions.SqlServer`. It is free for personal use and small companies, but bigger companies need a paid licence.",
+      "analogy": "A second removals company with a different price list: compare the terms before you book.",
+      "lang": "csharp",
+      "fragment": true,
+      "code": [
+        "// After:  dotnet add package EFCore.BulkExtensions.SqlServer@10.0.2",
+        "// (free only for some users: read its licence first)",
+        "using EFCore.BulkExtensions;",
+        "",
+        "await db.BulkInsertAsync(newProducts);          // fast insert",
+        "await db.BulkInsertOrUpdateAsync(products);     // \"upsert\"",
+        "await db.BulkDeleteAsync(oldProducts);          // fast delete"
+      ],
+      "codeNote": "Bulk methods skip parts of EF Core: the change tracker doesn't know about the rows, and some features (like generated keys) need extra settings. Test carefully, and check the licence terms on the library's page.",
+      "why": "You will meet these libraries in existing projects. Knowing what they do, what they cost and when you don't need them is part of the job."
+    },
+    {
+      "slug": "bulk-benchmark",
+      "what": "Never guess which approach is faster: **measure** it. A `Stopwatch` (from `System.Diagnostics`) times each approach on the same data. Measure several times, with realistic amounts of data, because the first run is always slower while .NET and the database warm up.",
+      "analogy": "Timing two routes to work with your phone for a week, instead of arguing about which one feels quicker.",
+      "code": [
+        "using System.Diagnostics;",
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "await using var db = ShopContext.Fresh();",
+        "var clock = Stopwatch.StartNew();",
+        "for (int i = 1; i <= 200; i++)                       // one by one",
+        "{",
+        "    db.Products.Add(new Product { Name = $\"A{i}\", Price = 10m });",
+        "    await db.SaveChangesAsync();",
+        "}",
+        "Console.WriteLine($\"200 saves one by one: {clock.ElapsedMilliseconds} ms\");",
+        "",
+        "clock.Restart();                                     // all at once",
+        "db.Products.AddRange(Enumerable.Range(1, 200)",
+        "    .Select(i => new Product { Name = $\"B{i}\", Price = 10m }));",
+        "await db.SaveChangesAsync();",
+        "Console.WriteLine($\"200 rows, one save:   {clock.ElapsedMilliseconds} ms\");",
+        "",
+        "clock.Restart();                                     // one UPDATE",
+        "await db.Products.ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, 5));",
+        "Console.WriteLine($\"Update all rows:      {clock.ElapsedMilliseconds} ms\");"
+      ],
+      "codeNote": "The times are different on every computer and every run, so this example has no recorded output. Press **Run** (with the course server running) or run it yourself, then try changing 200 to 1000.",
+      "why": "Speed problems are solved with numbers, not opinions. A quick benchmark shows whether a change really helps."
+    }
+  ],
+  "practice": {
+    "title": "End-of-season sale",
+    "task": "Run the shop's end-of-season jobs asynchronously. Mark every pending order as shipped with one `ExecuteUpdate`, cut 50 from the price of every product that costs over 400 with another, and add three new gift-card products with `AddRange` and one save. Print what each step changed.",
+    "steps": [
+      "Start with `await using var db = ShopContext.Fresh();`.",
+      "Use `ExecuteUpdateAsync` to set `Status` to \"Shipped\" for pending orders, and print how many rows changed.",
+      "Use `ExecuteUpdateAsync` to set `Price` to `p.Price - 50` for products over 400, and print how many rows changed.",
+      "Add \"Gift Card 100\", \"Gift Card 250\" and \"Gift Card 1000\" (prices 100, 250 and 1000) with `AddRange`, save once with `SaveChangesAsync`, and print what it returns.",
+      "Finally, print the three dearest products (name and price) with `ToListAsync`."
+    ],
+    "starter": [
+      "// End-of-season sale",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "await using var db = ShopContext.Fresh();",
+      "",
+      "// 1. Ship the pending orders (ExecuteUpdateAsync)",
+      "// 2. Take 50 off everything over 400 (ExecuteUpdateAsync)",
+      "// 3. Add three gift cards with AddRange and save once",
+      "// 4. Print the three dearest products"
+    ],
+    "expected": [
+      "Orders shipped: 2",
+      "Prices cut: 4",
+      "Gift cards added: 3",
+      "Headphones: 1449",
+      "Gift Card 1000: 1000",
+      "Wireless Mouse: 600"
+    ],
+    "hint": "`SetProperty` takes the property and its new value; the new value can use the row itself: `s => s.SetProperty(p => p.Price, p => p.Price - 50)`. The cut runs before the gift cards are added, so the new 1000 card keeps its full price.",
+    "solution": [
+      "// End-of-season sale",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "await using var db = ShopContext.Fresh();",
+      "",
+      "int shipped = await db.Orders",
+      "    .Where(o => o.Status == \"Pending\")",
+      "    .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, \"Shipped\"));",
+      "Console.WriteLine($\"Orders shipped: {shipped}\");",
+      "",
+      "int cut = await db.Products",
+      "    .Where(p => p.Price > 400)",
+      "    .ExecuteUpdateAsync(s => s.SetProperty(p => p.Price,",
+      "                                           p => p.Price - 50));",
+      "Console.WriteLine($\"Prices cut: {cut}\");",
+      "",
+      "db.Products.AddRange(",
+      "    new Product { Name = \"Gift Card 100\", Price = 100m, Stock = 50 },",
+      "    new Product { Name = \"Gift Card 250\", Price = 250m, Stock = 50 },",
+      "    new Product { Name = \"Gift Card 1000\", Price = 1000m, Stock = 50 });",
+      "Console.WriteLine($\"Gift cards added: {await db.SaveChangesAsync()}\");",
+      "",
+      "var top = await db.Products",
+      "    .OrderByDescending(p => p.Price)",
+      "    .Take(3)",
+      "    .ToListAsync();",
+      "foreach (var p in top)",
+      "    Console.WriteLine($\"{p.Name}: {p.Price}\");"
+    ],
+    "output": [
+      "Orders shipped: 2",
+      "Prices cut: 4",
+      "Gift cards added: 3",
+      "Headphones: 1449",
+      "Gift Card 1000: 1000",
+      "Wireless Mouse: 600"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "Why do web apps use `ToListAsync` and `SaveChangesAsync` instead of the normal versions?",
+      "a": "While the database works, `await` frees the thread to serve other requests. A web server has a limited number of threads, so async calls let it serve many more users at the same time. The data is the same; only the waiting is different.",
+      "interview": true
+    },
+    {
+      "q": "How are `ExecuteUpdate` and `ExecuteDelete` different from changing objects and calling `SaveChanges()`?",
+      "a": "They send one SQL `UPDATE` or `DELETE` straight away, without loading the rows and without the change tracker. That is much faster for many rows. But objects you already loaded aren't updated, and they don't take part in `SaveChanges()`, so they aren't in its transaction unless you start one yourself.",
+      "interview": true
+    },
+    {
+      "q": "Why is calling `SaveChanges()` inside a loop slow?",
+      "a": "Each call is a separate round trip to the database with its own transaction. Adding all the rows first and calling `SaveChanges()` once puts everything in one transaction, and on SQL Server EF Core also batches many rows into each command.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does `await db.Products.ToListAsync()` do differently from `db.Products.ToList()`?",
+      "options": [
+        "It frees the thread while the database works, then continues when the rows arrive",
+        "It returns different rows",
+        "It runs the query on several threads at once",
+        "It skips the database and uses a cache"
+      ],
+      "answer": 0,
+      "why": "The result is the same list. Async only changes how the program waits.",
+      "topic": "async-operations"
+    },
+    {
+      "q": "Why must you never run two queries on the same DbContext at the same time with `Task.WhenAll`?",
+      "options": [
+        "A DbContext is not thread-safe: it can do only one operation at a time",
+        "It makes the queries return the same rows",
+        "Task.WhenAll doesn't work with EF Core at all",
+        "It is allowed, and is the fastest way"
+      ],
+      "answer": 0,
+      "why": "EF Core throws an error when a second operation starts before the first finishes. Use a separate context for each parallel task.",
+      "topic": "async-operations"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "int n = db.Products.Where(p => p.CategoryId == 1)",
+        "    .ExecuteUpdate(s => s.SetProperty(p => p.Stock, 0));",
+        "Console.WriteLine(n);"
+      ],
+      "options": [
+        "3",
+        "0",
+        "10",
+        "1"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`ExecuteUpdate` returns the number of rows it changed: the three Stationery products.",
+      "topic": "execute-update-delete"
+    },
+    {
+      "q": "You loaded the Notebook, then ran `ExecuteUpdate` to set every stock to 0. What does your loaded Notebook object show?",
+      "options": [
+        "Its old stock: the change tracker doesn't see ExecuteUpdate",
+        "Stock 0, updated automatically",
+        "An error is thrown",
+        "Null"
+      ],
+      "answer": 0,
+      "why": "`ExecuteUpdate` changes the database directly. Objects already in memory keep their values until you load them again.",
+      "topic": "execute-update-delete"
+    },
+    {
+      "q": "What is the main reason to use a library like Entity Framework Extensions?",
+      "options": [
+        "Very fast bulk insert, update and merge of huge numbers of rows",
+        "To write LINQ queries",
+        "To create migrations",
+        "Because SaveChanges doesn't work without it"
+      ],
+      "answer": 0,
+      "why": "Bulk libraries use the database's own bulk-loading features. For ordinary amounts of data, EF Core's built-in methods are enough.",
+      "topic": "z-ef-extensions"
+    },
+    {
+      "q": "What is the right way to decide between two ways of saving data?",
+      "options": [
+        "Measure both with a Stopwatch, on realistic data, several times",
+        "Pick the one with fewer lines of code",
+        "Always use a bulk library",
+        "Ask which one is newer"
+      ],
+      "answer": 0,
+      "why": "Speed depends on the data, the database and the computer, so only a measurement tells you the truth.",
+      "topic": "bulk-benchmark"
+    }
+  ]
+}

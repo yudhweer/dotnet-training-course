@@ -1,0 +1,340 @@
+{
+  "goals": [
+    "By the end you can save text to a file and read it back, all at once or line by line.",
+    "By the end you can choose between the `File` class, streams, readers and writers, and binary files for a job.",
+    "By the end you can inspect, rename and organise files and folders with `FileInfo` and `DirectoryInfo`."
+  ],
+  "topics": [
+    {
+      "slug": "file-handling-overview",
+      "what": "Variables disappear when a program ends; **files** keep data for next time. The tools live in `System.IO` (new projects include it automatically). The `File` class does quick jobs in one line. **Streams** move data piece by piece, and **readers** and **writers** sit on top of streams to make text or numbers easy. `FileInfo` and `DirectoryInfo` describe files and folders.",
+      "analogy": "A notebook remembers what you wrote after you close it. Your memory of a phone number you just heard doesn't.",
+      "code": [
+        "File.WriteAllText(\"hello.txt\", \"Saved for next time!\");  // write",
+        "string text = File.ReadAllText(\"hello.txt\");              // read back",
+        "Console.WriteLine(text);",
+        "Console.WriteLine(File.Exists(\"hello.txt\"));               // True"
+      ],
+      "output": [
+        "Saved for next time!",
+        "True"
+      ],
+      "codeNote": "A plain file name like `hello.txt` means \"in the current folder\". With `dotnet run`, that's your project folder, so look there to see the file.",
+      "why": "Saving settings, logs, reports and exports to files is something almost every real program does."
+    },
+    {
+      "slug": "filestream",
+      "what": "A `FileStream` opens a file and moves raw **bytes** in or out (a byte is a small number from 0 to 255, the basic unit every file is made of). `FileMode` says how to open it: `Create` makes a new file (replacing an old one), `Open` opens an existing one, and `Append` adds to the end. Always wrap a stream in `using`, so the file is closed.",
+      "analogy": "A water pipe into a tank: water flows through a bit at a time, and you must turn the tap off when you finish.",
+      "code": [
+        "using (var fs = new FileStream(\"data.bin\", FileMode.Create))",
+        "{",
+        "    byte[] bytes = [72, 105, 33];          // the codes for H, i and !",
+        "    fs.Write(bytes, 0, bytes.Length);       // write all 3 bytes",
+        "}",
+        "using (var fs = new FileStream(\"data.bin\", FileMode.Open))",
+        "{",
+        "    for (int i = 0; i < fs.Length; i++)",
+        "        Console.Write((char)fs.ReadByte());   // byte -> character",
+        "}",
+        "Console.WriteLine();"
+      ],
+      "output": [
+        "Hi!"
+      ],
+      "why": "Every reader, writer and `File` method uses a stream underneath. You'll work with streams directly for uploads, downloads and images."
+    },
+    {
+      "slug": "streamreader-and-streamwriter",
+      "what": "`StreamWriter` writes **text** to a file with the familiar `Write` and `WriteLine`. `StreamReader` reads text back, one line at a time with `ReadLine`, or everything at once with `ReadToEnd`. `EndOfStream` becomes `true` when there's nothing left to read.",
+      "analogy": "A diary: you write one line per day, and later read it back day by day.",
+      "code": [
+        "using (var writer = new StreamWriter(\"todo.txt\"))",
+        "{",
+        "    writer.WriteLine(\"Buy milk\");",
+        "    writer.WriteLine(\"Call Ravi\");",
+        "}",
+        "using (var reader = new StreamReader(\"todo.txt\"))",
+        "{",
+        "    while (!reader.EndOfStream)             // until there's nothing left",
+        "        Console.WriteLine($\"- {reader.ReadLine()}\");",
+        "}"
+      ],
+      "output": [
+        "- Buy milk",
+        "- Call Ravi"
+      ],
+      "why": "Reading line by line lets you handle huge files, like logs with millions of lines, without loading everything into memory."
+    },
+    {
+      "slug": "file-class",
+      "what": "The static `File` class does common jobs in a single line: it opens the file, does the work and closes it for you. `WriteAllText` and `WriteAllLines` write, `AppendAllText` adds to the end, `ReadAllText` and `ReadAllLines` read, and `Exists`, `Copy` and `Delete` manage files.",
+      "analogy": "A ready meal: everything's done in one step, compared with cooking from raw ingredients (streams).",
+      "code": [
+        "File.WriteAllLines(\"names.txt\", [\"Asha\", \"Ravi\"]);   // whole array",
+        "File.AppendAllText(\"names.txt\", \"Meena\\n\");          // add to the end",
+        "string[] names = File.ReadAllLines(\"names.txt\");       // every line",
+        "Console.WriteLine($\"{names.Length} names, last: {names[2]}\");",
+        "File.Copy(\"names.txt\", \"backup.txt\", true);   // true: replace old copy",
+        "File.Delete(\"names.txt\");",
+        "Console.WriteLine(File.Exists(\"names.txt\"));    // False",
+        "Console.WriteLine(File.Exists(\"backup.txt\"));   // True"
+      ],
+      "output": [
+        "3 names, last: Meena",
+        "False",
+        "True"
+      ],
+      "why": "For small and medium files, the `File` class is the simplest, safest choice. Use streams when files are huge or arrive bit by bit."
+    },
+    {
+      "slug": "textwriter-and-textreader",
+      "what": "`TextWriter` and `TextReader` are the abstract base classes behind all the text writers and readers. `StreamWriter`, `StringWriter` and even `Console.Out` (the screen) are all `TextWriter`s. So a method that accepts a `TextWriter` can write to the screen, a file or memory, without changing a single line.",
+      "analogy": "A pen doesn't care whether it writes on paper, a card or a whiteboard: anything you can write on will do.",
+      "code": [
+        "WriteReceipt(Console.Out);                     // writer 1: the screen",
+        "using (var file = new StreamWriter(\"receipt.txt\"))",
+        "    WriteReceipt(file);                        // writer 2: a file",
+        "using (TextReader reader = new StreamReader(\"receipt.txt\"))",
+        "    Console.WriteLine($\"File starts: {reader.ReadLine()}\");",
+        "",
+        "void WriteReceipt(TextWriter output)           // works with ANY writer",
+        "{",
+        "    output.WriteLine(\"Pen x2 = 40\");",
+        "    output.WriteLine(\"Total = 40\");",
+        "}"
+      ],
+      "output": [
+        "Pen x2 = 40",
+        "Total = 40",
+        "File starts: Pen x2 = 40"
+      ],
+      "why": "Writing methods against `TextWriter` instead of one particular writer is abstraction (Module 7) at work: flexible and easy to test."
+    },
+    {
+      "slug": "binarywriter-and-binaryreader",
+      "what": "`BinaryWriter` saves values like `int`, `bool`, `double` and `string` in their compact computer form, not as readable text. `BinaryReader` reads them back with methods like `ReadInt32` and `ReadBoolean`. You must read the values in **exactly** the order you wrote them.",
+      "analogy": "Packing a suitcase in layers: you unpack in the same order, or you'll be looking for socks among the shoes.",
+      "code": [
+        "using (var w = new BinaryWriter(File.Create(\"save.dat\")))",
+        "{",
+        "    w.Write(\"Asha\");     // player name",
+        "    w.Write(12);         // level",
+        "    w.Write(true);       // has the key?",
+        "}",
+        "using (var r = new BinaryReader(File.OpenRead(\"save.dat\")))",
+        "{",
+        "    string name = r.ReadString();       // same order as written",
+        "    int level = r.ReadInt32();",
+        "    bool hasKey = r.ReadBoolean();",
+        "    Console.WriteLine($\"{name}, level {level}, key: {hasKey}\");",
+        "}"
+      ],
+      "output": [
+        "Asha, level 12, key: True"
+      ],
+      "why": "Game saves, images and custom data formats use binary files: they're smaller and faster than text."
+    },
+    {
+      "slug": "stringwriter-and-stringreader",
+      "what": "`StringWriter` and `StringReader` work just like the stream versions, but with text in **memory** instead of a file. `StringWriter` collects everything you write, and `ToString()` gives it back as one string. `StringReader` reads a string line by line, as if it were a file.",
+      "analogy": "Writing a draft on scrap paper before copying it into the real notebook.",
+      "code": [
+        "var sw = new StringWriter();",
+        "sw.WriteLine(\"Line one\");",
+        "sw.WriteLine(\"Line two\");",
+        "string text = sw.ToString();          // everything written, as one text",
+        "var sr = new StringReader(text);",
+        "Console.WriteLine(sr.ReadLine());     // Line one",
+        "Console.WriteLine(sr.ReadLine());     // Line two"
+      ],
+      "output": [
+        "Line one",
+        "Line two"
+      ],
+      "why": "Building text in memory before saving or sending it, and testing methods that take a `TextWriter`, both use these."
+    },
+    {
+      "slug": "fileinfo",
+      "what": "A `FileInfo` object describes **one** file: its `Name`, `Extension`, size (`Length`, in bytes), and whether it `Exists`. It can also act on that file: `CopyTo`, `MoveTo` (which also renames) and `Delete`. Compared with the static `File` class, it's handy when you do several things with the same file.",
+      "analogy": "The label on a parcel: it tells you the name, size and type, and you can redirect the parcel too.",
+      "code": [
+        "File.WriteAllText(\"photo.jpg\", \"12345\");     // a pretend 5-byte photo",
+        "var info = new FileInfo(\"photo.jpg\");",
+        "Console.WriteLine(info.Name);                 // photo.jpg",
+        "Console.WriteLine(info.Extension);            // .jpg",
+        "Console.WriteLine($\"{info.Length} bytes\");    // 5 bytes",
+        "info.MoveTo(\"holiday.jpg\", true);            // rename (true: replace)",
+        "Console.WriteLine(info.Name);                 // holiday.jpg"
+      ],
+      "output": [
+        "photo.jpg",
+        ".jpg",
+        "5 bytes",
+        "holiday.jpg"
+      ],
+      "why": "Checking a file's size and type before accepting an upload, or renaming files in bulk, are typical `FileInfo` jobs."
+    },
+    {
+      "slug": "directoryinfo",
+      "what": "A `DirectoryInfo` object describes a **folder** (directory). `Create()` makes it (and does nothing if it already exists), `GetFiles()` lists the files inside, optionally matching a pattern like `\"*.txt\"`, and `GetDirectories()` lists the folders inside it.",
+      "analogy": "A filing cabinet drawer: you can label it, open it, and see every folder inside.",
+      "code": [
+        "var folder = new DirectoryInfo(\"reports\");",
+        "folder.Create();                             // safe if it already exists",
+        "File.WriteAllText(\"reports/jan.txt\", \"Jan sales\");",
+        "File.WriteAllText(\"reports/feb.txt\", \"Feb sales\");",
+        "foreach (FileInfo f in folder.GetFiles(\"*.txt\").OrderBy(x => x.Name))",
+        "    Console.WriteLine($\"{folder.Name}/{f.Name}\");"
+      ],
+      "output": [
+        "reports/feb.txt",
+        "reports/jan.txt"
+      ],
+      "codeNote": "`/` between folder and file names works on Windows, Mac and Linux. `OrderBy` (LINQ, Module 13) makes the order the same everywhere.",
+      "why": "Apps organise their data into folders: one per month for reports, one per user for uploads, and so on."
+    }
+  ],
+  "practice": {
+    "title": "Expense log",
+    "task": "Keep a simple expense log in a CSV file (a text file where values are separated by commas). Write a heading and three expenses, append one more later, then read the file back, print each expense and the total, and finally say how many lines the file has.",
+    "steps": [
+      "Use a `StreamWriter` to create `expenses.csv` with the heading `Item,Amount` and three lines like `Tea,20`.",
+      "Use `File.AppendAllText` to add `Book,299` to the end.",
+      "Use a `StreamReader` to read the file: skip the heading, `Split(',')` each line, print the item and amount, and add up the total with `decimal.Parse`.",
+      "Use `File.ReadAllLines` to count the lines, and `FileInfo` for the file's name."
+    ],
+    "expected": [
+      "Tea: 20",
+      "Bus ticket: 45",
+      "Lunch: 150",
+      "Book: 299",
+      "Total spent: 514",
+      "expenses.csv has 5 lines"
+    ],
+    "hint": "Call `reader.ReadLine()` once before the loop to skip the heading. `\"Tea,20\".Split(',')` gives `[\"Tea\", \"20\"]`.",
+    "solution": [
+      "// Expense log",
+      "using (var writer = new StreamWriter(\"expenses.csv\"))",
+      "{",
+      "    writer.WriteLine(\"Item,Amount\");",
+      "    writer.WriteLine(\"Tea,20\");",
+      "    writer.WriteLine(\"Bus ticket,45\");",
+      "    writer.WriteLine(\"Lunch,150\");",
+      "}",
+      "File.AppendAllText(\"expenses.csv\", \"Book,299\\n\");",
+      "",
+      "decimal total = 0;",
+      "using (var reader = new StreamReader(\"expenses.csv\"))",
+      "{",
+      "    reader.ReadLine();                         // skip the heading",
+      "    while (!reader.EndOfStream)",
+      "    {",
+      "        string? line = reader.ReadLine();",
+      "        if (line == null) break;               // nothing more to read",
+      "        string[] parts = line.Split(',');",
+      "        decimal amount = decimal.Parse(parts[1]);",
+      "        Console.WriteLine($\"{parts[0]}: {amount}\");",
+      "        total += amount;",
+      "    }",
+      "}",
+      "Console.WriteLine($\"Total spent: {total}\");",
+      "",
+      "var info = new FileInfo(\"expenses.csv\");",
+      "int lines = File.ReadAllLines(\"expenses.csv\").Length;",
+      "Console.WriteLine($\"{info.Name} has {lines} lines\");"
+    ],
+    "output": [
+      "Tea: 20",
+      "Bus ticket: 45",
+      "Lunch: 150",
+      "Book: 299",
+      "Total spent: 514",
+      "expenses.csv has 5 lines"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "When would you use `StreamReader` instead of `File.ReadAllLines`?",
+      "a": "`File.ReadAllLines` loads the whole file into memory at once, which is simple and fine for small and medium files. `StreamReader` reads one line at a time, so use it for very large files, or when you want to stop early once you've found what you need."
+    },
+    {
+      "q": "What is the difference between the `File` class and the `FileInfo` class?",
+      "a": "`File` is a static class: you pass the file name to every method, which suits a single quick job. `FileInfo` is an object for one particular file, with properties like `Name`, `Length` and `Extension`, which suits doing several things with the same file.",
+      "interview": true
+    },
+    {
+      "q": "Why should file streams, readers and writers always be wrapped in `using`?",
+      "a": "They hold the file open. `using` calls `Dispose()` at the end of the block, even if an error happens, which closes the file. Without it, the file can stay locked, so other programs (or your own next step) can't open it, and some written data might never be saved.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "File.WriteAllText(\"note.txt\", \"Hello\");",
+        "File.AppendAllText(\"note.txt\", \" world\");",
+        "Console.WriteLine(File.ReadAllText(\"note.txt\"));"
+      ],
+      "options": [
+        "Hello world",
+        "Hello",
+        " world",
+        "Hello\n world"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`WriteAllText` creates the file (or replaces what's in it), and `AppendAllText` adds to the end. Neither adds a new line by itself.",
+      "topic": "file-class"
+    },
+    {
+      "q": "Why should a `StreamWriter` be in a `using` statement?",
+      "options": [
+        "So the file is always saved and closed, even if something goes wrong; otherwise the last lines may be lost and the file stays locked",
+        "Because a `StreamWriter` only works inside `using`",
+        "So the file is deleted afterwards",
+        "To make writing faster"
+      ],
+      "answer": 0,
+      "why": "A `StreamWriter` keeps some text in memory before writing it. `using` calls `Dispose()`, which writes everything out and closes the file.",
+      "topic": "streamreader-and-streamwriter"
+    },
+    {
+      "q": "What's the simplest way to read every line of a small text file into an array?",
+      "options": [
+        "`File.ReadAllLines(path)`",
+        "Open a `FileStream` and read it byte by byte",
+        "`Directory.GetFiles(path)`",
+        "`File.Exists(path)`"
+      ],
+      "answer": 0,
+      "why": "The `File` class has ready-made one-line methods for small files. Streams are for big files, or when you need more control.",
+      "topic": "file-class"
+    },
+    {
+      "q": "What's the difference between `File` and `FileInfo`?",
+      "options": [
+        "`File` has static methods for quick one-off jobs; a `FileInfo` object describes one file, which is handy when you do several things with it",
+        "`FileInfo` can only read files and `File` can only write them",
+        "`File` is for text and `FileInfo` is for pictures",
+        "They're the same class with two names"
+      ],
+      "answer": 0,
+      "why": "`FileInfo` gives you one object with the file's details (like `Length` and `CreationTime`) and methods like `CopyTo` and `Delete`.",
+      "topic": "fileinfo"
+    },
+    {
+      "q": "When would you use `BinaryWriter` instead of `StreamWriter`?",
+      "options": [
+        "To store numbers and other values in their compact binary form, not as readable text",
+        "To write text that people can read in Notepad",
+        "To write to the console",
+        "To create folders"
+      ],
+      "answer": 0,
+      "why": "Binary files are smaller and faster to read back, but people can't read them. You read them with a `BinaryReader`, in the same order you wrote them.",
+      "topic": "binarywriter-and-binaryreader"
+    }
+  ]
+}

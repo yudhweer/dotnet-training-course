@@ -1,0 +1,33 @@
+{
+  "intro": "You can now build apps that update the moment something happens: hubs, groups, users, streams, security, scale-out and tests. Here are good next steps, roughly in the order they become useful.",
+  "items": [
+    {
+      "title": "Blazor Server",
+      "text": "Blazor Server keeps every page connected through SignalR, so C# on the server updates the browser directly. What you learned about connections, reconnecting and scale-out applies to it as-is."
+    },
+    {
+      "title": "Other kinds of APIs: gRPC and GraphQL",
+      "text": "gRPC streams typed messages between services in both directions, often faster than JSON. GraphQL subscriptions push changes to clients that ask for exactly the fields they need."
+    },
+    {
+      "title": "A real front end",
+      "text": "Connect the @microsoft/signalr package to a Vue, React or Blazor app, and keep the connection in one shared service, so every component can listen without opening its own."
+    },
+    {
+      "title": "Azure SignalR Service in depth",
+      "text": "Learn its service modes, how it bills by connections and messages, and its serverless mode with Azure Functions, for apps with very large or very spiky audiences."
+    },
+    {
+      "title": "Redis beyond the backplane",
+      "text": "Redis is also a fast cache, a message broker and a store for who is online across servers. One Redis often serves all of these in a real app."
+    },
+    {
+      "title": "Load testing",
+      "text": "Real-time apps fail under load in their own ways: too many open connections, slow clients and message storms. Tools like k6 or Crank can open thousands of connections to find your limits before users do."
+    },
+    {
+      "title": "Message queues",
+      "text": "When an event must reach other services reliably, not only screens, send it through a queue such as RabbitMQ or Azure Service Bus too (the Background Work course), and let SignalR tell the people."
+    }
+  ]
+}

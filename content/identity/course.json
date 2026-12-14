@@ -1,0 +1,289 @@
+{
+  "title": "Real Logins: ASP.NET Core Identity, OpenID Connect and Identity Providers",
+  "short": "Identity",
+  "logo": "ID",
+  "language": "csharp",
+  "web": true,
+  "selfHosted": true,
+  "subtitle": "Replace demo logins with real ones: sign-up, email confirmation, password reset, lockout and two-step login with ASP.NET Core Identity, then hand logins to an identity provider like Keycloak, Microsoft Entra ID or Auth0 with OpenID Connect.",
+  "schedule": {
+    "length": "About 3 weeks",
+    "hoursPerDay": 1.5,
+    "daysPerWeek": 5,
+    "tools": "The .NET 10 SDK and VS Code or Visual Studio. Every example in Modules 1 to 3 runs right here on the site. Docker Desktop is only needed in Module 4, to run Keycloak on your own computer; Module 5 shows Azure set-up you can follow with a free account."
+  },
+  "audience": {
+    "summary": "This course is for people who have finished the ASP.NET Core Web API course, or can build an API with JWT authentication, roles and EF Core. It starts where the Web API course's security modules stopped: every new word is explained the first time it appears.",
+    "points": [
+      "Your API still has hard-coded demo users, and you need real sign-up and login",
+      "You need email confirmation, password reset, lockout or two-step login, and don't want to build them yourself",
+      "You hear \"OpenID Connect\", \"Keycloak\", \"Entra ID\" or \"client credentials\" at work and want to understand them"
+    ]
+  },
+  "outcomes": [
+    "Add sign-up and login to an API with ASP.NET Core Identity and its ready-made endpoints",
+    "Confirm email addresses, reset passwords, lock out password guessers and use roles",
+    "Add two-step login with authenticator apps and recovery codes, and explain passkeys",
+    "Explain OAuth 2.0 and OpenID Connect, and protect an API and a web app with Keycloak",
+    "Use Microsoft Entra ID or Auth0, test protected APIs, and choose the right option for a project"
+  ],
+  "levels": [
+    {
+      "id": "beginner",
+      "name": "Your own user accounts",
+      "summary": "ASP.NET Core Identity: sign-up, login, email, passwords and lockout."
+    },
+    {
+      "id": "intermediate",
+      "name": "Stronger logins",
+      "summary": "Two-step login, then OpenID Connect with Keycloak."
+    },
+    {
+      "id": "advanced",
+      "name": "In the cloud",
+      "summary": "Entra ID, Auth0, testing and choosing."
+    }
+  ],
+  "lessonFormat": {
+    "intro": "Every topic is short (about 2 minutes of reading) and always has the same four parts, so you always know where to look. Each module then ends with a hands-on practice, a self-check and a quiz.",
+    "parts": [
+      {
+        "key": "what",
+        "title": "What it is",
+        "text": "The idea in two or three plain sentences."
+      },
+      {
+        "key": "analogy",
+        "title": "Real-life comparison",
+        "text": "The same idea from everyday life."
+      },
+      {
+        "key": "code",
+        "title": "Tiny example",
+        "text": "A small program you can Run right here. It starts its own API, signs up and logs in like a real caller, and stops, so you see both sides."
+      },
+      {
+        "key": "why",
+        "title": "Why it matters",
+        "text": "When a real developer uses it."
+      }
+    ],
+    "example": {
+      "title": "ASP.NET Core Identity",
+      "what": "**ASP.NET Core Identity** is the user system built into .NET. It stores users and safely hashed passwords in your database, and gives you sign-up, login, password reset and two-step login, ready-made.",
+      "analogy": "A hotel's front desk with a guest register and a key-card machine, instead of handing out keys from your pocket.",
+      "code": [
+        "builder.Services.AddIdentityApiEndpoints<IdentityUser>()",
+        "    .AddEntityFrameworkStores<AppDb>();",
+        "",
+        "app.MapIdentityApi<IdentityUser>();   // /register, /login, ..."
+      ],
+      "why": "Real users need real accounts, and logins are too risky to write from scratch."
+    }
+  },
+  "modules": [
+    {
+      "number": 1,
+      "slug": "id-identity",
+      "title": "ASP.NET Core Identity",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "why-identity",
+          "title": "Why not write your own logins"
+        },
+        {
+          "slug": "users-and-passwords",
+          "title": "Users, passwords and UserManager"
+        },
+        {
+          "slug": "identity-endpoints",
+          "title": "Ready-made login endpoints"
+        },
+        {
+          "slug": "register-and-login",
+          "title": "Signing up, logging in and calling the API"
+        },
+        {
+          "slug": "cookies-or-tokens",
+          "title": "Cookies or bearer tokens"
+        },
+        {
+          "slug": "user-claims",
+          "title": "Extra user data and claims"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "slug": "id-accounts",
+      "title": "Passwords, Email and Lockout",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "password-rules",
+          "title": "Password rules"
+        },
+        {
+          "slug": "account-emails",
+          "title": "Sending account emails"
+        },
+        {
+          "slug": "confirm-email",
+          "title": "Confirming an email address"
+        },
+        {
+          "slug": "password-reset",
+          "title": "Forgotten passwords"
+        },
+        {
+          "slug": "lockout",
+          "title": "Locking out password guessers"
+        },
+        {
+          "slug": "identity-roles",
+          "title": "Roles with Identity"
+        },
+        {
+          "slug": "refresh-tokens",
+          "title": "Staying logged in with refresh tokens"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "slug": "id-2fa",
+      "title": "Two-Step Login",
+      "level": "intermediate",
+      "days": 2,
+      "topics": [
+        {
+          "slug": "why-2fa",
+          "title": "Why one password isn't enough"
+        },
+        {
+          "slug": "totp",
+          "title": "How authenticator apps make codes"
+        },
+        {
+          "slug": "authenticator-setup",
+          "title": "Adding the account to an authenticator app"
+        },
+        {
+          "slug": "enable-2fa",
+          "title": "Turning on two-step login"
+        },
+        {
+          "slug": "login-with-code",
+          "title": "Logging in with a code"
+        },
+        {
+          "slug": "recovery-codes",
+          "title": "Recovery codes"
+        },
+        {
+          "slug": "passkeys",
+          "title": "Passkeys: logins without passwords"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "slug": "id-oidc",
+      "title": "OpenID Connect with Keycloak",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "why-providers",
+          "title": "Why hand logins to an identity provider"
+        },
+        {
+          "slug": "oauth-and-oidc",
+          "title": "OAuth 2.0 and OpenID Connect"
+        },
+        {
+          "slug": "code-flow",
+          "title": "The authorization code flow with PKCE"
+        },
+        {
+          "slug": "keycloak-realm",
+          "title": "A realm: users, roles and apps"
+        },
+        {
+          "slug": "keycloak-start",
+          "title": "Starting Keycloak"
+        },
+        {
+          "slug": "discovery",
+          "title": "Discovery: what a provider publishes"
+        },
+        {
+          "slug": "client-credentials",
+          "title": "Services calling services"
+        },
+        {
+          "slug": "api-with-provider",
+          "title": "An API that trusts Keycloak's tokens"
+        },
+        {
+          "slug": "web-sign-in",
+          "title": "Signing in to a web app"
+        },
+        {
+          "slug": "provider-roles",
+          "title": "Using the provider's roles"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "slug": "id-cloud",
+      "title": "Entra ID, Auth0 and Choosing",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "entra-id",
+          "title": "Microsoft Entra ID"
+        },
+        {
+          "slug": "scopes-and-app-roles",
+          "title": "Scopes and app roles"
+        },
+        {
+          "slug": "other-providers",
+          "title": "Auth0, Okta and other providers"
+        },
+        {
+          "slug": "testing-auth",
+          "title": "Testing APIs that need a token"
+        },
+        {
+          "slug": "token-safety",
+          "title": "Keeping tokens safe"
+        },
+        {
+          "slug": "choosing",
+          "title": "Choosing: Identity, a provider, or both"
+        }
+      ]
+    }
+  ],
+  "finish": {
+    "title": "The Finish Line",
+    "days": 2,
+    "items": [
+      {
+        "slug": "id-capstone",
+        "title": "Capstone project: the hotel signs in with Keycloak"
+      },
+      {
+        "slug": "id-next-steps",
+        "title": "What to learn next"
+      }
+    ]
+  }
+}

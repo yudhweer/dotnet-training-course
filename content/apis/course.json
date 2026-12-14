@@ -1,0 +1,262 @@
+{
+  "title": "gRPC and GraphQL",
+  "short": "gRPC & GraphQL",
+  "logo": "API",
+  "language": "csharp",
+  "web": true,
+  "packages": [
+    "HotChocolate.AspNetCore@16.8.2",
+    "HotChocolate.Data.EntityFramework@16.8.2",
+    "Microsoft.EntityFrameworkCore.Sqlite@10.0.16"
+  ],
+  "files": [
+    "Hotel.cs"
+  ],
+  "subtitle": "Two more ways to build APIs in .NET: gRPC for fast, typed calls between programs, with streaming and contracts in .proto files, and GraphQL with Hot Chocolate, where callers ask for exactly the fields they need.",
+  "schedule": {
+    "length": "About 3 weeks",
+    "hoursPerDay": 1.5,
+    "daysPerWeek": 5,
+    "tools": "The .NET 10 SDK and VS Code or Visual Studio. The GraphQL examples run right here on the site, like the Web API course: each one is an app, and its requests.http is sent to it. gRPC needs a build step that turns .proto files into C#, which this site can't run, so the gRPC examples were run on a computer and show their real output."
+  },
+  "audience": {
+    "summary": "This course is for people who have finished the ASP.NET Core Web API course, or can build an API with minimal APIs, dependency injection, EF Core and JWT authentication. Every new word is explained the first time it appears.",
+    "points": [
+      "Your services call each other a lot, and JSON over HTTP feels slow or loosely typed",
+      "Your website or app needs different fields on different pages, and your REST API keeps growing new endpoints",
+      "You hear \"protobuf\", \"streaming\", \"schema\" or \"resolver\" and want to know what they mean"
+    ]
+  },
+  "outcomes": [
+    "Describe a gRPC service in a .proto file, then build the service and a client for it",
+    "Handle gRPC errors and deadlines, and stream data from the server, to it, or both ways",
+    "Use gRPC in real apps: clients from dependency injection, interceptors, security, JSON and safe contract changes",
+    "Build a GraphQL API with Hot Chocolate: queries, arguments, linked objects, mutations and errors",
+    "Connect GraphQL to EF Core with projection, filtering, sorting, paging and DataLoaders, secure it, and choose between REST, gRPC and GraphQL"
+  ],
+  "levels": [
+    {
+      "id": "beginner",
+      "name": "gRPC",
+      "summary": "Contracts, services, clients, errors and streaming."
+    },
+    {
+      "id": "intermediate",
+      "name": "gRPC in real apps",
+      "summary": "Dependency injection, interceptors, security, JSON and changing contracts."
+    },
+    {
+      "id": "advanced",
+      "name": "GraphQL",
+      "summary": "Hot Chocolate from the first query to databases, paging and security."
+    }
+  ],
+  "lessonFormat": {
+    "intro": "Every topic is short (about 2 minutes of reading) and always has the same four parts, so you always know where to look. Each module then ends with a hands-on practice, a self-check and a quiz.",
+    "parts": [
+      {
+        "key": "what",
+        "title": "What it is",
+        "text": "The idea in two or three plain sentences."
+      },
+      {
+        "key": "analogy",
+        "title": "Real-life comparison",
+        "text": "The same idea from everyday life."
+      },
+      {
+        "key": "code",
+        "title": "Tiny example",
+        "text": "A small program. GraphQL examples run right here and show each request and answer; gRPC examples show the output they printed on a computer."
+      },
+      {
+        "key": "why",
+        "title": "Why it matters",
+        "text": "When a real developer uses it."
+      }
+    ],
+    "example": {
+      "title": "A GraphQL query type",
+      "what": "In GraphQL, the **query type** lists everything callers can ask for. Each public method becomes a field, and callers choose which fields of the answer they want back.",
+      "analogy": "A buffet instead of a set menu: you take only what you want on your plate.",
+      "code": [
+        "public class Query",
+        "{",
+        "    // Becomes the \"rooms\" field: callers pick which fields",
+        "    // of each room they want back",
+        "    public List<Room> GetRooms() => Hotel.Rooms;",
+        "}"
+      ],
+      "why": "One endpoint can serve a phone app that needs two fields and a website that needs twenty, without new endpoints for each."
+    }
+  },
+  "modules": [
+    {
+      "number": 1,
+      "slug": "grpc-basics",
+      "title": "gRPC Basics",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "why-grpc",
+          "title": "Why gRPC: fast, typed calls between programs"
+        },
+        {
+          "slug": "proto-files",
+          "title": "The contract: a .proto file"
+        },
+        {
+          "slug": "first-service",
+          "title": "Your first gRPC service and client"
+        },
+        {
+          "slug": "separate-client",
+          "title": "A client in its own project"
+        },
+        {
+          "slug": "proto-types",
+          "title": "Lists, enums, dates and missing values"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "slug": "grpc-streaming",
+      "title": "Errors, Deadlines and Streaming",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "status-codes",
+          "title": "Errors: status codes and RpcException"
+        },
+        {
+          "slug": "deadlines",
+          "title": "Deadlines and cancelling"
+        },
+        {
+          "slug": "server-streaming",
+          "title": "Streaming from the server"
+        },
+        {
+          "slug": "client-streaming",
+          "title": "Streaming to the server"
+        },
+        {
+          "slug": "bidi-streaming",
+          "title": "Streaming both ways at once"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "slug": "grpc-real",
+      "title": "gRPC in Real Apps",
+      "level": "intermediate",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "client-factory",
+          "title": "Clients from dependency injection"
+        },
+        {
+          "slug": "interceptors",
+          "title": "Interceptors: code around every call"
+        },
+        {
+          "slug": "securing-grpc",
+          "title": "Only signed-in callers"
+        },
+        {
+          "slug": "json-transcoding",
+          "title": "The same service as a JSON API"
+        },
+        {
+          "slug": "evolving-contracts",
+          "title": "Changing a contract without breaking callers"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "slug": "gql-basics",
+      "title": "GraphQL Basics with Hot Chocolate",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "why-graphql",
+          "title": "Why GraphQL: the caller picks the fields"
+        },
+        {
+          "slug": "schema",
+          "title": "The schema: everything callers can ask for"
+        },
+        {
+          "slug": "arguments-variables",
+          "title": "Arguments and variables"
+        },
+        {
+          "slug": "object-graphs",
+          "title": "Following links between objects"
+        },
+        {
+          "slug": "mutations",
+          "title": "Mutations: changing data"
+        },
+        {
+          "slug": "graphql-errors",
+          "title": "Errors in GraphQL"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "slug": "gql-data",
+      "title": "GraphQL with a Database, Safely",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "ef-core-projection",
+          "title": "Asking the database for only the fields needed"
+        },
+        {
+          "slug": "filtering-sorting",
+          "title": "Filtering and sorting"
+        },
+        {
+          "slug": "paging",
+          "title": "Paging through long lists"
+        },
+        {
+          "slug": "dataloader",
+          "title": "DataLoaders: one query instead of many"
+        },
+        {
+          "slug": "securing-graphql",
+          "title": "Signed-in callers and query limits"
+        },
+        {
+          "slug": "choosing-api-style",
+          "title": "REST, gRPC or GraphQL?"
+        }
+      ]
+    }
+  ],
+  "finish": {
+    "title": "The Finish Line",
+    "days": 2,
+    "items": [
+      {
+        "slug": "apis-capstone",
+        "title": "Capstone project: the hotel's partner APIs"
+      },
+      {
+        "slug": "apis-next-steps",
+        "title": "What to learn next"
+      }
+    ]
+  }
+}

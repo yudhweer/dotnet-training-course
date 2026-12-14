@@ -1,0 +1,33 @@
+{
+  "intro": "Well done! You can now run real logins: passwords, email confirmation, lockout and two-step login with ASP.NET Core Identity, and single sign-on through Keycloak, Entra ID or any OpenID Connect provider. Here is what to learn next. The first ones are short courses on this site.",
+  "items": [
+    {
+      "title": "Real-time updates with SignalR",
+      "text": "Push news to signed-in users the moment it happens, such as \"your room is ready\", and use the same tokens to decide who may listen."
+    },
+    {
+      "title": "gRPC and GraphQL",
+      "text": "Two other ways to build APIs, both secured with the same bearer tokens you used here."
+    },
+    {
+      "title": "Front ends that sign in",
+      "text": "Build a Blazor or Vue front end for the hotel, signing users in with a **BFF** so tokens never sit in the browser."
+    },
+    {
+      "title": "Running Keycloak for real",
+      "text": "Production mode with HTTPS, a real database such as PostgreSQL, backups, and themes for the login pages. The Keycloak documentation's server guides cover each one."
+    },
+    {
+      "title": "Passkeys",
+      "text": "Let people log in with a fingerprint or face instead of a password: ASP.NET Core Identity in .NET 10 and Keycloak both support **passkeys**."
+    },
+    {
+      "title": "Authorization in depth",
+      "text": "Policies built from requirements and handlers, resource-based checks such as \"only the guest who booked it\", and tools like **OpenFGA** for complex sharing rules."
+    },
+    {
+      "title": "Security standards",
+      "text": "The **OWASP Top 10** and the OAuth 2.0 security best practices (RFC 9700): the mistakes attackers look for first, and how to avoid them."
+    }
+  ]
+}

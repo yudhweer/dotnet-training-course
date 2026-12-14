@@ -1,0 +1,430 @@
+{
+  "goals": [
+    "By the end you can read and write JavaScript values, objects, arrays and functions, by comparing them with C#",
+    "By the end you can filter, change and sort lists with map, filter and find, the way you do with LINQ",
+    "By the end you can split code into modules and call an API with async, await and fetch"
+  ],
+  "topics": [
+    {
+      "slug": "values-and-variables",
+      "what": "JavaScript runs in every browser, and with **Node.js** on your computer too: `node app.js` runs a file, like `dotnet run`. Variables have no written types: `const` for a value that never gets a new one (use it by default) and `let` for one that changes. There is one kind of number, and text in backticks can hold values, like `$\"...\"` in C#. Compare with `===`, never `==`.",
+      "analogy": "A label maker that sticks a label on any box, whatever is inside: the box (the value) knows what it holds, not the label.",
+      "code": [
+        "const hotel = 'Riverside'      // const: never gets a new value",
+        "let guests = 2                 // let: can change",
+        "guests = guests + 1",
+        "",
+        "// Text with values in it: backticks and ${ }, like $\"...\" in C#",
+        "console.log(`${hotel}: ${guests} guests`)",
+        "",
+        "// One kind of number, for whole numbers and decimals alike",
+        "console.log(2600 * 3, 7 / 2, 0.1 + 0.2)",
+        "",
+        "// === compares the value and its type; == converts first",
+        "console.log(2 === '2', 2 == '2')",
+        "",
+        "// A variable with no value yet is undefined",
+        "let room",
+        "console.log(room)"
+      ],
+      "output": [
+        "Riverside: 3 guests",
+        "7800 3.5 0.30000000000000004",
+        "false true",
+        "undefined"
+      ],
+      "lang": "javascript",
+      "filename": "app.js",
+      "runCommand": "node app.js",
+      "fragment": true,
+      "codeNote": "`7 / 2` is `3.5`, not `3`: there are no whole-number types. `0.1 + 0.2` shows why money is risky in JavaScript: let the API do the sums with `decimal`, and only show the result. `2 == '2'` is `true` because `==` turns the text into a number first, which hides mistakes; `===` is like C#'s `==`. Semicolons at the ends of lines are optional, and Vue's own examples leave them out.",
+      "why": "Every Vue component is JavaScript, so these basics are in every file you will write."
+    },
+    {
+      "slug": "objects-and-arrays",
+      "what": "An **object** is a set of names and values in braces, `{ number: 102, type: 'Double' }`, like an anonymous type in C#, but you can add or change values later. An **array** is a list in square brackets that can grow, like `List<T>`. `JSON.stringify` turns an object into JSON text, and `JSON.parse` turns JSON text back into an object: that is how data travels to and from your API.",
+      "analogy": "An object is a filled-in form (field names and answers); an array is a stack of those forms.",
+      "code": [
+        "// An object: names and values",
+        "const room = { number: 102, type: 'Double', price: 2600 }",
+        "console.log(room.type)",
+        "room.price = 2800              // change a value",
+        "",
+        "// An array: a list that can grow",
+        "const rooms = [room, { number: 201, type: 'Family', price: 4200 }]",
+        "rooms.push({ number: 101, type: 'Single', price: 1800 })",
+        "console.log(rooms.length, rooms[2].number)",
+        "",
+        "// JSON: objects as text, for sending to and from an API",
+        "const text = JSON.stringify(room)",
+        "console.log(text)",
+        "console.log(JSON.parse(text).price + 100)",
+        "",
+        "// A missing name gives undefined, not an error",
+        "console.log(room.floor)"
+      ],
+      "output": [
+        "Double",
+        "3 101",
+        "{\"number\":102,\"type\":\"Double\",\"price\":2800}",
+        "2900",
+        "undefined"
+      ],
+      "lang": "javascript",
+      "filename": "app.js",
+      "runCommand": "node app.js",
+      "fragment": true,
+      "codeNote": "`const room` means the variable always holds this object, but the object itself can still change, so `room.price = 2800` is allowed. `room.floor` doesn't exist, and JavaScript gives `undefined` instead of a compile error: typing a name wrong is the most common JavaScript bug, so check the API's JSON names carefully.",
+      "why": "Everything your API sends arrives as objects and arrays, and everything a form sends back starts as one."
+    },
+    {
+      "slug": "functions-and-arrows",
+      "what": "A **function** is a method without types: `function total(price, nights) { ... }`. An **arrow function**, `(x) => x * 2`, is the same as a lambda in C#, and Vue code uses them everywhere. Parameters can have default values, like optional parameters. You can also take an object apart right in the parameter list, `({ number, type })`, which is called **destructuring**.",
+      "analogy": "A recipe card: ingredients go in (parameters), a dish comes out (the return value), and you can use the card again and again.",
+      "code": [
+        "// A function, like a C# method without types",
+        "function total(price, nights) {",
+        "  return price * nights",
+        "}",
+        "",
+        "// An arrow function, like a C# lambda",
+        "const withBreakfast = (price) => price + 300",
+        "",
+        "// A default value, like an optional parameter",
+        "function greet(name, hotel = 'Riverside') {",
+        "  return `Welcome to ${hotel}, ${name}!`",
+        "}",
+        "",
+        "// Taking an object apart in the parameter list",
+        "function describe({ number, type }) {",
+        "  return `Room ${number} (${type})`",
+        "}",
+        "",
+        "console.log(total(2600, 3))",
+        "console.log(withBreakfast(2600))",
+        "console.log(greet('Asha'))",
+        "console.log(describe({ number: 102, type: 'Double', price: 2600 }))"
+      ],
+      "output": [
+        "7800",
+        "2900",
+        "Welcome to Riverside, Asha!",
+        "Room 102 (Double)"
+      ],
+      "lang": "javascript",
+      "filename": "app.js",
+      "runCommand": "node app.js",
+      "fragment": true,
+      "codeNote": "`describe` only takes `number` and `type` out of the object and ignores `price`. Nothing checks the types of what you pass: `total('2600', 3)` would still work (giving 7800), while `total()` gives `NaN`, \"not a number\". That is why many teams add **TypeScript**, JavaScript with types, once they are comfortable.",
+      "why": "Click handlers, computed values and API calls in Vue are all functions, and most of them are arrow functions."
+    },
+    {
+      "slug": "array-methods",
+      "what": "Arrays have methods that work like LINQ: `filter` is `Where`, `map` is `Select`, `find` is `FirstOrDefault`, `some` is `Any`, and `reduce` is `Aggregate`. Each one takes an arrow function. `toSorted` is `OrderBy`: it gives a new sorted array and leaves the old one as it was. They run straight away; there is no deferred running like LINQ's.",
+      "analogy": "Sorting the post: keep only the letters for you (filter), write the sender on each (map), find the first bill (find).",
+      "code": [
+        "const rooms = [",
+        "  { number: 101, type: 'Single', capacity: 1, price: 1800 },",
+        "  { number: 102, type: 'Double', capacity: 2, price: 2600 },",
+        "  { number: 201, type: 'Family', capacity: 4, price: 4200 },",
+        "  { number: 202, type: 'Double', capacity: 2, price: 3100 },",
+        "]",
+        "",
+        "// filter is Where, map is Select",
+        "const forTwo = rooms.filter((r) => r.capacity >= 2).map((r) => r.number)",
+        "console.log(forTwo)",
+        "",
+        "// find is FirstOrDefault: undefined when there is none",
+        "console.log(rooms.find((r) => r.type === 'Family').number)",
+        "console.log(rooms.find((r) => r.price > 9000))",
+        "",
+        "// some is Any, reduce is Aggregate",
+        "console.log(rooms.some((r) => r.capacity > 3))",
+        "console.log(rooms.reduce((sum, r) => sum + r.price, 0))",
+        "",
+        "// toSorted is OrderBy: a new array, cheapest first",
+        "const cheapest = rooms.toSorted((a, b) => a.price - b.price)",
+        "console.log(cheapest.map((r) => r.number).join(', '))"
+      ],
+      "output": [
+        "[ 102, 201, 202 ]",
+        "201",
+        "undefined",
+        "true",
+        "11700",
+        "101, 102, 202, 201"
+      ],
+      "lang": "javascript",
+      "filename": "app.js",
+      "runCommand": "node app.js",
+      "fragment": true,
+      "codeNote": "`toSorted` takes a function that compares two items: a negative number puts `a` first. `a.price - b.price` sorts cheapest first, and `b.price - a.price` dearest first. The older `sort` does the same but changes the array itself, which surprises people, so prefer `toSorted`. `join(', ')` is `string.Join`.",
+      "why": "Lists from the API are filtered, shaped and sorted for the screen all the time, and these methods do it in one line each."
+    },
+    {
+      "slug": "modules",
+      "what": "A **module** is a file that shares some of its code. `export` marks what other files may use, and `import { rooms } from './rooms.js'` takes it, like `using` plus a project reference in one line. Anything not exported stays private to its file. Every `.vue` file is a module, and you will import components, functions and data this way all the time.",
+      "analogy": "A shop window: the shop (the file) has lots inside, but other people can only take what is put in the window (exported).",
+      "code": [
+        "// ── rooms.js ──",
+        "// export: other files may import these",
+        "export const rooms = [",
+        "  { number: 101, type: 'Single', price: 1800 },",
+        "  { number: 102, type: 'Double', price: 2600 },",
+        "]",
+        "",
+        "// Not exported: only rooms.js can use it",
+        "const taxRate = 12",
+        "",
+        "export function priceWithTax(number) {",
+        "  const room = rooms.find((r) => r.number === number)",
+        "  return room?.price * (100 + taxRate) / 100",
+        "}",
+        "",
+        "// ── app.js ──",
+        "// import: take what another file exports",
+        "import { rooms, priceWithTax } from './rooms.js'",
+        "",
+        "console.log(`${rooms.length} rooms`)",
+        "console.log(priceWithTax(102))",
+        "console.log(priceWithTax(999) ?? 'no such room')"
+      ],
+      "output": [
+        "2 rooms",
+        "2912",
+        "NaN"
+      ],
+      "lang": "javascript",
+      "filename": "rooms.js and app.js",
+      "runCommand": "node app.js",
+      "fragment": true,
+      "codeNote": "Two files in one folder. `?.` and `??` work as in C#. But look at the last line: room 999 gives `NaN`, not \"no such room\": `undefined * 112` is `NaN`, and `??` only replaces `null` or `undefined`. Return early instead: `if (!room) return undefined`. Node sees `import` and `export` and treats the files as modules by itself; a Vue project says so in its `package.json` with `\"type\": \"module\"`.",
+      "why": "Splitting code into small files that import each other is how every Vue app is organised, from components to the code that calls your API."
+    },
+    {
+      "slug": "async-and-fetch",
+      "what": "`fetch(url)` sends an HTTP request and gives back a **promise**: JavaScript's `Task`, a value that arrives later. `await` waits for it, inside an `async` function, as in C#. The answer has `status`, `ok` (true for 200 to 299) and `.json()`, which reads the body (another promise). `fetch` only fails when it gets no answer at all, so check `ok` yourself.",
+      "analogy": "Ordering at a counter and getting a buzzer: you carry on with other things, and when it buzzes, your food is ready (or the kitchen says they are out).",
+      "code": [
+        "// An async function returns a promise (like an async Task method)",
+        "async function getJson(url) {",
+        "  const response = await fetch(url)       // wait for the answer",
+        "  if (!response.ok) throw new Error(`HTTP ${response.status}`)",
+        "  return await response.json()            // wait for the body",
+        "}",
+        "",
+        "const rooms = await getJson('http://localhost:5000/api/rooms')",
+        "for (const room of rooms) {",
+        "  console.log(`${room.number}: ${room.type}`)",
+        "}",
+        "",
+        "// A POST with a JSON body",
+        "const response = await fetch('http://localhost:5000/api/bookings', {",
+        "  method: 'POST',",
+        "  headers: { 'Content-Type': 'application/json' },",
+        "  body: JSON.stringify({ roomNumber: 101, guests: 2 }),",
+        "})",
+        "const problem = await response.json()",
+        "console.log(response.status, problem.errors.guests[0])",
+        "",
+        "// No server there: now fetch itself fails, so catch it",
+        "try {",
+        "  await getJson('http://localhost:5999/api/rooms')",
+        "} catch (error) {",
+        "  console.log('Failed:', error.message)",
+        "}"
+      ],
+      "output": [
+        "101: Single",
+        "102: Double",
+        "400 Room 101 is for up to 1 guest(s).",
+        "Failed: fetch failed"
+      ],
+      "lang": "javascript",
+      "filename": "app.js",
+      "runCommand": "node app.js",
+      "fragment": true,
+      "codeNote": "Start the API from Module 1's practice first (`dotnet run --urls http://localhost:5000`), then run `node app.js` in another terminal. The 400 answer did not throw: `fetch` gave it back like any other, and the code read the problem details from it. Only the missing server made `fetch` fail. Node allows `await` outside a function in a module, like top-level statements in C#; in a Vue component you will mostly `await` inside functions.",
+      "why": "Every front end loads data and sends forms this way, and knowing when fetch fails and when it doesn't saves hours of confused debugging."
+    }
+  ],
+  "practice": {
+    "title": "A guest's bill",
+    "task": "The hotel wants a bill for one guest. Using the rooms and bookings below, print one line for each of asha's bookings, with the room, the nights (say \"night\" when there is only one) and the cost, then the total.",
+    "steps": [
+      "Use `filter` to keep only asha's bookings.",
+      "Write an arrow function `cost(booking)` that uses `find` to get the booking's room, and returns the price times the nights.",
+      "Print each booking with a template literal, using `nights === 1 ? 'night' : 'nights'` for the word.",
+      "Add up the costs with `reduce`, and print the total."
+    ],
+    "starter": [
+      "const rooms = [",
+      "  { number: 102, type: 'Double', price: 2600 },",
+      "  { number: 201, type: 'Family', price: 4200 },",
+      "]",
+      "const bookings = [",
+      "  { id: 1, guest: 'asha', room: 102, nights: 3 },",
+      "  { id: 2, guest: 'ravi', room: 201, nights: 2 },",
+      "  { id: 3, guest: 'asha', room: 201, nights: 1 },",
+      "]",
+      "",
+      "// TODO: asha's bookings, one line each, then the total"
+    ],
+    "expected": [
+      "Booking 1: room 102, 3 nights, 7800",
+      "Booking 3: room 201, 1 night, 4200",
+      "Total: 12000"
+    ],
+    "hint": "`bookings.filter((b) => b.guest === 'asha')` gives bookings 1 and 3. Inside `cost`, `rooms.find((r) => r.number === booking.room)` gives the room. `reduce((sum, b) => sum + cost(b), 0)` starts at 0 and adds each cost.",
+    "solution": [
+      "const rooms = [",
+      "  { number: 102, type: 'Double', price: 2600 },",
+      "  { number: 201, type: 'Family', price: 4200 },",
+      "]",
+      "const bookings = [",
+      "  { id: 1, guest: 'asha', room: 102, nights: 3 },",
+      "  { id: 2, guest: 'ravi', room: 201, nights: 2 },",
+      "  { id: 3, guest: 'asha', room: 201, nights: 1 },",
+      "]",
+      "",
+      "const cost = (booking) =>",
+      "  rooms.find((r) => r.number === booking.room).price * booking.nights",
+      "",
+      "const mine = bookings.filter((b) => b.guest === 'asha')",
+      "for (const b of mine) {",
+      "  const word = b.nights === 1 ? 'night' : 'nights'",
+      "  console.log(`Booking ${b.id}: room ${b.room}, ` +",
+      "    `${b.nights} ${word}, ${cost(b)}`)",
+      "}",
+      "console.log('Total:', mine.reduce((sum, b) => sum + cost(b), 0))"
+    ],
+    "filename": "bill.js",
+    "lang": "javascript",
+    "fragment": true,
+    "runCommand": "node bill.js"
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between let, const and var?",
+      "a": "const makes a variable that can never be given another value (though an object it holds can still change); let makes one that can. Both only exist inside the braces where they are declared. var is the old way: it ignores braces and causes surprises, so modern code doesn't use it.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between == and === in JavaScript?",
+      "a": "=== is true only when both the value and the type are the same, so 2 === '2' is false. == converts the values first, so 2 == '2' is true, which hides mistakes. Always use ===.",
+      "interview": true
+    },
+    {
+      "q": "When does fetch throw an error, and when doesn't it?",
+      "a": "It throws only when no answer comes back at all, like a server that isn't running or a request the browser blocks. An answer with an error status like 400 or 404 does not throw: check response.ok or response.status yourself."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "console.log(7 / 2)"
+      ],
+      "lang": "javascript",
+      "fragment": true,
+      "options": [
+        "3.5",
+        "3",
+        "4",
+        "3.0"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "JavaScript has one kind of number, so dividing two whole numbers can give a decimal. There is no whole-number division like C#'s int / int.",
+      "topic": "values-and-variables"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "console.log(5 === '5', 5 == '5')"
+      ],
+      "lang": "javascript",
+      "fragment": true,
+      "options": [
+        "false true",
+        "true true",
+        "false false",
+        "true false"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "=== also compares the types (number and text), while == turns the text into a number first.",
+      "topic": "values-and-variables"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "const rooms = [101, 102, 201]",
+        "console.log(rooms.map((n) => n + 1))"
+      ],
+      "lang": "javascript",
+      "fragment": true,
+      "options": [
+        "[ 102, 103, 202 ]",
+        "[ 101, 102, 201 ]",
+        "102",
+        "[ 101, 102, 201, 1 ]"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "map is Select: it makes a new array with the arrow function applied to each item. Node shows arrays with spaces inside the brackets.",
+      "topic": "array-methods"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "const rooms = [{ number: 101 }, { number: 102 }]",
+        "console.log(rooms.find((r) => r.number === 999))"
+      ],
+      "lang": "javascript",
+      "fragment": true,
+      "options": [
+        "undefined",
+        "null",
+        "An error: no room matched",
+        "[]"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "find returns undefined when nothing matches, like FirstOrDefault returning null.",
+      "topic": "array-methods"
+    },
+    {
+      "q": "This API has no `/api/nothing`. What does the code print?",
+      "code": [
+        "const response = await fetch('http://localhost:5000/api/nothing')",
+        "console.log(response.ok, response.status)"
+      ],
+      "lang": "javascript",
+      "fragment": true,
+      "options": [
+        "false 404",
+        "An error: HTTP 404",
+        "true 404",
+        "false undefined"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "fetch only throws when no answer comes back. A 404 is an answer, so ok is false and status is 404: check them yourself.",
+      "topic": "async-and-fetch"
+    },
+    {
+      "q": "Which line lets other files use `priceOf` from `rooms.js`?",
+      "options": [
+        "export function priceOf(number) { ... }",
+        "public function priceOf(number) { ... }",
+        "function priceOf(number) { ... }",
+        "import function priceOf(number) { ... }"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "export marks what a module shares; everything else stays private to its file. Other files then write import { priceOf } from './rooms.js'.",
+      "topic": "modules"
+    }
+  ]
+}

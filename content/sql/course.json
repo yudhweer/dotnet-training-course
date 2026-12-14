@@ -1,0 +1,794 @@
+{
+  "title": "SQL Server: Zero to Advanced",
+  "short": "SQL Server",
+  "language": "sql",
+  "subtitle": "Learn to store, find and change data with SQL, one small step at a time. No computer science background needed.",
+  "schedule": {
+    "length": "About 4 months",
+    "hoursPerDay": 1.5,
+    "daysPerWeek": 5,
+    "tools": "SQL Server 2019 or newer (the free Express or Developer edition) with SQL Server Management Studio (SSMS) or VS Code"
+  },
+  "audience": {
+    "summary": "This course is for complete beginners. You don't need a computer science degree or any database experience. If you can use a computer and type, you can learn this. It also fits well after (or alongside) the C# course.",
+    "points": [
+      "You have never worked with a database, or you have only tried a little",
+      "You want a job as a developer, tester or data analyst, where SQL is asked in almost every interview",
+      "You like learning by doing: read a little, then run the query and look at the result"
+    ]
+  },
+  "outcomes": [
+    "Create databases and tables, and keep the data correct with keys and rules (constraints)",
+    "Ask questions of your data with SELECT: filter, sort, group and join tables",
+    "Write stored procedures, functions, views and triggers that do work inside the database",
+    "Keep data safe when many people use it at once, with transactions and isolation levels",
+    "Find and fix slow queries with indexes and execution plans",
+    "Use SQL Server from a C# program, safely, with parameters"
+  ],
+  "levels": [
+    {
+      "id": "beginner",
+      "name": "Beginner",
+      "summary": "Store and find data. Create a database and tables, add and change rows, then filter, sort, group and join tables."
+    },
+    {
+      "id": "intermediate",
+      "name": "Intermediate",
+      "summary": "Make the database do the work: indexes, built-in functions, stored procedures, transactions, error handling, views and triggers."
+    },
+    {
+      "id": "advanced",
+      "name": "Advanced",
+      "summary": "Work like a database professional. Handle many users at once, design tables well, speed up slow queries, and use SQL Server from C#."
+    }
+  ],
+  "lessonFormat": {
+    "intro": "Every topic is short (about 2 minutes of reading) and always has the same four parts, so you always know where to look. Each module then ends with a hands-on practice, a self-check and a quiz.",
+    "parts": [
+      {
+        "key": "what",
+        "title": "What it is",
+        "text": "The idea in two or three plain sentences."
+      },
+      {
+        "key": "analogy",
+        "title": "Real-life comparison",
+        "text": "The same idea from everyday life."
+      },
+      {
+        "key": "code",
+        "title": "Tiny example",
+        "text": "A few lines of real SQL, with a comment on every line. Press Run to see the result from the practice database, or Edit to try your own changes."
+      },
+      {
+        "key": "why",
+        "title": "Why it matters",
+        "text": "When a real developer uses it."
+      }
+    ],
+    "example": {
+      "title": "Where Clause",
+      "what": "A table can hold thousands of rows, but you usually want only some of them. `WHERE` is a test that every row must pass to be in the result.",
+      "analogy": "In a clothes shop you ask, \"Show me only the blue shirts in size M.\" The shop has many shirts, but you see only the ones that match.",
+      "code": [
+        "SELECT Name, Price     -- the columns we want",
+        "FROM Products          -- the table to look in",
+        "WHERE Price < 100;     -- only rows that pass this test"
+      ],
+      "why": "Almost every real query has a WHERE. Without it, an app would load every customer just to show one."
+    }
+  },
+  "modules": [
+    {
+      "number": 1,
+      "slug": "sql-getting-started",
+      "title": "Getting Started with SQL Server",
+      "level": "beginner",
+      "days": 2,
+      "topics": [
+        {
+          "slug": "what-is-a-database",
+          "title": "What a database, SQL and SQL Server are",
+          "tag": "added"
+        },
+        {
+          "slug": "installing-sql-server",
+          "title": "Installing SQL Server and SSMS",
+          "tag": "added"
+        },
+        {
+          "slug": "connecting-with-ssms",
+          "title": "Connecting to SQL Server using SQL Server Management Studio"
+        },
+        {
+          "slug": "practice-database",
+          "title": "The practice database (ShopDB) and how to run the examples",
+          "tag": "added"
+        },
+        {
+          "slug": "create-alter-drop-database",
+          "title": "Creating, altering and deleting a database"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "slug": "sql-tables-and-data",
+      "title": "Tables and Data",
+      "level": "beginner",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "create-alter-drop-table",
+          "title": "Creating, altering and deleting tables"
+        },
+        {
+          "slug": "data-types",
+          "title": "SQL Server data types"
+        },
+        {
+          "slug": "insert",
+          "title": "Adding rows: INSERT",
+          "tag": "added"
+        },
+        {
+          "slug": "select-statement",
+          "title": "Select statement",
+          "note": "Moved up from the end of the Basics section: you need SELECT to see the rows you add, so it comes straight after INSERT."
+        },
+        {
+          "slug": "update-delete",
+          "title": "Changing and removing rows: UPDATE, DELETE and TRUNCATE",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "slug": "sql-keys-and-constraints",
+      "title": "Keys and Constraints",
+      "level": "beginner",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "constraints",
+          "title": "Constraints"
+        },
+        {
+          "slug": "primary-key",
+          "title": "Primary key"
+        },
+        {
+          "slug": "foreign-key",
+          "title": "Foreign key"
+        },
+        {
+          "slug": "relationships",
+          "title": "Primary key and foreign key relationships between several tables"
+        },
+        {
+          "slug": "cascading-referential-integrity",
+          "title": "Cascading referential integrity"
+        },
+        {
+          "slug": "identity-column",
+          "title": "Identity column"
+        },
+        {
+          "slug": "sequence-object",
+          "title": "Sequence object"
+        },
+        {
+          "slug": "sequence-vs-identity",
+          "title": "Difference between sequence and identity"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "slug": "sql-clauses",
+      "title": "Filtering, Sorting and Grouping",
+      "level": "beginner",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "where-clause",
+          "title": "Where clause"
+        },
+        {
+          "slug": "order-by",
+          "title": "Order by clause"
+        },
+        {
+          "slug": "top-n",
+          "title": "Top n clause, and paging with OFFSET and FETCH"
+        },
+        {
+          "slug": "aggregate-functions",
+          "title": "Aggregate functions: COUNT, SUM, AVG, MIN and MAX",
+          "tag": "added"
+        },
+        {
+          "slug": "group-by",
+          "title": "Group by clause"
+        },
+        {
+          "slug": "having",
+          "title": "Having clause"
+        },
+        {
+          "slug": "where-vs-having",
+          "title": "Difference between Where and Having"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "slug": "sql-operators",
+      "title": "Operators",
+      "level": "beginner",
+      "days": 7,
+      "topics": [
+        {
+          "slug": "assignment-operator",
+          "title": "Assignment operator (and variables)"
+        },
+        {
+          "slug": "arithmetic-operators",
+          "title": "Arithmetic operators"
+        },
+        {
+          "slug": "comparison-operators",
+          "title": "Comparison operators"
+        },
+        {
+          "slug": "null-values",
+          "title": "NULL: working with missing values",
+          "tag": "added"
+        },
+        {
+          "slug": "logical-operators",
+          "title": "Logical operators"
+        },
+        {
+          "slug": "in-between-like",
+          "title": "IN, BETWEEN and LIKE operators"
+        },
+        {
+          "slug": "subqueries",
+          "title": "Subqueries: a query inside a query",
+          "tag": "added"
+        },
+        {
+          "slug": "all-operator",
+          "title": "ALL operator"
+        },
+        {
+          "slug": "any-operator",
+          "title": "ANY operator"
+        },
+        {
+          "slug": "some-operator",
+          "title": "SOME operator"
+        },
+        {
+          "slug": "exists-operator",
+          "title": "EXISTS operator"
+        },
+        {
+          "slug": "union",
+          "title": "UNION and UNION ALL operators"
+        },
+        {
+          "slug": "except",
+          "title": "EXCEPT operator"
+        },
+        {
+          "slug": "intersect",
+          "title": "INTERSECT operator"
+        },
+        {
+          "slug": "set-operators-compared",
+          "title": "Differences between UNION, EXCEPT and INTERSECT"
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "slug": "sql-joins",
+      "title": "Joins",
+      "level": "beginner",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "joins-overview",
+          "title": "Joins in SQL Server"
+        },
+        {
+          "slug": "inner-join",
+          "title": "Inner join"
+        },
+        {
+          "slug": "left-join",
+          "title": "Left outer join"
+        },
+        {
+          "slug": "right-join",
+          "title": "Right outer join"
+        },
+        {
+          "slug": "full-join",
+          "title": "Full outer join"
+        },
+        {
+          "slug": "self-join",
+          "title": "Self join"
+        },
+        {
+          "slug": "cross-join",
+          "title": "Cross join"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "slug": "sql-indexes",
+      "title": "Indexes",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "indexes",
+          "title": "Indexes in SQL Server"
+        },
+        {
+          "slug": "clustered-index",
+          "title": "Clustered index"
+        },
+        {
+          "slug": "nonclustered-index",
+          "title": "Non-clustered index"
+        },
+        {
+          "slug": "index-and-dml",
+          "title": "How indexes affect INSERT, UPDATE and DELETE"
+        },
+        {
+          "slug": "unique-index",
+          "title": "Unique index"
+        },
+        {
+          "slug": "index-group-by",
+          "title": "Indexes and the GROUP BY clause"
+        },
+        {
+          "slug": "index-pros-cons",
+          "title": "Advantages and disadvantages of indexes"
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "slug": "sql-functions",
+      "title": "Built-in Functions",
+      "level": "intermediate",
+      "days": 6,
+      "topics": [
+        {
+          "slug": "string-functions",
+          "title": "Built-in string functions"
+        },
+        {
+          "slug": "date-functions",
+          "title": "Date and time functions",
+          "tag": "added"
+        },
+        {
+          "slug": "conversion-functions",
+          "title": "Converting values: CAST, CONVERT and TRY_CAST",
+          "tag": "added"
+        },
+        {
+          "slug": "case-expression",
+          "title": "CASE expressions",
+          "tag": "added"
+        },
+        {
+          "slug": "cte",
+          "title": "Common table expressions (WITH)",
+          "tag": "added"
+        },
+        {
+          "slug": "over-clause",
+          "title": "OVER clause"
+        },
+        {
+          "slug": "row-number",
+          "title": "ROW_NUMBER function"
+        },
+        {
+          "slug": "rank-dense-rank",
+          "title": "RANK and DENSE_RANK functions"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "slug": "sql-procedures-and-functions",
+      "title": "Stored Procedures and User-Defined Functions",
+      "level": "intermediate",
+      "days": 6,
+      "topics": [
+        {
+          "slug": "variables-if-while",
+          "title": "Variables, IF and WHILE",
+          "tag": "added"
+        },
+        {
+          "slug": "stored-procedure",
+          "title": "Stored procedures"
+        },
+        {
+          "slug": "procedure-return-value",
+          "title": "Return values and output parameters"
+        },
+        {
+          "slug": "temporary-procedure",
+          "title": "Temporary stored procedures"
+        },
+        {
+          "slug": "encryption-recompile",
+          "title": "Stored procedures WITH ENCRYPTION and RECOMPILE"
+        },
+        {
+          "slug": "scalar-function",
+          "title": "Scalar-valued functions"
+        },
+        {
+          "slug": "inline-table-function",
+          "title": "Inline table-valued functions"
+        },
+        {
+          "slug": "multi-statement-table-function",
+          "title": "Multi-statement table-valued functions"
+        },
+        {
+          "slug": "function-encryption-schemabinding",
+          "title": "Encryption and schema binding in functions"
+        },
+        {
+          "slug": "deterministic-functions",
+          "title": "Deterministic and non-deterministic functions"
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "slug": "sql-transactions-and-errors",
+      "title": "Transactions and Error Handling",
+      "level": "intermediate",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "transactions",
+          "title": "Transaction management"
+        },
+        {
+          "slug": "transaction-types",
+          "title": "Types of transactions"
+        },
+        {
+          "slug": "nested-transactions",
+          "title": "Nested transactions"
+        },
+        {
+          "slug": "acid",
+          "title": "ACID properties"
+        },
+        {
+          "slug": "error-handling",
+          "title": "Exception handling in SQL Server"
+        },
+        {
+          "slug": "raiserror-error",
+          "title": "RAISERROR and @@ERROR",
+          "tag": "legacy"
+        },
+        {
+          "slug": "raise-errors",
+          "title": "Raising errors yourself with THROW"
+        },
+        {
+          "slug": "try-catch",
+          "title": "TRY…CATCH"
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "slug": "sql-views",
+      "title": "Views",
+      "level": "intermediate",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "views",
+          "title": "Views"
+        },
+        {
+          "slug": "view-pros-cons",
+          "title": "Advantages and disadvantages of views"
+        },
+        {
+          "slug": "complex-views",
+          "title": "Complex views"
+        },
+        {
+          "slug": "view-options",
+          "title": "Views WITH CHECK OPTION, ENCRYPTION and SCHEMABINDING"
+        },
+        {
+          "slug": "indexed-view",
+          "title": "Indexed views"
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "slug": "sql-triggers-and-security",
+      "title": "Triggers and Security",
+      "level": "intermediate",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "triggers",
+          "title": "Triggers"
+        },
+        {
+          "slug": "inserted-deleted",
+          "title": "The inserted and deleted tables"
+        },
+        {
+          "slug": "dml-trigger-examples",
+          "title": "DML triggers: real-time examples"
+        },
+        {
+          "slug": "instead-of-trigger",
+          "title": "INSTEAD OF triggers"
+        },
+        {
+          "slug": "ddl-triggers",
+          "title": "DDL triggers"
+        },
+        {
+          "slug": "trigger-order",
+          "title": "Trigger execution order"
+        },
+        {
+          "slug": "users-and-logins",
+          "title": "Creating and managing users"
+        },
+        {
+          "slug": "logon-triggers",
+          "title": "Logon triggers"
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "slug": "sql-concurrency",
+      "title": "Concurrency and Isolation Levels",
+      "level": "advanced",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "concurrency-problems",
+          "title": "Concurrency problems and isolation levels"
+        },
+        {
+          "slug": "dirty-read",
+          "title": "Dirty read"
+        },
+        {
+          "slug": "lost-update",
+          "title": "Lost update"
+        },
+        {
+          "slug": "non-repeatable-read",
+          "title": "Non-repeatable read"
+        },
+        {
+          "slug": "phantom-read",
+          "title": "Phantom read"
+        },
+        {
+          "slug": "snapshot-isolation",
+          "title": "Snapshot isolation level"
+        },
+        {
+          "slug": "read-committed-snapshot",
+          "title": "Read committed snapshot isolation"
+        },
+        {
+          "slug": "snapshot-vs-rcsi",
+          "title": "Difference between snapshot isolation and read committed snapshot"
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "slug": "sql-deadlocks-and-blocking",
+      "title": "Deadlocks and Blocking",
+      "level": "advanced",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "deadlock",
+          "title": "Deadlock"
+        },
+        {
+          "slug": "deadlock-logging",
+          "title": "Deadlock logging in the SQL Server error log"
+        },
+        {
+          "slug": "deadlock-prevention",
+          "title": "Deadlock analysis and prevention"
+        },
+        {
+          "slug": "deadlock-profiler",
+          "title": "Capturing deadlocks with SQL Profiler",
+          "tag": "legacy"
+        },
+        {
+          "slug": "deadlock-error-handling",
+          "title": "Deadlock error handling"
+        },
+        {
+          "slug": "blocking-queries",
+          "title": "Finding blocking queries"
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "slug": "sql-design-and-advanced",
+      "title": "Database Design and Advanced Topics",
+      "level": "advanced",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "normalization",
+          "title": "Database normalization"
+        },
+        {
+          "slug": "denormalization",
+          "title": "Database de-normalization"
+        },
+        {
+          "slug": "star-snowflake",
+          "title": "Star schema vs snowflake schema"
+        },
+        {
+          "slug": "sql-agent-jobs",
+          "title": "Scheduling jobs with SQL Server Agent"
+        },
+        {
+          "slug": "how-data-is-stored",
+          "title": "How SQL Server stores data internally"
+        },
+        {
+          "slug": "change-data-capture",
+          "title": "Change Data Capture (CDC)"
+        },
+        {
+          "slug": "temporal-tables",
+          "title": "Temporal tables: automatic history",
+          "tag": "added"
+        },
+        {
+          "slug": "pivot-unpivot",
+          "title": "PIVOT and UNPIVOT"
+        },
+        {
+          "slug": "reverse-pivot",
+          "title": "Reverse PIVOT"
+        }
+      ]
+    },
+    {
+      "number": 16,
+      "slug": "sql-performance",
+      "title": "Performance Tuning",
+      "level": "advanced",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "execution-plans",
+          "title": "Reading an execution plan",
+          "tag": "added"
+        },
+        {
+          "slug": "query-performance-tips",
+          "title": "Performance improvements in SQL Server queries"
+        },
+        {
+          "slug": "server-performance-tips",
+          "title": "Performance improvements in SQL Server"
+        },
+        {
+          "slug": "unique-keys-performance",
+          "title": "Performance improvement using unique keys"
+        },
+        {
+          "slug": "scan-vs-seek",
+          "title": "When SQL Server chooses a table scan and when an index seek"
+        },
+        {
+          "slug": "covering-index",
+          "title": "Using a covering index to avoid lookups"
+        },
+        {
+          "slug": "right-column-index",
+          "title": "Creating indexes on the right columns"
+        },
+        {
+          "slug": "tuning-advisor",
+          "title": "Database Engine Tuning Advisor"
+        },
+        {
+          "slug": "query-store",
+          "title": "Query Store: finding slow queries",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 17,
+      "slug": "sql-from-csharp",
+      "title": "Using SQL Server from C#",
+      "level": "advanced",
+      "days": 4,
+      "tag": "added",
+      "topics": [
+        {
+          "slug": "connecting-from-csharp",
+          "title": "Connecting from C# with Microsoft.Data.SqlClient"
+        },
+        {
+          "slug": "parameters-sql-injection",
+          "title": "Parameters and SQL injection"
+        },
+        {
+          "slug": "reading-rows",
+          "title": "Reading rows with SqlDataReader"
+        },
+        {
+          "slug": "calling-procedures",
+          "title": "Calling a stored procedure from C#"
+        },
+        {
+          "slug": "transactions-from-csharp",
+          "title": "Transactions from C#"
+        },
+        {
+          "slug": "dapper-ef-core",
+          "title": "Dapper and Entity Framework Core: a first look"
+        }
+      ]
+    }
+  ],
+  "finish": {
+    "title": "The Finish Line",
+    "days": 5,
+    "items": [
+      {
+        "slug": "sql-capstone",
+        "title": "Capstone project: a library database"
+      },
+      {
+        "slug": "sql-next-steps",
+        "title": "What to learn next"
+      }
+    ]
+  }
+}

@@ -1,0 +1,1306 @@
+{
+  "title": "C# and .NET: Zero to Advanced",
+  "short": "C# and .NET",
+  "language": "csharp",
+  "subtitle": "Learn to write real programs in C#, one small step at a time. No computer science background needed.",
+  "schedule": {
+    "length": "About 6 months",
+    "hoursPerDay": 1.5,
+    "daysPerWeek": 5,
+    "tools": ".NET 10 SDK (LTS) with VS Code or Visual Studio"
+  },
+  "audience": {
+    "summary": "This course is for complete beginners. You don't need a computer science degree or any coding experience. If you can use a computer and type, you can learn this.",
+    "points": [
+      "You have never written code, or you have only tried a little",
+      "You want a job as a .NET developer, or you want to build your own tools",
+      "You like learning by doing: read a little, then type the code and run it"
+    ]
+  },
+  "outcomes": [
+    "Write console apps (programs that run in a text window), like a calculator, a quiz or a to-do list",
+    "Organise your code into classes and objects, the way professional teams do",
+    "Store and search data with lists and dictionaries, and save it to files",
+    "Handle mistakes calmly, so your program doesn't crash in front of a user",
+    "Make programs do many jobs at the same time without freezing",
+    "Build a complete shop management app from start to finish"
+  ],
+  "levels": [
+    {
+      "id": "beginner",
+      "name": "Beginner",
+      "summary": "Write your first programs. Store information, make decisions, repeat work and split your code into small functions."
+    },
+    {
+      "id": "intermediate",
+      "name": "Intermediate",
+      "summary": "Think like a professional developer. Build with classes and objects, handle errors, work with collections of data and save it to files."
+    },
+    {
+      "id": "advanced",
+      "name": "Advanced",
+      "summary": "Make programs fast and modern. Do many jobs at once, see how .NET runs your code, and use the newest C# features and libraries."
+    }
+  ],
+  "lessonFormat": {
+    "intro": "Every topic is short (about 2 minutes of reading) and always has the same four parts, so you always know where to look. Each module then ends with a hands-on practice, a self-check and a quiz.",
+    "parts": [
+      {
+        "key": "what",
+        "title": "What it is",
+        "text": "The idea in two or three plain sentences."
+      },
+      {
+        "key": "analogy",
+        "title": "Real-life comparison",
+        "text": "The same idea from everyday life."
+      },
+      {
+        "key": "code",
+        "title": "Tiny example",
+        "text": "A few lines of real C#, with a comment on every line. Press Run to see the output, Edit to try your own changes, or Download to run it in VS Code."
+      },
+      {
+        "key": "why",
+        "title": "Why it matters",
+        "text": "When a real developer uses it."
+      }
+    ],
+    "example": {
+      "title": "Data Types",
+      "what": "A program stores information in labelled boxes called variables. The data type is the kind of box: text, whole number, decimal number, or yes/no.",
+      "analogy": "In a kitchen, milk goes in a bottle and eggs go in a tray. Each thing gets the container that suits it.",
+      "code": [
+        "string name = \"Ravi\";    // text",
+        "int age = 20;            // whole number",
+        "double height = 5.7;     // decimal number",
+        "bool passed = true;      // yes or no"
+      ],
+      "why": "The right type keeps your data correct and your program fast. For example, always use `decimal` for money."
+    }
+  },
+  "modules": [
+    {
+      "number": 1,
+      "slug": "getting-started",
+      "title": "Getting Started",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "what-are-csharp-and-dotnet",
+          "title": "What C# and .NET are, and what you can build with them"
+        },
+        {
+          "slug": "dotnet-framework-vs-modern-dotnet",
+          "title": ".NET Framework vs modern .NET",
+          "tag": "added"
+        },
+        {
+          "slug": "installing-the-tools",
+          "title": "Installing Visual Studio (or VS Code) and the .NET SDK"
+        },
+        {
+          "slug": "your-first-program",
+          "title": "Creating and running your first program"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "slug": "csharp-basics",
+      "title": "C# Basics",
+      "level": "beginner",
+      "days": 7,
+      "topics": [
+        {
+          "slug": "basic-structure",
+          "title": "Basic structure of a C# program"
+        },
+        {
+          "slug": "top-level-statements",
+          "title": "Top-level statements",
+          "note": "Moved here from Module 23, because every modern C# program you write from Module 1 onwards already uses it."
+        },
+        {
+          "slug": "console-class",
+          "title": "Console class (methods and properties)"
+        },
+        {
+          "slug": "data-types",
+          "title": "Data types"
+        },
+        {
+          "slug": "literals",
+          "title": "Literals"
+        },
+        {
+          "slug": "variables",
+          "title": "Variables"
+        },
+        {
+          "slug": "var-keyword",
+          "title": "The var keyword"
+        },
+        {
+          "slug": "type-casting",
+          "title": "Type casting"
+        },
+        {
+          "slug": "operators",
+          "title": "Operators"
+        },
+        {
+          "slug": "checked-and-unchecked",
+          "title": "Checked and unchecked keywords"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "slug": "decisions-and-loops",
+      "title": "Making Decisions and Repeating Things",
+      "level": "beginner",
+      "days": 6,
+      "topics": [
+        {
+          "slug": "control-flow",
+          "title": "Control flow statements"
+        },
+        {
+          "slug": "if-else",
+          "title": "If-else"
+        },
+        {
+          "slug": "switch",
+          "title": "Switch"
+        },
+        {
+          "slug": "loops-overview",
+          "title": "Loops overview"
+        },
+        {
+          "slug": "while-loop",
+          "title": "While loop"
+        },
+        {
+          "slug": "do-while-loop",
+          "title": "Do-while loop"
+        },
+        {
+          "slug": "for-loop",
+          "title": "For loop"
+        },
+        {
+          "slug": "break",
+          "title": "Break"
+        },
+        {
+          "slug": "continue",
+          "title": "Continue"
+        },
+        {
+          "slug": "goto",
+          "title": "Goto"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "slug": "functions-input-output",
+      "title": "Functions, Input and Output",
+      "level": "beginner",
+      "days": 7,
+      "topics": [
+        {
+          "slug": "functions",
+          "title": "Functions"
+        },
+        {
+          "slug": "user-defined-functions",
+          "title": "User-defined functions"
+        },
+        {
+          "slug": "call-by-value-and-reference",
+          "title": "Call by value and call by reference"
+        },
+        {
+          "slug": "ref-vs-out",
+          "title": "Ref vs out"
+        },
+        {
+          "slug": "optional-parameters",
+          "title": "Optional parameters"
+        },
+        {
+          "slug": "named-parameters",
+          "title": "Named parameters"
+        },
+        {
+          "slug": "recursion",
+          "title": "Recursion"
+        },
+        {
+          "slug": "user-input-and-output",
+          "title": "User input and output"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "slug": "arrays-strings-enums",
+      "title": "Arrays, Strings and Enums",
+      "level": "beginner",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "arrays",
+          "title": "Arrays"
+        },
+        {
+          "slug": "two-dimensional-arrays",
+          "title": "2D arrays"
+        },
+        {
+          "slug": "arrays-pros-and-cons",
+          "title": "Advantages and disadvantages of arrays"
+        },
+        {
+          "slug": "foreach-loop",
+          "title": "Foreach loop"
+        },
+        {
+          "slug": "command-line-arguments",
+          "title": "Command line arguments",
+          "note": "Moved here from Module 4, because command line arguments arrive as an array, which you learn in this module."
+        },
+        {
+          "slug": "strings",
+          "title": "Strings"
+        },
+        {
+          "slug": "enums",
+          "title": "Enums"
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "slug": "classes-and-objects",
+      "title": "Classes and Objects",
+      "level": "intermediate",
+      "days": 9,
+      "topics": [
+        {
+          "slug": "intro-to-oop",
+          "title": "Introduction to object-oriented programming (OOP)"
+        },
+        {
+          "slug": "classes-and-objects",
+          "title": "Classes and objects"
+        },
+        {
+          "slug": "reference-vs-instance",
+          "title": "Variable reference vs instance of a class"
+        },
+        {
+          "slug": "constructors",
+          "title": "Constructors"
+        },
+        {
+          "slug": "types-of-constructors",
+          "title": "Types of constructors"
+        },
+        {
+          "slug": "why-constructors",
+          "title": "Why we need constructors"
+        },
+        {
+          "slug": "static-vs-non-static-constructors",
+          "title": "Static vs non-static constructors"
+        },
+        {
+          "slug": "private-constructors",
+          "title": "Private constructors"
+        },
+        {
+          "slug": "access-specifiers",
+          "title": "Access specifiers"
+        },
+        {
+          "slug": "properties",
+          "title": "Properties"
+        },
+        {
+          "slug": "static-keyword",
+          "title": "The static keyword"
+        },
+        {
+          "slug": "static-vs-non-static-members",
+          "title": "Static vs non-static members"
+        },
+        {
+          "slug": "static-class",
+          "title": "Static class"
+        },
+        {
+          "slug": "const-and-readonly",
+          "title": "Const and read-only"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "slug": "oop-pillars",
+      "title": "OOP Pillars: Encapsulation, Abstraction, Inheritance",
+      "level": "intermediate",
+      "days": 9,
+      "topics": [
+        {
+          "slug": "encapsulation",
+          "title": "Encapsulation"
+        },
+        {
+          "slug": "abstraction",
+          "title": "Abstraction"
+        },
+        {
+          "slug": "inheritance",
+          "title": "Inheritance"
+        },
+        {
+          "slug": "types-of-inheritance",
+          "title": "Types of inheritance"
+        },
+        {
+          "slug": "inheritance-in-real-apps",
+          "title": "How to use inheritance in real applications"
+        },
+        {
+          "slug": "is-a-and-has-a",
+          "title": "IS-A and HAS-A relationships"
+        },
+        {
+          "slug": "generalization-and-specialization",
+          "title": "Generalization and specialization"
+        },
+        {
+          "slug": "abstract-classes",
+          "title": "Abstract classes and abstract methods",
+          "tag": "interview"
+        },
+        {
+          "slug": "interfaces",
+          "title": "Interfaces",
+          "tag": "interview"
+        },
+        {
+          "slug": "multiple-inheritance",
+          "title": "Multiple inheritance (with a real-time example)"
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "slug": "polymorphism",
+      "title": "Polymorphism and Special Class Features",
+      "level": "intermediate",
+      "days": 8,
+      "topics": [
+        {
+          "slug": "polymorphism",
+          "title": "Polymorphism"
+        },
+        {
+          "slug": "method-overloading",
+          "title": "Method overloading"
+        },
+        {
+          "slug": "operator-overloading",
+          "title": "Operator overloading"
+        },
+        {
+          "slug": "method-overriding",
+          "title": "Method overriding"
+        },
+        {
+          "slug": "method-hiding",
+          "title": "Method hiding"
+        },
+        {
+          "slug": "overriding-tostring",
+          "title": "Overriding ToString"
+        },
+        {
+          "slug": "overriding-equals",
+          "title": "Overriding Equals"
+        },
+        {
+          "slug": "convert-tostring-vs-tostring",
+          "title": "Convert.ToString vs ToString"
+        },
+        {
+          "slug": "partial-classes-and-methods",
+          "title": "Partial classes and partial methods"
+        },
+        {
+          "slug": "sealed-classes-and-methods",
+          "title": "Sealed classes and sealed methods"
+        },
+        {
+          "slug": "extension-methods",
+          "title": "Extension methods"
+        },
+        {
+          "slug": "indexers",
+          "title": "Indexers (with a real-time example)"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "slug": "oop-real-time-examples",
+      "title": "OOP Real-Time Examples",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "encapsulation-example",
+          "title": "Real-time example: Encapsulation"
+        },
+        {
+          "slug": "abstraction-example",
+          "title": "Real-time example: Abstraction"
+        },
+        {
+          "slug": "inheritance-example",
+          "title": "Real-time example: Inheritance"
+        },
+        {
+          "slug": "polymorphism-example",
+          "title": "Real-time example: Polymorphism"
+        },
+        {
+          "slug": "interface-example",
+          "title": "Real-time example: Interface"
+        },
+        {
+          "slug": "abstract-class-example",
+          "title": "Real-time example: Abstract class"
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "slug": "memory-and-cleanup",
+      "title": "Memory and Cleanup",
+      "level": "intermediate",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "stack-and-heap",
+          "title": "Stack and heap memory"
+        },
+        {
+          "slug": "boxing-and-unboxing",
+          "title": "Boxing and unboxing"
+        },
+        {
+          "slug": "destructors",
+          "title": "Destructors"
+        },
+        {
+          "slug": "garbage-collection",
+          "title": "Garbage collection"
+        },
+        {
+          "slug": "finalize-vs-dispose",
+          "title": "Finalize vs Dispose"
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "slug": "handling-errors",
+      "title": "Handling Errors",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "exception-handling",
+          "title": "Exception handling"
+        },
+        {
+          "slug": "multiple-catch-blocks",
+          "title": "Multiple catch blocks"
+        },
+        {
+          "slug": "finally-block",
+          "title": "Finally block"
+        },
+        {
+          "slug": "custom-exceptions",
+          "title": "Custom exceptions"
+        },
+        {
+          "slug": "inner-exception",
+          "title": "Inner exception"
+        },
+        {
+          "slug": "exception-handling-mistakes",
+          "title": "Exception handling abuse (common mistakes)"
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "slug": "delegates-lambdas-events",
+      "title": "Delegates, Lambdas and Events",
+      "level": "intermediate",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "events-delegates-handlers",
+          "title": "Roles of events, delegates and event handlers"
+        },
+        {
+          "slug": "delegates",
+          "title": "Delegates"
+        },
+        {
+          "slug": "multicast-delegates",
+          "title": "Multicast delegates"
+        },
+        {
+          "slug": "delegates-real-time-example",
+          "title": "Delegates real-time example"
+        },
+        {
+          "slug": "anonymous-methods",
+          "title": "Anonymous methods"
+        },
+        {
+          "slug": "lambda-expressions",
+          "title": "Lambda expressions"
+        },
+        {
+          "slug": "events",
+          "title": "Events"
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "slug": "collections-and-generics",
+      "title": "Collections and Generics",
+      "level": "intermediate",
+      "days": 10,
+      "topics": [
+        {
+          "slug": "collections-overview",
+          "title": "Collections overview"
+        },
+        {
+          "slug": "arraylist",
+          "title": "Non-generic collections: ArrayList"
+        },
+        {
+          "slug": "hashtable",
+          "title": "Non-generic collections: Hashtable"
+        },
+        {
+          "slug": "non-generic-stack",
+          "title": "Non-generic collections: Stack"
+        },
+        {
+          "slug": "non-generic-queue",
+          "title": "Non-generic collections: Queue"
+        },
+        {
+          "slug": "non-generic-sortedlist",
+          "title": "Non-generic collections: SortedList"
+        },
+        {
+          "slug": "non-generic-pros-and-cons",
+          "title": "Advantages and disadvantages of non-generic collections"
+        },
+        {
+          "slug": "generics",
+          "title": "Generics"
+        },
+        {
+          "slug": "generic-constraints",
+          "title": "Generic constraints"
+        },
+        {
+          "slug": "generic-delegates",
+          "title": "Generic delegates: Func, Action and Predicate",
+          "note": "Moved here from Module 12, because Func, Action and Predicate are generic, and you learn generics just before this topic."
+        },
+        {
+          "slug": "generic-collections-overview",
+          "title": "Generic collections overview"
+        },
+        {
+          "slug": "list",
+          "title": "List<T>"
+        },
+        {
+          "slug": "sorting-complex-types",
+          "title": "Sorting a list of complex types"
+        },
+        {
+          "slug": "comparison-delegate",
+          "title": "Comparison delegate"
+        },
+        {
+          "slug": "dictionary",
+          "title": "Dictionary<TKey, TValue>"
+        },
+        {
+          "slug": "arraylist-and-dictionary",
+          "title": "Converting between ArrayList and Dictionary"
+        },
+        {
+          "slug": "list-vs-dictionary",
+          "title": "List vs Dictionary"
+        },
+        {
+          "slug": "generic-stack",
+          "title": "Stack<T>"
+        },
+        {
+          "slug": "generic-queue",
+          "title": "Queue<T>"
+        },
+        {
+          "slug": "hashset",
+          "title": "HashSet<T>"
+        },
+        {
+          "slug": "sorted-list",
+          "title": "SortedList<TKey, TValue>"
+        },
+        {
+          "slug": "sorted-set",
+          "title": "SortedSet<T>"
+        },
+        {
+          "slug": "sorted-dictionary",
+          "title": "SortedDictionary<TKey, TValue>"
+        },
+        {
+          "slug": "linked-list",
+          "title": "LinkedList<T>"
+        },
+        {
+          "slug": "linq-basics",
+          "title": "LINQ basics: filtering, sorting and searching collections",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "slug": "file-handling",
+      "title": "File Handling",
+      "level": "intermediate",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "file-handling-overview",
+          "title": "File handling overview"
+        },
+        {
+          "slug": "filestream",
+          "title": "FileStream"
+        },
+        {
+          "slug": "streamreader-and-streamwriter",
+          "title": "StreamReader and StreamWriter"
+        },
+        {
+          "slug": "file-class",
+          "title": "File class"
+        },
+        {
+          "slug": "textwriter-and-textreader",
+          "title": "TextWriter and TextReader"
+        },
+        {
+          "slug": "binarywriter-and-binaryreader",
+          "title": "BinaryWriter and BinaryReader"
+        },
+        {
+          "slug": "stringwriter-and-stringreader",
+          "title": "StringWriter and StringReader"
+        },
+        {
+          "slug": "fileinfo",
+          "title": "FileInfo"
+        },
+        {
+          "slug": "directoryinfo",
+          "title": "DirectoryInfo"
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "slug": "multithreading",
+      "title": "Multithreading",
+      "level": "advanced",
+      "days": 7,
+      "topics": [
+        {
+          "slug": "multithreading",
+          "title": "Multithreading"
+        },
+        {
+          "slug": "thread-class",
+          "title": "Thread class"
+        },
+        {
+          "slug": "passing-data-to-a-thread",
+          "title": "Passing data to a thread safely"
+        },
+        {
+          "slug": "getting-data-from-a-thread",
+          "title": "Getting data back from a thread"
+        },
+        {
+          "slug": "join-and-isalive",
+          "title": "Join and IsAlive"
+        },
+        {
+          "slug": "thread-life-cycle",
+          "title": "Thread life cycle"
+        },
+        {
+          "slug": "thread-priorities",
+          "title": "Thread priorities"
+        },
+        {
+          "slug": "foreground-and-background-threads",
+          "title": "Foreground and background threads"
+        },
+        {
+          "slug": "thread-pool",
+          "title": "Thread pool"
+        },
+        {
+          "slug": "thread-synchronization",
+          "title": "Thread synchronization"
+        },
+        {
+          "slug": "lock",
+          "title": "Lock"
+        },
+        {
+          "slug": "monitor",
+          "title": "Monitor"
+        },
+        {
+          "slug": "mutex",
+          "title": "Mutex"
+        },
+        {
+          "slug": "semaphore",
+          "title": "Semaphore"
+        },
+        {
+          "slug": "semaphoreslim",
+          "title": "SemaphoreSlim"
+        },
+        {
+          "slug": "deadlock",
+          "title": "Deadlock"
+        },
+        {
+          "slug": "autoresetevent-and-manualresetevent",
+          "title": "AutoResetEvent and ManualResetEvent"
+        },
+        {
+          "slug": "inter-thread-communication",
+          "title": "Inter-thread communication"
+        },
+        {
+          "slug": "stopping-a-thread",
+          "title": "How to stop a thread"
+        },
+        {
+          "slug": "performance-testing",
+          "title": "Performance testing a multithreaded app"
+        },
+        {
+          "slug": "debugging-multithreaded-apps",
+          "title": "Debugging a multithreaded app"
+        }
+      ]
+    },
+    {
+      "number": 16,
+      "slug": "concurrent-collections",
+      "title": "Thread-Safe (Concurrent) Collections",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "concurrent-collections-overview",
+          "title": "Concurrent collections overview"
+        },
+        {
+          "slug": "concurrentdictionary",
+          "title": "ConcurrentDictionary"
+        },
+        {
+          "slug": "concurrentqueue",
+          "title": "ConcurrentQueue"
+        },
+        {
+          "slug": "concurrentstack",
+          "title": "ConcurrentStack"
+        },
+        {
+          "slug": "concurrentbag",
+          "title": "ConcurrentBag"
+        },
+        {
+          "slug": "blockingcollection",
+          "title": "BlockingCollection"
+        }
+      ]
+    },
+    {
+      "number": 17,
+      "slug": "async-await",
+      "title": "Asynchronous Programming (async/await)",
+      "level": "advanced",
+      "days": 7,
+      "topics": [
+        {
+          "slug": "intro-to-concurrency",
+          "title": "Introduction to concurrency"
+        },
+        {
+          "slug": "async-and-await",
+          "title": "async and await"
+        },
+        {
+          "slug": "task",
+          "title": "Task"
+        },
+        {
+          "slug": "returning-a-value-from-a-task",
+          "title": "Returning a value from a Task"
+        },
+        {
+          "slug": "running-multiple-tasks",
+          "title": "Running multiple tasks"
+        },
+        {
+          "slug": "limiting-tasks",
+          "title": "Limiting how many tasks run at once"
+        },
+        {
+          "slug": "cancellation-token",
+          "title": "Cancelling a task with CancellationToken"
+        },
+        {
+          "slug": "synchronous-method-with-task",
+          "title": "Creating a synchronous method using Task"
+        },
+        {
+          "slug": "retry-pattern",
+          "title": "Retry pattern"
+        },
+        {
+          "slug": "only-one-pattern",
+          "title": "Only-one pattern"
+        },
+        {
+          "slug": "controlling-task-result",
+          "title": "Controlling the result of a task"
+        },
+        {
+          "slug": "task-based-async",
+          "title": "Task-based asynchronous programming"
+        },
+        {
+          "slug": "continuation-tasks",
+          "title": "Continuation tasks"
+        },
+        {
+          "slug": "attached-child-tasks",
+          "title": "Attached child tasks"
+        },
+        {
+          "slug": "valuetask",
+          "title": "ValueTask"
+        },
+        {
+          "slug": "cancelling-non-cancellable-task",
+          "title": "Cancelling a non-cancellable task"
+        },
+        {
+          "slug": "async-streams",
+          "title": "Asynchronous streams"
+        },
+        {
+          "slug": "cancelling-async-streams",
+          "title": "Cancelling an asynchronous stream"
+        }
+      ]
+    },
+    {
+      "number": 18,
+      "slug": "parallel-programming",
+      "title": "Parallel Programming",
+      "level": "advanced",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "task-parallel-library",
+          "title": "Task Parallel Library (TPL)"
+        },
+        {
+          "slug": "parallel-for",
+          "title": "Parallel.For"
+        },
+        {
+          "slug": "parallel-foreach",
+          "title": "Parallel.ForEach"
+        },
+        {
+          "slug": "parallel-invoke",
+          "title": "Parallel.Invoke"
+        },
+        {
+          "slug": "max-degree-of-parallelism",
+          "title": "Maximum degree of parallelism"
+        },
+        {
+          "slug": "cancelling-parallel-operations",
+          "title": "Cancelling parallel operations"
+        },
+        {
+          "slug": "race-conditions",
+          "title": "Atomic methods, thread safety and race conditions"
+        },
+        {
+          "slug": "interlocked-vs-lock",
+          "title": "Interlocked vs lock"
+        },
+        {
+          "slug": "plinq",
+          "title": "Parallel LINQ (PLINQ)"
+        },
+        {
+          "slug": "threading-vs-async-vs-parallel",
+          "title": "Multithreading vs asynchronous vs parallel programming"
+        }
+      ]
+    },
+    {
+      "number": 19,
+      "slug": "dynamic-reflection-volatile",
+      "title": "Dynamic, Reflection and Volatile",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "dynamic-type",
+          "title": "The dynamic type"
+        },
+        {
+          "slug": "var-vs-dynamic",
+          "title": "var vs dynamic"
+        },
+        {
+          "slug": "reflection",
+          "title": "Reflection"
+        },
+        {
+          "slug": "dynamic-vs-reflection",
+          "title": "Dynamic vs reflection"
+        },
+        {
+          "slug": "volatile-keyword",
+          "title": "The volatile keyword"
+        }
+      ]
+    },
+    {
+      "number": 20,
+      "slug": "how-dotnet-runs-your-code",
+      "title": "How .NET Runs Your Code",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "dotnet-framework-overview",
+          "title": ".NET Framework overview"
+        },
+        {
+          "slug": "clr",
+          "title": "Common Language Runtime (CLR)"
+        },
+        {
+          "slug": "execution-process",
+          "title": ".NET program execution process"
+        },
+        {
+          "slug": "intermediate-language",
+          "title": "Intermediate Language (ILDASM and ILASM)"
+        },
+        {
+          "slug": "common-type-system",
+          "title": "Common Type System (CTS)"
+        },
+        {
+          "slug": "common-language-specification",
+          "title": "Common Language Specification (CLS)"
+        },
+        {
+          "slug": "managed-vs-unmanaged-code",
+          "title": "Managed vs unmanaged code"
+        },
+        {
+          "slug": "assemblies-dll-and-exe",
+          "title": "Assemblies, DLL and EXE"
+        },
+        {
+          "slug": "app-domain",
+          "title": "App Domain",
+          "tag": "older"
+        },
+        {
+          "slug": "strong-and-weak-assemblies",
+          "title": "Strong and weak assemblies",
+          "tag": "older"
+        },
+        {
+          "slug": "gac",
+          "title": "Installing an assembly into the GAC",
+          "tag": "older"
+        },
+        {
+          "slug": "dll-hell",
+          "title": "DLL Hell problem and solution",
+          "tag": "older"
+        }
+      ]
+    },
+    {
+      "number": 21,
+      "slug": "csharp-7-features",
+      "title": "C# 7 Features",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "csharp-7-overview",
+          "title": "Overview of C# 7"
+        },
+        {
+          "slug": "out-variables",
+          "title": "Out variables"
+        },
+        {
+          "slug": "pattern-matching",
+          "title": "Pattern matching"
+        },
+        {
+          "slug": "digit-separators",
+          "title": "Digit separators"
+        },
+        {
+          "slug": "tuples",
+          "title": "Tuples"
+        },
+        {
+          "slug": "deconstructing-tuples",
+          "title": "Splitting (deconstructing) tuples"
+        },
+        {
+          "slug": "local-functions",
+          "title": "Local functions"
+        },
+        {
+          "slug": "ref-returns-and-ref-locals",
+          "title": "Ref returns and ref locals"
+        },
+        {
+          "slug": "generalized-async-return-types",
+          "title": "Generalized async return types"
+        },
+        {
+          "slug": "expression-bodied-members",
+          "title": "Expression-bodied members"
+        },
+        {
+          "slug": "throw-expressions",
+          "title": "Throw expressions"
+        },
+        {
+          "slug": "async-main",
+          "title": "Async Main"
+        }
+      ]
+    },
+    {
+      "number": 22,
+      "slug": "csharp-8-features",
+      "title": "C# 8 Features",
+      "level": "advanced",
+      "days": 3,
+      "note": "Asynchronous streams are covered in Module 17.",
+      "topics": [
+        {
+          "slug": "csharp-8-overview",
+          "title": "Overview of C# 8"
+        },
+        {
+          "slug": "readonly-structs",
+          "title": "Readonly structs"
+        },
+        {
+          "slug": "default-interface-methods",
+          "title": "Default interface methods"
+        },
+        {
+          "slug": "pattern-matching-improvements",
+          "title": "Pattern matching improvements"
+        },
+        {
+          "slug": "using-declarations",
+          "title": "Using declarations"
+        },
+        {
+          "slug": "static-local-functions",
+          "title": "Static local functions"
+        },
+        {
+          "slug": "disposable-ref-structs",
+          "title": "Disposable ref structs"
+        },
+        {
+          "slug": "nullable-reference-types",
+          "title": "Nullable reference types"
+        },
+        {
+          "slug": "asynchronous-disposable",
+          "title": "Asynchronous disposable"
+        },
+        {
+          "slug": "indices-and-ranges",
+          "title": "Indices and ranges"
+        },
+        {
+          "slug": "null-coalescing-assignment",
+          "title": "Null-coalescing assignment (??=)"
+        },
+        {
+          "slug": "unmanaged-constructed-types",
+          "title": "Unmanaged constructed types"
+        },
+        {
+          "slug": "stackalloc",
+          "title": "stackalloc"
+        }
+      ]
+    },
+    {
+      "number": 23,
+      "slug": "newer-csharp-features",
+      "title": "Newer C# Features",
+      "level": "advanced",
+      "days": 2,
+      "tag": "added",
+      "note": "Top-level statements are covered in Module 2.",
+      "topics": [
+        {
+          "slug": "records",
+          "title": "Records"
+        },
+        {
+          "slug": "init-only-properties",
+          "title": "Init-only properties"
+        },
+        {
+          "slug": "global-using-directives",
+          "title": "Global using directives"
+        },
+        {
+          "slug": "file-scoped-namespaces",
+          "title": "File-scoped namespaces"
+        },
+        {
+          "slug": "latest-features-tour",
+          "title": "A quick tour of other useful features from the latest C# versions"
+        }
+      ]
+    },
+    {
+      "number": 24,
+      "slug": "nuget-and-automapper",
+      "title": "Using Libraries: NuGet and AutoMapper",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "nuget-packages",
+          "title": "NuGet packages: how to add a library to your project",
+          "tag": "added"
+        },
+        {
+          "slug": "excel-import-export",
+          "title": "Exporting and importing Excel data",
+          "note": "Moved here from Module 14, because reading and writing Excel files needs a NuGet library, which you learn just before this topic."
+        },
+        {
+          "slug": "automapper-basics",
+          "title": "AutoMapper basics"
+        },
+        {
+          "slug": "complex-mapping",
+          "title": "Complex mapping"
+        },
+        {
+          "slug": "complex-to-primitive-mapping",
+          "title": "Mapping a complex type to a primitive type"
+        },
+        {
+          "slug": "reverse-mapping",
+          "title": "Reverse mapping"
+        },
+        {
+          "slug": "conditional-mapping",
+          "title": "Conditional mapping"
+        },
+        {
+          "slug": "ignore-method",
+          "title": "The Ignore method"
+        },
+        {
+          "slug": "fixed-and-dynamic-values",
+          "title": "Fixed and dynamic values in destination properties"
+        }
+      ]
+    }
+  ],
+  "finish": {
+    "title": "The Finish Line",
+    "days": 5,
+    "items": [
+      {
+        "slug": "capstone",
+        "title": "Capstone project: Shop management console app"
+      },
+      {
+        "slug": "next-steps",
+        "title": "What to learn next"
+      }
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "intro": "Well done! Your API now tells the platform whether it is alive and ready, counts what matters to the business, and shows every request as a trace with its logs. Here is what to learn next. The first ones are short courses on this site.",
+  "items": [
+    {
+      "title": "Background work",
+      "text": "Work that runs outside a request, like sending emails or cleaning up old bookings, needs observing too. **Hosted services** and queues run it, and their own spans and metrics show whether it keeps up."
+    },
+    {
+      "title": "Identity providers",
+      "text": "Hand logins to a service like **Microsoft Entra ID** or Keycloak. Sign-in failures and token errors then become something else worth counting and alerting on."
+    },
+    {
+      "title": "The OpenTelemetry Collector",
+      "text": "In bigger systems, apps send OTLP to a **Collector** instead of straight to a tool. It batches, filters, samples and forwards the data, so changing tools or adding a second one needs no change to any app."
+    },
+    {
+      "title": "Grafana, Prometheus and Tempo",
+      "text": "The best-known free monitoring stack: **Prometheus** for metrics, **Loki** for logs, **Tempo** for traces and **Grafana** for dashboards and alerts. It runs in Docker, so you can try it next to the Aspire dashboard."
+    },
+    {
+      "title": ".NET Aspire for local development",
+      "text": "The dashboard you used is part of **Aspire**, which can also start your API, its database and other services together with one command, with telemetry already connected."
+    },
+    {
+      "title": "Diagnosing a problem in production",
+      "text": "When metrics aren't enough: **dotnet-trace** records what the app was doing, and **dotnet-dump** captures its memory. Learn when to use each, and how to read the results in Visual Studio."
+    },
+    {
+      "title": "Site reliability engineering",
+      "text": "SLOs, error budgets and good alerts come from SRE. Google's free book *Site Reliability Engineering* explains how teams run services that millions of people rely on."
+    }
+  ]
+}

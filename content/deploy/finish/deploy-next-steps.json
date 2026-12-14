@@ -1,0 +1,29 @@
+{
+  "intro": "Well done! Your API now leaves your laptop safely: production settings, HTTPS behind a proxy, Docker, Linux, Azure and automatic releases. Here is what to learn next. The first ones are short courses on this site.",
+  "items": [
+    {
+      "title": "Health checks, metrics and tracing",
+      "text": "Once it is live, you need to know how it is doing. Add `/health` endpoints for the platform, and use **OpenTelemetry** to see request times and errors in tools like Grafana or Azure Monitor."
+    },
+    {
+      "title": "Clean Architecture",
+      "text": "Keep a growing API easy to change by splitting it into layers, so business rules don't depend on EF Core or ASP.NET Core and each part can be tested on its own."
+    },
+    {
+      "title": "Infrastructure as code",
+      "text": "Describe your resource group, App Service plan and Key Vault in files (**Bicep** or **Terraform**) that live in Git, instead of typing `az` commands, so every environment is created the same way."
+    },
+    {
+      "title": ".NET Aspire",
+      "text": "Run an API, its database and its other services together on your laptop with one command and a dashboard, and deploy them to Azure Container Apps with `azd up`."
+    },
+    {
+      "title": "Kubernetes",
+      "text": "For many services and big teams: learn pods, deployments and services, then a managed cluster such as Azure Kubernetes Service. Container Apps is built on it, so your images already fit."
+    },
+    {
+      "title": "Security scanning",
+      "text": "Let tools check for you: **Dependabot** for vulnerable libraries, **CodeQL** for risky code, and image scanners such as Trivy for problems in your container's operating system."
+    }
+  ]
+}

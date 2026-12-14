@@ -1,0 +1,33 @@
+{
+  "intro": "You can now build gRPC services with streaming, security and safe contracts, and GraphQL APIs on a real database with paging, DataLoaders and limits. Here are good next steps, roughly in the order they become useful.",
+  "items": [
+    {
+      "title": "A real front end",
+      "text": "Call your GraphQL API from a Vue, React or Blazor app (the Front End course), with a client that caches results and only asks for what each component shows."
+    },
+    {
+      "title": "GraphQL subscriptions",
+      "text": "Hot Chocolate can push changes to clients over WebSockets or server-sent events, so screens update by themselves, like SignalR but described in the schema."
+    },
+    {
+      "title": "Typed GraphQL clients",
+      "text": "Strawberry Shake, from the makers of Hot Chocolate, turns your .graphql queries into C# classes, so a .NET app calls a GraphQL API with full type checking."
+    },
+    {
+      "title": "Many services, one graph",
+      "text": "Hot Chocolate Fusion joins several GraphQL services into one schema, so the app sees one API while each team owns its own part."
+    },
+    {
+      "title": "Contract checks for .proto files",
+      "text": "Tools like Buf lint .proto files and fail the build when a change would break existing clients, so the rules from Module 3 are checked for you."
+    },
+    {
+      "title": "gRPC in production",
+      "text": "Learn health checks, client-side load balancing and retries in Grpc.Net.Client, and how gateways such as YARP or Envoy route gRPC traffic."
+    },
+    {
+      "title": "Load testing",
+      "text": "Measure before you tune: tools like ghz (for gRPC) and k6 (for GraphQL and REST) show how many calls a second your API handles, and where it slows down."
+    }
+  ]
+}

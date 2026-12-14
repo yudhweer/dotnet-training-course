@@ -1,0 +1,372 @@
+{
+  "goals": [
+    "By the end you can write AFTER and INSTEAD OF triggers that react to changes, using the inserted and deleted tables.",
+    "By the end you can guard the database's design with a DDL trigger, and control the order triggers run in.",
+    "By the end you can create a login and a user, give them only the rights they need, and explain what logon triggers do."
+  ],
+  "topics": [
+    {
+      "slug": "triggers",
+      "what": "A **trigger** is code that runs by itself when something happens. **DML triggers** react to INSERT, UPDATE or DELETE on a table; **DDL triggers** react to CREATE, ALTER or DROP; **logon triggers** react to someone logging in. An `AFTER` trigger runs right after the change, inside the same transaction, so it can still undo it.",
+      "analogy": "A motion-sensor light: nobody switches it on; it reacts by itself whenever someone walks past.",
+      "code": [
+        "CREATE TRIGGER trg_Products_Changed",
+        "ON Products",
+        "AFTER INSERT, UPDATE, DELETE     -- when it fires",
+        "AS",
+        "BEGIN",
+        "    PRINT 'Products changed!';   -- runs automatically",
+        "END;",
+        "GO",
+        "UPDATE Products SET Stock = 50 WHERE ProductId = 3;  -- fires it"
+      ],
+      "output": [
+        "Products changed!",
+        "(1 row affected)"
+      ],
+      "why": "Triggers enforce rules and keep records that no app can forget or skip, because the database itself runs them."
+    },
+    {
+      "slug": "inserted-deleted",
+      "what": "Inside a DML trigger you can read two special tables. `inserted` holds the new rows; `deleted` holds the old ones. An INSERT fills only inserted, a DELETE fills only deleted, and an UPDATE fills both: the row before in deleted and the row after in inserted. A trigger fires **once per statement**, so these tables can hold many rows.",
+      "analogy": "A \"before and after\" photo pair: comparing the two shows exactly what changed.",
+      "code": [
+        "CREATE TABLE PriceLog (Product NVARCHAR(100),",
+        "    OldPrice DECIMAL(10,2), NewPrice DECIMAL(10,2));",
+        "GO",
+        "CREATE TRIGGER trg_Products_PriceLog ON Products AFTER UPDATE",
+        "AS",
+        "INSERT INTO PriceLog (Product, OldPrice, NewPrice)",
+        "SELECT d.Name, d.Price, i.Price",
+        "FROM deleted AS d                                 -- before",
+        "JOIN inserted AS i ON i.ProductId = d.ProductId;  -- after",
+        "GO",
+        "UPDATE Products SET Price = Price + 10 WHERE CategoryId = 3;",
+        "SELECT * FROM PriceLog;"
+      ],
+      "output": [
+        "(2 rows affected)",
+        "(2 rows affected)",
+        "",
+        "Product           OldPrice  NewPrice",
+        "----------------  --------  --------",
+        "SQL Made Simple   399.00    409.00",
+        "C# for Beginners  450.00    460.00"
+      ],
+      "codeNote": "You see two \"(2 rows affected)\" lines: one for the trigger's INSERT into PriceLog, one for the UPDATE itself. The trigger handles both books in one go, because it joins whole tables instead of handling one row at a time.",
+      "why": "Comparing deleted with inserted is how audit trails, change history and \"notify me when the price drops\" features work."
+    },
+    {
+      "slug": "dml-trigger-examples",
+      "what": "A classic real example: when an order item is added, take the sold quantity out of stock, automatically. Since the trigger runs inside the same transaction, if the stock would drop below zero, the CHECK rule fails and the whole INSERT is undone. `SET NOCOUNT ON` stops the trigger's own \"(n rows affected)\" messages, which can confuse apps.",
+      "analogy": "A shop's till that updates the stock list with every sale, so nobody has to count the shelves by hand.",
+      "code": [
+        "CREATE TRIGGER trg_OrderItems_Stock ON OrderItems AFTER INSERT",
+        "AS",
+        "BEGIN",
+        "    SET NOCOUNT ON;                  -- no extra row-count messages",
+        "    UPDATE p SET p.Stock = p.Stock - i.Quantity",
+        "    FROM Products AS p",
+        "    JOIN inserted AS i ON i.ProductId = p.ProductId;",
+        "END;",
+        "GO",
+        "INSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice)",
+        "VALUES (10, 1, 5, 60.00), (10, 2, 20, 25.00);",
+        "SELECT ProductId, Stock FROM Products WHERE ProductId IN (1, 2);"
+      ],
+      "output": [
+        "(2 rows affected)",
+        "",
+        "ProductId  Stock",
+        "---------  -----",
+        "1          115",
+        "2          280"
+      ],
+      "codeNote": "`UPDATE p … FROM Products AS p JOIN inserted AS i …` is an UPDATE with a join: it changes each product using the matching row from inserted. Notebooks went from 120 to 115 and Gel Pens from 300 to 280.",
+      "why": "Stock levels, running totals and audit logs are the jobs triggers do best in real shops and banks."
+    },
+    {
+      "slug": "instead-of-trigger",
+      "what": "An `INSTEAD OF` trigger runs **instead of** the INSERT, UPDATE or DELETE: the original change doesn't happen unless the trigger does it. It's used for \"soft delete\" (mark a row as gone rather than really deleting it) and to make complicated views accept changes.",
+      "analogy": "Asking a library to throw away a book: instead, the librarian moves it to the archive, so it can come back later.",
+      "code": [
+        "ALTER TABLE Customers ADD IsActive BIT NOT NULL",
+        "    CONSTRAINT DF_Customers_IsActive DEFAULT 1;",
+        "GO",
+        "CREATE TRIGGER trg_Customers_SoftDelete ON Customers",
+        "INSTEAD OF DELETE                -- runs INSTEAD of the delete",
+        "AS",
+        "UPDATE Customers SET IsActive = 0  -- just mark them as gone",
+        "WHERE CustomerId IN (SELECT CustomerId FROM deleted);",
+        "GO",
+        "DELETE FROM Customers WHERE CustomerId = 6;  -- Kabir stays...",
+        "SELECT Name, IsActive FROM Customers WHERE CustomerId = 6;"
+      ],
+      "output": [
+        "(1 row affected)",
+        "(1 row affected)",
+        "",
+        "Name       IsActive",
+        "---------  --------",
+        "Kabir Das  0"
+      ],
+      "why": "Many companies never truly delete customers or orders, for legal and audit reasons. INSTEAD OF triggers make DELETE safe."
+    },
+    {
+      "slug": "ddl-triggers",
+      "what": "A **DDL trigger** fires when the database's design changes: `CREATE`, `ALTER` or `DROP` of a table, view, procedure and so on. `ON DATABASE` covers one database. Inside, `ROLLBACK` cancels the change, and `EVENTDATA()` describes exactly what was attempted.",
+      "analogy": "A building's security desk: you can come and go, but knocking down a wall needs approval, and the desk stops you.",
+      "code": [
+        "CREATE TRIGGER trg_NoDropTables",
+        "ON DATABASE",
+        "FOR DROP_TABLE                   -- when anyone drops a table",
+        "AS",
+        "BEGIN",
+        "    PRINT 'Dropping tables is not allowed here.';",
+        "    ROLLBACK;                    -- cancel the DROP",
+        "END;",
+        "GO",
+        "DROP TABLE Visits;               -- the trigger stops this",
+        "GO",
+        "SELECT COUNT(*) AS VisitsRows FROM Visits;  -- still here"
+      ],
+      "output": [
+        "Dropping tables is not allowed here.",
+        "Msg 3609, Level 16, State 2, Line 10",
+        "The transaction ended in the trigger. The batch has been aborted.",
+        "",
+        "VisitsRows",
+        "----------",
+        "20000"
+      ],
+      "codeNote": "A ROLLBACK in a trigger also stops the rest of the batch, which is why the SELECT has its own batch after a GO. To drop a table on purpose, first switch the guard off: `DISABLE TRIGGER trg_NoDropTables ON DATABASE;`.",
+      "why": "DDL triggers protect live databases from accidents, like a script that drops the wrong table, and they can log every design change."
+    },
+    {
+      "slug": "trigger-order",
+      "what": "A table can have several AFTER triggers for the same action. SQL Server doesn't promise the order they run in, but you can choose which runs **first** and which runs **last** with `sp_settriggerorder`. Any others run in between, in no fixed order.",
+      "analogy": "At a ceremony you can insist the chief guest speaks first and the host speaks last; the speakers in between go in any order.",
+      "code": [
+        "CREATE TRIGGER trg_A ON Categories AFTER INSERT AS PRINT 'Trigger A';",
+        "GO",
+        "CREATE TRIGGER trg_B ON Categories AFTER INSERT AS PRINT 'Trigger B';",
+        "GO",
+        "EXEC sp_settriggerorder @triggername = 'trg_B',",
+        "     @order = 'First', @stmttype = 'INSERT';  -- B must go first",
+        "INSERT INTO Categories (Name) VALUES ('Garden');"
+      ],
+      "output": [
+        "Trigger B",
+        "Trigger A",
+        "(1 row affected)"
+      ],
+      "why": "When one trigger depends on another's work (say, check the stock, then log the sale), setting the order avoids bugs that appear only sometimes."
+    },
+    {
+      "slug": "users-and-logins",
+      "what": "SQL Server checks who you are in two steps. A **login** lets you connect to the server; a **user** lets that login into one database. Then `GRANT` gives a permission, `DENY` forbids it (DENY always wins), and `REVOKE` removes either one. Give people only the rights they need. `EXECUTE AS USER` lets you test as someone else; `REVERT` switches back.",
+      "analogy": "An office building: your ID card (login) gets you through the front door; a key (user) opens one office; and inside, some cupboards are yours and some are locked (permissions).",
+      "code": [
+        "CREATE LOGIN ReportLogin WITH PASSWORD = 'Rep0rts!Only#2026';",
+        "CREATE USER Reporter FOR LOGIN ReportLogin;  -- into ShopDB",
+        "GRANT SELECT ON Products TO Reporter;        -- may read Products",
+        "EXECUTE AS USER = 'Reporter';                -- try it as Reporter",
+        "SELECT COUNT(*) AS Products FROM Products;   -- allowed",
+        "SELECT COUNT(*) AS Customers FROM Customers; -- refused",
+        "REVERT;                                      -- back to yourself"
+      ],
+      "output": [
+        "Products",
+        "--------",
+        "10",
+        "",
+        "Msg 229, Level 14, State 5, Line 6",
+        "The SELECT permission was denied on the object 'Customers', database 'ShopDB', schema 'dbo'."
+      ],
+      "codeNote": "This creates a **SQL Server login**, with its own password. With **Windows Authentication**, which you used to connect in SSMS, you'd write `CREATE LOGIN [COMPANY\\asha] FROM WINDOWS;` and Windows checks the password instead.",
+      "why": "Keeping each app and person to the smallest set of rights is the most important rule in database security."
+    },
+    {
+      "slug": "logon-triggers",
+      "what": "A **logon trigger** runs every time someone logs in to the server, before their session starts. It can refuse the login with ROLLBACK, for example to limit how many sessions one login may open, or to block logins outside office hours. It belongs to the whole server, so creating one needs high rights, and a mistake in it can lock **everyone** out.",
+      "analogy": "A guard at the main gate who checks a rule for every person arriving. If the guard is given a wrong rule, nobody gets in, including the boss.",
+      "code": [
+        "CREATE TRIGGER trg_LimitSessions",
+        "ON ALL SERVER",
+        "FOR LOGON                          -- runs at every login",
+        "AS",
+        "BEGIN",
+        "    IF ORIGINAL_LOGIN() = 'ReportLogin'",
+        "       AND (SELECT COUNT(*) FROM sys.dm_exec_sessions",
+        "            WHERE original_login_name = 'ReportLogin') > 3",
+        "        ROLLBACK;                  -- refuse a 4th session",
+        "END;"
+      ],
+      "fragment": true,
+      "codeNote": "This example isn't run here: it would change the whole server. If a logon trigger ever locks you out, an administrator connects with the **Dedicated Admin Connection** (type `admin:` before the server name in SSMS) and runs `DROP TRIGGER trg_LimitSessions ON ALL SERVER;`.",
+      "why": "Logon triggers enforce company rules about who may connect and when, but they're rare and must be tested with great care."
+    }
+  ],
+  "practice": {
+    "title": "An audit trail for orders",
+    "task": "The shop wants a record of every change to an order's status. Create an `OrderAudit` table and an AFTER UPDATE trigger on `Orders` that writes a row (order ID, old status, new status) for each order whose status really changed. Then ship the pending orders, change an order's date (which must not be recorded), and show the audit trail.",
+    "steps": [
+      "Create `OrderAudit` with an identity `AuditId`, `OrderId`, `OldStatus` and `NewStatus`.",
+      "Create the trigger: SET NOCOUNT ON, then INSERT INTO OrderAudit … SELECT from deleted joined to inserted.",
+      "Only keep rows where the old and new status are different.",
+      "Change every 'Pending' order to 'Shipped', then change order 10's date, then show the audit rows."
+    ],
+    "expected": [
+      "(2 rows affected)",
+      "(1 row affected)",
+      "",
+      "OrderId  OldStatus  NewStatus",
+      "-------  ---------  ---------",
+      "9        Pending    Shipped",
+      "10       Pending    Shipped"
+    ],
+    "hint": "`WHERE d.Status <> i.Status` skips updates that didn't touch the status. Thanks to SET NOCOUNT ON, you only see the row counts of your own two UPDATEs.",
+    "solution": [
+      "CREATE TABLE OrderAudit (",
+      "    AuditId   INT IDENTITY(1, 1) PRIMARY KEY,",
+      "    OrderId   INT,",
+      "    OldStatus NVARCHAR(20),",
+      "    NewStatus NVARCHAR(20)",
+      ");",
+      "GO",
+      "CREATE TRIGGER trg_Orders_Audit ON Orders",
+      "AFTER UPDATE",
+      "AS",
+      "BEGIN",
+      "    SET NOCOUNT ON;",
+      "    INSERT INTO OrderAudit (OrderId, OldStatus, NewStatus)",
+      "    SELECT d.OrderId, d.Status, i.Status",
+      "    FROM deleted AS d",
+      "    JOIN inserted AS i ON i.OrderId = d.OrderId",
+      "    WHERE d.Status <> i.Status;     -- only real status changes",
+      "END;",
+      "GO",
+      "UPDATE Orders SET Status = 'Shipped' WHERE Status = 'Pending';",
+      "UPDATE Orders SET OrderDate = '2026-03-22' WHERE OrderId = 10;",
+      "SELECT OrderId, OldStatus, NewStatus FROM OrderAudit ORDER BY OrderId;"
+    ],
+    "output": [
+      "(2 rows affected)",
+      "(1 row affected)",
+      "",
+      "OrderId  OldStatus  NewStatus",
+      "-------  ---------  ---------",
+      "9        Pending    Shipped",
+      "10       Pending    Shipped"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What are the inserted and deleted tables?",
+      "a": "Temporary tables that exist only inside a DML trigger. `inserted` holds the new rows (from an INSERT, or the after-image of an UPDATE); `deleted` holds the old rows (from a DELETE, or the before-image of an UPDATE). A very common interview question."
+    },
+    {
+      "q": "What's the difference between an AFTER trigger and an INSTEAD OF trigger?",
+      "a": "An AFTER trigger runs once the change has been made, and can still undo it with ROLLBACK. An INSTEAD OF trigger replaces the change: the original INSERT, UPDATE or DELETE doesn't happen unless the trigger does it itself."
+    },
+    {
+      "q": "What's the difference between a login and a user?",
+      "a": "A login belongs to the server and lets you connect. A user belongs to one database and is linked to a login; permissions on tables are given to users (or to roles they belong to). One login can have a user in many databases."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "In an UPDATE trigger, where can you find the values from before the change?",
+      "options": [
+        "In the `deleted` table",
+        "In the `inserted` table",
+        "In the `updated` table",
+        "Nowhere: they're already gone"
+      ],
+      "answer": 0,
+      "why": "An UPDATE is treated as \"delete the old row, insert the new one\": the old values are in deleted, the new ones in inserted. There's no table called updated.",
+      "topic": "inserted-deleted"
+    },
+    {
+      "q": "What does this return?",
+      "code": [
+        "CREATE TABLE TriggerLog (Msg NVARCHAR(50));",
+        "GO",
+        "CREATE TRIGGER trg_Cat ON Categories AFTER INSERT",
+        "AS INSERT INTO TriggerLog (Msg) VALUES ('fired');",
+        "GO",
+        "INSERT INTO Categories (Name) VALUES ('A'), ('B'), ('C');",
+        "SELECT COUNT(*) FROM TriggerLog;"
+      ],
+      "options": [
+        "1",
+        "3",
+        "0",
+        "4"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "A trigger fires once per statement, not once per row. One INSERT of three rows fires it once, with all three rows in the inserted table.",
+      "topic": "inserted-deleted"
+    },
+    {
+      "q": "Which kind of trigger runs in place of the DELETE, so the row isn't really deleted?",
+      "options": [
+        "INSTEAD OF DELETE",
+        "AFTER DELETE",
+        "BEFORE DELETE",
+        "ON DELETE CASCADE"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "INSTEAD OF replaces the action. SQL Server has no BEFORE triggers, and ON DELETE CASCADE is a foreign key option, not a trigger.",
+      "topic": "instead-of-trigger"
+    },
+    {
+      "q": "What happens when you run this?",
+      "code": [
+        "CREATE TRIGGER trg_KeepDelivered ON Orders AFTER DELETE",
+        "AS",
+        "IF EXISTS (SELECT 1 FROM deleted WHERE Status = 'Delivered')",
+        "    THROW 50020, 'Delivered orders cannot be deleted.', 1;",
+        "GO",
+        "DELETE FROM OrderItems WHERE OrderId = 1;",
+        "DELETE FROM Orders WHERE OrderId = 1;"
+      ],
+      "options": [
+        "The order DELETE fails with the trigger's message, and order 1 stays",
+        "Order 1 is deleted, and then the message is shown",
+        "Both DELETEs are skipped without any message",
+        "The trigger deletes every delivered order"
+      ],
+      "answer": 0,
+      "fails": true,
+      "why": "The AFTER trigger runs inside the DELETE's transaction. THROW raises an error there, which rolls the DELETE back, so order 1 is still in the table.",
+      "topic": "dml-trigger-examples"
+    },
+    {
+      "q": "A user is GRANTed SELECT on Products and also DENIEd SELECT on Products. Can they read Products?",
+      "options": [
+        "No: DENY always wins",
+        "Yes: GRANT always wins",
+        "Yes, but only the first 100 rows",
+        "Whichever was given last wins"
+      ],
+      "answer": 0,
+      "why": "In SQL Server a DENY beats any GRANT. That makes DENY a reliable way to block something.",
+      "topic": "users-and-logins"
+    },
+    {
+      "q": "What is a login, compared with a user?",
+      "options": [
+        "A login lets you connect to the server; a user lets that login into one database",
+        "A login is for people; a user is for apps",
+        "A login works in one database; a user works on the whole server",
+        "They're two names for the same thing"
+      ],
+      "answer": 0,
+      "why": "Logins are server-level (getting in the front door); users are database-level (the key to one office).",
+      "topic": "users-and-logins"
+    }
+  ]
+}

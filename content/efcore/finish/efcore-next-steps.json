@@ -1,0 +1,37 @@
+{
+  "intro": "Well done! You've gone from your first DbContext to migrations, relationships, raw SQL, inheritance, transactions and dependency injection. Here's what to learn next, roughly in this order. Each one builds on what you learned here.",
+  "items": [
+    {
+      "title": "ASP.NET Core Web API",
+      "text": "Put LibraryApp behind a web service, so websites and phone apps can use it. `AddDbContext` and your services move over unchanged, and each scope becomes an endpoint."
+    },
+    {
+      "title": "Testing code that uses EF Core",
+      "text": "Write xUnit tests for your services, with an in-memory SQLite database for speed, or a real SQL Server in a container (Testcontainers) for confidence."
+    },
+    {
+      "title": "Migrations in real projects",
+      "text": "Deploy changes safely with migration scripts and bundles, keep migrations tidy in a team, and roll back when something goes wrong."
+    },
+    {
+      "title": "Tuning EF Core with logging and execution plans",
+      "text": "Log every query with `ILogger`, tag queries with `TagWith`, and read execution plans and Query Store (SQL course, Module 16) to fix slow queries."
+    },
+    {
+      "title": "Dapper",
+      "text": "A tiny, very fast library for hand-written SQL. Many apps use EF Core for most of the work and Dapper for a few busy queries."
+    },
+    {
+      "title": "Organising bigger apps",
+      "text": "Clean Architecture, the repository and unit-of-work patterns (and why a DbContext already is both), and how to keep business rules out of the data layer."
+    },
+    {
+      "title": "Azure SQL and the cloud",
+      "text": "Run your app and database in Azure, with connection strings kept in Key Vault or replaced by managed identities, so no password lives in your code."
+    },
+    {
+      "title": "Other databases",
+      "text": "EF Core also works with PostgreSQL (through Npgsql), MySQL and Cosmos DB. Your classes and LINQ mostly stay the same; the provider and the migrations change."
+    }
+  ]
+}

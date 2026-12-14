@@ -1,0 +1,446 @@
+{
+  "goals": [
+    "By the end you can explain HTTPS and certificates, and send visitors from HTTP to HTTPS",
+    "By the end you can describe a reverse proxy and make your app see the real visitor with forwarded headers",
+    "By the end you can set Kestrel limits so one bad request can't hurt the server"
+  ],
+  "topics": [
+    {
+      "slug": "https-basics",
+      "what": "**HTTPS** is HTTP inside an encrypted tunnel (**TLS**), so nobody between the user and your server can read or change the data, such as passwords and tokens. It needs a **certificate**: a file that proves the server really is, say, `api.myshop.com`, signed by an authority that browsers trust. On your laptop, .NET uses a free **development certificate** that only your own computer trusts.",
+      "analogy": "A sealed, signed envelope instead of a postcard: the postman carries it but can't read it, and the signature proves who sent it.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "dotnet dev-certs https --check   # is there a development certificate?"
+      ],
+      "output": [
+        "A valid certificate was found: 66D73CB057B7E6767A54D5CD0150AC18F4637C63 - CN=localhost - Valid from 2026-12-13 10:39:58Z to 2027-12-13 10:39:58Z - IsHttpsDevelopmentCertificate: true - IsExportable: true",
+        "Run the command with both --check and --trust options to ensure that the certificate is not only valid but also trusted."
+      ],
+      "codeNote": "If your browser says `https://localhost` is \"not private\", run `dotnet dev-certs https --trust` once and click **Yes**. A live server gets its certificate from the host (Azure makes one for you) or free from **Let's Encrypt** (Module 5).",
+      "why": "Browsers mark plain HTTP sites \"Not secure\", and phone apps refuse plain HTTP by default. Every live API uses HTTPS."
+    },
+    {
+      "slug": "https-redirection",
+      "what": "`app.UseHttpsRedirection()` answers every `http://` request with **307 Temporary Redirect** and a `Location` header with the same address on `https://`. The caller then asks again, safely. It must know the HTTPS port: here it is 443, the standard one, which addresses leave out.",
+      "analogy": "A sign on the side door: \"Please use the main entrance\", with an arrow pointing the way.",
+      "code": [
+        "var builder = WebApplication.CreateBuilder(args);",
+        "// The port HTTPS visitors should use (443 is the standard one)",
+        "builder.Services.AddHttpsRedirection(o => o.HttpsPort = 443);",
+        "var app = builder.Build();",
+        "",
+        "app.UseHttpsRedirection();   // send http:// requests to https://",
+        "",
+        "app.MapGet(\"/products\", () => \"Tea, Coffee\");",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "GET http://localhost:5000/products"
+      ],
+      "output": [
+        "> GET http://localhost:5000/products",
+        "HTTP/1.1 307 Temporary Redirect",
+        "Location: https://localhost/products"
+      ],
+      "codeNote": "Without `HttpsPort`, an app that only listens on HTTP doesn't know where to send people, so it logs \"Failed to determine the https port for redirect\" (you saw that in Module 2) and doesn't redirect.",
+      "why": "Visitors who type `http://` still end up on the safe address, and nothing secret travels unencrypted."
+    },
+    {
+      "slug": "hsts",
+      "what": "**HSTS** (HTTP Strict Transport Security) is a header, `Strict-Transport-Security`, that tells the browser: \"for the next year, only ever use HTTPS for this site\". After the first visit, the browser never tries plain HTTP again, even if someone types `http://`. `app.UseHsts()` adds the header, but only to HTTPS answers, and never for `localhost`.",
+      "analogy": "After your first visit, the club stamps your hand: next time you walk straight to the secure entrance without asking.",
+      "fragment": true,
+      "code": [
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddHsts(o => o.MaxAge = TimeSpan.FromDays(365));",
+        "var app = builder.Build();",
+        "",
+        "if (!app.Environment.IsDevelopment())",
+        "    app.UseHsts();            // live site only: the browser remembers",
+        "",
+        "app.UseHttpsRedirection();",
+        "app.MapGet(\"/\", () => \"Hello over HTTPS\");",
+        "app.Run();"
+      ],
+      "codeNote": "On the live site, every HTTPS answer then carries `Strict-Transport-Security: max-age=31536000` (a year, in seconds). Because a browser remembers it for that long, turn it on only when HTTPS really works for the whole site.",
+      "why": "It closes the small gap where a first `http://` request could be read or changed, for example on public Wi-Fi."
+    },
+    {
+      "slug": "reverse-proxy",
+      "what": "On a real server your API rarely faces the internet alone. A **reverse proxy** (Nginx, IIS, a load balancer, Azure's own front end) receives every request first, handles HTTPS, and passes the request to your app over plain HTTP inside the server or network. It can also share the work between several copies of your app.",
+      "analogy": "A hotel reception: guests talk to reception, and reception passes messages to the right room. Guests never knock on room doors themselves.",
+      "lang": "text",
+      "fragment": true,
+      "code": [
+        "Visitor  ──HTTPS──▶  Reverse proxy  ──HTTP──▶  Your API",
+        "(a browser,          (Nginx, Azure)            (Kestrel, port 8080)",
+        " a phone app)        holds the certificate     sees the proxy as the visitor"
+      ],
+      "codeNote": "The last line is the catch: your app now sees every request arriving from the proxy, over plain HTTP. The next topic fixes that.",
+      "why": "Almost every way of hosting, from a Linux server to Docker and Azure, puts a proxy in front of your app."
+    },
+    {
+      "slug": "forwarded-headers",
+      "what": "A proxy adds headers that say who really sent the request: `X-Forwarded-For` (the visitor's IP address) and `X-Forwarded-Proto` (`https` if they came in over HTTPS). `app.UseForwardedHeaders()` reads them and puts the real values back into the request, so logs, redirects and links are right. It only believes proxies it trusts, so strangers can't fake them.",
+      "analogy": "Reception passes on a message with a note: \"From Ms Asha, room 12, came by taxi.\" Now you know who it is really from.",
+      "code": [
+        "using Microsoft.AspNetCore.HttpOverrides;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.Configure<ForwardedHeadersOptions>(o =>",
+        "    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor",
+        "                       | ForwardedHeaders.XForwardedProto);",
+        "var app = builder.Build();",
+        "",
+        "app.UseForwardedHeaders();     // first: read what the proxy added",
+        "",
+        "app.MapGet(\"/whoami\", (HttpContext http) =>",
+        "    $\"Visitor {http.Connection.RemoteIpAddress}, \" +",
+        "    $\"came in over {http.Request.Scheme}\");",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "# Straight to the app, no proxy",
+        "GET http://localhost:5000/whoami",
+        "",
+        "###",
+        "",
+        "# Through a proxy: the real visitor and how they arrived",
+        "GET http://localhost:5000/whoami",
+        "X-Forwarded-For: 203.0.113.7",
+        "X-Forwarded-Proto: https"
+      ],
+      "output": [
+        "> GET http://localhost:5000/whoami",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Visitor 127.0.0.1, came in over http",
+        "",
+        "> GET http://localhost:5000/whoami",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Visitor 203.0.113.7, came in over https"
+      ],
+      "codeNote": "Only a proxy on the same computer (`127.0.0.1`) is trusted by default, which is the case here. For a proxy on another machine, add its address to `KnownProxies`. Call `UseForwardedHeaders` before the other middleware, so they all see the real values.",
+      "why": "Without it, every visitor seems to have the proxy's address, and an app that redirects to HTTPS keeps redirecting forever."
+    },
+    {
+      "slug": "kestrel-limits",
+      "what": "**Kestrel**, the web server inside every ASP.NET Core app, has limits that protect it from requests that are too big or too slow: the body size (30 MB by default), the size of the headers, the number of connections. You can set them in code, or read them from `appsettings.json` (`Kestrel:Limits`), so each environment can have its own. A request over the body limit gets **413 Payload Too Large**, and your code never sees it.",
+      "analogy": "A letterbox only takes envelopes up to a certain size. A parcel that is too big never gets into the house.",
+      "code": [
+        "using Microsoft.AspNetCore.Server.Kestrel.Core;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "// Read Kestrel's limits from the \"Kestrel\" section of the settings",
+        "builder.Services.Configure<KestrelServerOptions>(",
+        "    builder.Configuration.GetSection(\"Kestrel\"));",
+        "var app = builder.Build();",
+        "",
+        "app.MapPost(\"/reviews\", (Review review) => $\"Thanks, {review.Name}!\");",
+        "",
+        "app.Run();",
+        "",
+        "public record Review(string Name, string Text);"
+      ],
+      "appsettings": [
+        "{",
+        "  \"Kestrel\": {",
+        "    \"Limits\": {",
+        "      \"MaxRequestBodySize\": 64",
+        "    }",
+        "  },",
+        "  \"Logging\": {",
+        "    \"LogLevel\": {",
+        "      \"Default\": \"Information\",",
+        "      \"Microsoft.AspNetCore\": \"Warning\"",
+        "    }",
+        "  },",
+        "  \"AllowedHosts\": \"*\"",
+        "}"
+      ],
+      "requests": [
+        "POST http://localhost:5000/reviews",
+        "Content-Type: application/json",
+        "",
+        "{ \"name\": \"Asha\", \"text\": \"Great tea!\" }",
+        "",
+        "###",
+        "",
+        "POST http://localhost:5000/reviews",
+        "Content-Type: application/json",
+        "",
+        "{",
+        "  \"name\": \"Ravi\",",
+        "  \"text\": \"The tea was lovely, the cakes fresh and the staff kind.\"",
+        "}"
+      ],
+      "output": [
+        "> POST http://localhost:5000/reviews",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Thanks, Asha!",
+        "",
+        "> POST http://localhost:5000/reviews",
+        "HTTP/1.1 413 Payload Too Large",
+        "Connection: close"
+      ],
+      "codeNote": "64 bytes is tiny, just to show the limit: the first review is 41 bytes, the second 89. A real API might allow a few megabytes for uploads, and raise the limit only for the one endpoint that takes files.",
+      "why": "Limits stop one bad (or deliberately huge) request from eating all of the server's memory."
+    }
+  ],
+  "practice": {
+    "title": "Get the API ready to sit behind a proxy",
+    "task": "This feedback API will run behind a reverse proxy that handles HTTPS. Make it believe the proxy's forwarded headers, send anyone who skips the proxy to HTTPS, and refuse request bodies over 64 bytes.",
+    "steps": [
+      "Configure `ForwardedHeadersOptions` to read `XForwardedFor` and `XForwardedProto`.",
+      "Register HTTPS redirection with `HttpsPort = 443`.",
+      "Set Kestrel's body limit to 64 bytes with `builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 64)`.",
+      "Add `UseForwardedHeaders()` and then `UseHttpsRedirection()`. Run it: the proxied request works, the plain HTTP one is redirected, and the long feedback gets 413."
+    ],
+    "starter": [
+      "using Microsoft.AspNetCore.HttpOverrides;",
+      "",
+      "var builder = WebApplication.CreateBuilder(args);",
+      "// TODO 1: read X-Forwarded-For and X-Forwarded-Proto",
+      "// TODO 2: send HTTP visitors to HTTPS port 443",
+      "// TODO 3: allow request bodies of at most 64 bytes",
+      "var app = builder.Build();",
+      "// TODO 4: forwarded headers first, then HTTPS redirection",
+      "",
+      "app.MapGet(\"/whoami\", (HttpContext http) =>",
+      "    $\"{http.Connection.RemoteIpAddress} over {http.Request.Scheme}\");",
+      "",
+      "app.MapPost(\"/feedback\", (Feedback f) => $\"Thanks, {f.Name}!\");",
+      "",
+      "app.Run();",
+      "",
+      "public record Feedback(string Name, string Text);"
+    ],
+    "requests": [
+      "# The proxy says: visitor 198.51.100.20 came in over HTTPS",
+      "GET http://localhost:5000/whoami",
+      "X-Forwarded-For: 198.51.100.20",
+      "X-Forwarded-Proto: https",
+      "",
+      "###",
+      "",
+      "# Someone skipped the proxy and used plain HTTP",
+      "GET http://localhost:5000/whoami",
+      "",
+      "###",
+      "",
+      "POST http://localhost:5000/feedback",
+      "X-Forwarded-Proto: https",
+      "Content-Type: application/json",
+      "",
+      "{ \"name\": \"Asha\", \"text\": \"Great tea!\" }",
+      "",
+      "###",
+      "",
+      "POST http://localhost:5000/feedback",
+      "X-Forwarded-Proto: https",
+      "Content-Type: application/json",
+      "",
+      "{",
+      "  \"name\": \"Ravi\",",
+      "  \"text\": \"Lovely tea and fresh cakes. I will come back next week!\"",
+      "}"
+    ],
+    "expected": [
+      "> GET http://localhost:5000/whoami",
+      "HTTP/1.1 200 OK",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "198.51.100.20 over https",
+      "",
+      "> GET http://localhost:5000/whoami",
+      "HTTP/1.1 307 Temporary Redirect",
+      "Location: https://localhost/whoami",
+      "",
+      "> POST http://localhost:5000/feedback",
+      "HTTP/1.1 200 OK",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "Thanks, Asha!",
+      "",
+      "> POST http://localhost:5000/feedback",
+      "HTTP/1.1 413 Payload Too Large",
+      "Connection: close"
+    ],
+    "hint": "Copy the `Configure<ForwardedHeadersOptions>` lines from the forwarded headers topic, and the `AddHttpsRedirection` line from the redirection topic. The order of the two `Use...` lines matters: if redirection ran first, it would redirect even the proxied HTTPS visitor.",
+    "solution": [
+      "using Microsoft.AspNetCore.HttpOverrides;",
+      "",
+      "var builder = WebApplication.CreateBuilder(args);",
+      "builder.Services.Configure<ForwardedHeadersOptions>(o =>",
+      "    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor",
+      "                       | ForwardedHeaders.XForwardedProto);",
+      "builder.Services.AddHttpsRedirection(o => o.HttpsPort = 443);",
+      "builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 64);",
+      "var app = builder.Build();",
+      "app.UseForwardedHeaders();",
+      "app.UseHttpsRedirection();",
+      "",
+      "app.MapGet(\"/whoami\", (HttpContext http) =>",
+      "    $\"{http.Connection.RemoteIpAddress} over {http.Request.Scheme}\");",
+      "",
+      "app.MapPost(\"/feedback\", (Feedback f) => $\"Thanks, {f.Name}!\");",
+      "",
+      "app.Run();",
+      "",
+      "public record Feedback(string Name, string Text);"
+    ],
+    "output": [
+      "> GET http://localhost:5000/whoami",
+      "HTTP/1.1 200 OK",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "198.51.100.20 over https",
+      "",
+      "> GET http://localhost:5000/whoami",
+      "HTTP/1.1 307 Temporary Redirect",
+      "Location: https://localhost/whoami",
+      "",
+      "> POST http://localhost:5000/feedback",
+      "HTTP/1.1 200 OK",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "Thanks, Asha!",
+      "",
+      "> POST http://localhost:5000/feedback",
+      "HTTP/1.1 413 Payload Too Large",
+      "Connection: close"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "Your API runs behind a reverse proxy. Why does it need forwarded headers, and what goes wrong without them?",
+      "a": "The proxy is the one that connects to your app, so without forwarded headers every request seems to come from the proxy's address, over plain HTTP. Logs and rate limits see one \"visitor\", links are built with `http://`, and HTTPS redirection sends visitors round in a loop. `UseForwardedHeaders` reads `X-Forwarded-For` and `X-Forwarded-Proto` from trusted proxies and restores the real values.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between HTTPS redirection and HSTS?",
+      "a": "HTTPS redirection is the server answering an `http://` request with a 307 that points to `https://`, so it still has to receive that first plain request. HSTS is a header that makes the **browser** remember to use HTTPS for the site for a set time, so after the first visit it never sends a plain HTTP request at all. Live sites usually use both.",
+      "interview": true
+    },
+    {
+      "q": "Your API runs behind Nginx on a Linux server. Where does HTTPS usually end, and what does your app listen on?",
+      "a": "HTTPS usually ends at the proxy (it holds the certificate and decrypts the traffic). The proxy then talks to your app over plain HTTP on the same computer or private network, for example `http://localhost:5000`. Your app uses forwarded headers to know the visitor came in over HTTPS."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What status does the request get?",
+      "code": [
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddHttpsRedirection(o => o.HttpsPort = 443);",
+        "var app = builder.Build();",
+        "app.UseHttpsRedirection();",
+        "app.MapGet(\"/menu\", () => \"Tea, Coffee\");",
+        "app.Run();"
+      ],
+      "requests": [
+        "GET http://localhost:5000/menu"
+      ],
+      "options": [
+        "307 Temporary Redirect",
+        "200 OK",
+        "404 Not Found",
+        "403 Forbidden"
+      ],
+      "answer": 0,
+      "runs": true,
+      "status": true,
+      "mono": true,
+      "why": "The request came in over plain HTTP, so HTTPS redirection answers 307 with `Location: https://localhost/menu`. The endpoint itself never runs.",
+      "topic": "https-redirection"
+    },
+    {
+      "q": "What does the app answer?",
+      "code": [
+        "using Microsoft.AspNetCore.HttpOverrides;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.Configure<ForwardedHeadersOptions>(o =>",
+        "    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor);",
+        "var app = builder.Build();",
+        "app.UseForwardedHeaders();",
+        "app.MapGet(\"/ip\", (HttpContext http) =>",
+        "    $\"{http.Connection.RemoteIpAddress}\");",
+        "app.Run();"
+      ],
+      "requests": [
+        "GET http://localhost:5000/ip",
+        "X-Forwarded-For: 192.0.2.44"
+      ],
+      "options": [
+        "192.0.2.44",
+        "127.0.0.1",
+        "localhost",
+        "An empty answer"
+      ],
+      "answer": 0,
+      "runs": true,
+      "body": true,
+      "mono": true,
+      "why": "The request comes from 127.0.0.1, a trusted proxy by default, so `UseForwardedHeaders` replaces the address with the one in `X-Forwarded-For`.",
+      "topic": "forwarded-headers"
+    },
+    {
+      "q": "A client posts a 5 MB file, and the server answers **413 Payload Too Large**. What happened?",
+      "options": [
+        "The body was bigger than the server's request body limit",
+        "The file had the wrong content type",
+        "The endpoint threw an exception",
+        "The server was too busy"
+      ],
+      "answer": 0,
+      "why": "Kestrel checks the body size against `MaxRequestBodySize` and refuses bigger bodies with 413, before your code runs.",
+      "topic": "kestrel-limits"
+    },
+    {
+      "q": "Why must `app.UseForwardedHeaders()` come before the other middleware?",
+      "options": [
+        "So everything after it sees the real visitor address and scheme",
+        "Because it must run before the app is built",
+        "Because it handles the HTTPS certificate",
+        "It doesn't matter where it goes"
+      ],
+      "answer": 0,
+      "why": "Middleware runs in order. HTTPS redirection, logging and authentication must see the restored values, so the forwarded headers middleware goes first.",
+      "topic": "forwarded-headers"
+    },
+    {
+      "q": "What does the HSTS header tell a browser?",
+      "options": [
+        "Use only HTTPS for this site for the given time",
+        "This site's certificate is free",
+        "Clear the cache for this site",
+        "This site may be shown inside other sites"
+      ],
+      "answer": 0,
+      "why": "`Strict-Transport-Security: max-age=...` makes the browser switch every request for the site to HTTPS by itself, for that many seconds.",
+      "topic": "hsts"
+    },
+    {
+      "q": "Which certificate does a live API at `api.myshop.com` need?",
+      "options": [
+        "One for api.myshop.com from an authority browsers trust, like Let's Encrypt or the host",
+        "The .NET development certificate",
+        "Any certificate made with dotnet dev-certs",
+        "None, if the API only returns JSON"
+      ],
+      "answer": 0,
+      "why": "The development certificate is only trusted on your own computer and only for localhost. A live site needs a certificate for its real name, signed by a trusted authority.",
+      "topic": "https-basics"
+    }
+  ]
+}

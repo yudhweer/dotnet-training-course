@@ -1,0 +1,406 @@
+{
+  "goals": [
+    "By the end you can explain what ASP.NET Core and a Web API are, and how they differ from the old ASP.NET",
+    "By the end you can read an HTTP request and response: method, URL, status code, headers and body",
+    "By the end you can create and run a Web API project, and send it requests with a .http file"
+  ],
+  "topics": [
+    {
+      "slug": "what-is-aspnet-core",
+      "what": "**ASP.NET Core** is the part of .NET for building web apps. A web app is a program that runs on a server and waits. When a browser or a phone app sends it a **request**, it runs your code and sends back an answer. Inside, it is the same C# you already know.",
+      "analogy": "A restaurant kitchen: it waits for orders, cooks each one as it comes in, and sends the plate back out.",
+      "shared": false,
+      "code": [
+        "var app = WebApplication.Create(args);   // a web app, ready to set up",
+        "",
+        "// When a request for \"/\" arrives, answer with this text",
+        "app.MapGet(\"/\", () => \"Hello from ASP.NET Core!\");",
+        "",
+        "app.Run();                               // start, and wait for requests"
+      ],
+      "requests": [
+        "GET http://localhost:5000/"
+      ],
+      "output": [
+        "> GET http://localhost:5000/",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Hello from ASP.NET Core!"
+      ],
+      "codeNote": "Press **Run**: the app starts, the request in the **requests.http** tab is sent to it, and you see its answer. A real web app keeps running until you stop it. On this site it stops after the last request.",
+      "why": "Websites, the back ends of phone apps and the APIs that companies sell are built with ASP.NET Core. It is one of the most asked-for .NET skills in job ads."
+    },
+    {
+      "slug": "dotnet-vs-framework-web",
+      "what": "Before 2016, .NET web apps were built with **ASP.NET** on the old **.NET Framework**. It only ran on Windows, inside Microsoft's web server (IIS). **ASP.NET Core** is the rebuilt, modern version: it runs on Windows, Linux and macOS, is much faster, and is free and open source. New projects always use ASP.NET Core. (C# Modules 1 and 20 explain .NET Framework and modern .NET.)",
+      "analogy": "A landline that only works in one house, and a mobile phone that works everywhere and keeps getting updates.",
+      "why": "Job ads ask for \"ASP.NET Core\" for new work. If you join a team with an old ASP.NET app, you will know why it looks different, and why teams move it to ASP.NET Core."
+    },
+    {
+      "slug": "setting-up-tools",
+      "what": "You need the **.NET SDK** (the tools that build and run .NET apps) and an editor: **Visual Studio 2022** on Windows (tick the *ASP.NET and web development* workload when installing), or **VS Code** with the **C# Dev Kit** and **REST Client** extensions. You only need a database (SQL Server and SSMS) from Module 13. The C# and SQL courses (Module 1 of each) walk through every install.",
+      "analogy": "Before you cook, you set out the stove, the pans and the recipe book.",
+      "lang": "shellscript",
+      "filename": "Terminal",
+      "code": [
+        "dotnet --version          # the SDK in use, like 10.0.100",
+        "dotnet --list-sdks        # every SDK on this computer",
+        "dotnet new list webapi    # the Web API project templates"
+      ],
+      "codeNote": "**Postman** (an app for sending requests) and **Fiddler** (which shows the traffic between apps) are popular too. This course uses `.http` files instead: they come with Visual Studio and VS Code (see the last topic of this module).",
+      "why": "Working tools save hours of confusion. When something won't build, checking the versions is the first thing to do."
+    },
+    {
+      "slug": "what-is-web-api",
+      "what": "A **Web API** is a web app that answers with **data** instead of web pages. A phone app or a website asks for something (\"the list of courses\") and gets the data back, usually as **JSON** (a simple text format for data). ASP.NET Core turns C# objects into JSON for you. Most APIs follow a style called **REST**: each thing, like a product, has its own address, such as `/products/5`.",
+      "analogy": "A waiter: the customer (the app) asks the waiter (the API), who brings the dish (the data) from the kitchen (your code).",
+      "shared": false,
+      "code": [
+        "var app = WebApplication.Create(args);",
+        "",
+        "// Return C# data: ASP.NET Core sends it as JSON",
+        "app.MapGet(\"/courses\", () => new[] { \"C#\", \"SQL\", \"EF Core\", \"Web API\" });",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "GET http://localhost:5000/courses"
+      ],
+      "output": [
+        "> GET http://localhost:5000/courses",
+        "HTTP/1.1 200 OK",
+        "Content-Type: application/json; charset=utf-8",
+        "",
+        "[",
+        "  \"C#\",",
+        "  \"SQL\",",
+        "  \"EF Core\",",
+        "  \"Web API\"",
+        "]"
+      ],
+      "why": "One Web API can serve a website, an Android app and an iPhone app at once, so almost every company builds them."
+    },
+    {
+      "slug": "http-basics",
+      "what": "**HTTP** is the language that browsers, apps and APIs use to talk. A **request** has a **method** (what to do, like `GET` to read), a **URL** (which address), **headers** (extra notes) and sometimes a **body** (data sent along). The **response** has a **status code** (`200` means OK, `404` means not found), headers, and a body with the answer.",
+      "analogy": "Posting a letter: the envelope has the address and notes like \"urgent\" (the URL and headers), the letter inside is the body, and the reply starts with \"Done!\" or \"No such person here\" (the status).",
+      "shared": false,
+      "code": [
+        "var app = WebApplication.Create(args);",
+        "",
+        "app.MapGet(\"/hello\", () => \"Hello!\");   // the only address it knows",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "# A request for an address the app knows",
+        "GET http://localhost:5000/hello",
+        "",
+        "###",
+        "",
+        "# And one for an address it doesn't know",
+        "GET http://localhost:5000/goodbye"
+      ],
+      "output": [
+        "> GET http://localhost:5000/hello",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Hello!",
+        "",
+        "> GET http://localhost:5000/goodbye",
+        "HTTP/1.1 404 Not Found"
+      ],
+      "codeNote": "In the output, `HTTP/1.1 200 OK` is the **status line**, `Content-Type` is a **header** (it says the body is plain text), and the line after the empty line is the **body**. The second request gets `404 Not Found` and no body.",
+      "why": "Every API problem you will ever fix starts with reading a request and its response. Knowing their parts makes errors easy to understand."
+    },
+    {
+      "slug": "first-api-cli",
+      "what": "`dotnet new webapi -o ShopApi` makes a new Web API project in a folder called `ShopApi`. `dotnet run` builds it and starts it: it prints the address it listens on, then waits for requests until you press **Ctrl+C**. Add `--use-controllers` to get the controller style this course uses from Module 2.",
+      "analogy": "A cake mix: everything you need is in the box. You just bake it.",
+      "lang": "shellscript",
+      "filename": "Terminal",
+      "code": [
+        "dotnet new webapi -o ShopApi    # a new Web API project",
+        "cd ShopApi                      # go into its folder",
+        "dotnet run                      # build it, start it, and wait"
+      ],
+      "output": [
+        "Using launch settings from C:\\Practice\\ShopApi\\Properties\\launchSettings.json...",
+        "Building...",
+        "info: Microsoft.Hosting.Lifetime[14]",
+        "      Now listening on: http://localhost:5178",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Application started. Press Ctrl+C to shut down.",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Hosting environment: Development",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Content root path: C:\\Practice\\ShopApi",
+        "warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]",
+        "      Failed to determine the https port for redirect."
+      ],
+      "codeNote": "Each new project gets its own random port (here 5178). The `warn` line is harmless: the template also expects HTTPS, which Module 2 explains. If `dotnet new` says **NU1101** (a package can't be found), NuGet has no internet source yet: run `dotnet nuget add source https://api.nuget.org/v3/index.json -n nuget.org` once.",
+      "longLinesOk": true,
+      "why": "Every new API starts like this. The same commands work on Windows, Linux and macOS, and on the build servers that publish real apps."
+    },
+    {
+      "slug": "first-api-visual-studio",
+      "what": "In Visual Studio 2022, choose **File → New → Project**, pick **ASP.NET Core Web API**, and give it a name. On the last page choose **.NET 10**, tick **Use controllers** and **Enable OpenAPI support**, then click **Create**. Press **F5** (or the green ▶ button) to run it. Visual Studio makes the same files as `dotnet new webapi --use-controllers`, and opens its `.http` file for you.",
+      "analogy": "Ordering the same meal at the counter instead of in the app: a different way to ask, the same food.",
+      "why": "Many companies use Visual Studio every day. Its debugger (stopping at a line while a request runs) is one of the best ways to understand an API."
+    },
+    {
+      "slug": "testing-with-http-files",
+      "what": "A **.http file** is a text file of requests that you send with one click: in Visual Studio (built in) or VS Code (with the free REST Client extension). `###` separates requests, lines starting with `#` are comments, and `@host = ...` makes a variable you use as `{{host}}`. **Postman** (a separate app) and **curl** (a command built into Windows) do the same job.",
+      "analogy": "Saved contacts on your phone: instead of typing the whole number each time, you tap a name.",
+      "shared": false,
+      "code": [
+        "var app = WebApplication.Create(args);",
+        "",
+        "app.MapGet(\"/\", () => \"Welcome to the shop!\");",
+        "app.MapGet(\"/open\", () => \"We are open from 9 to 6.\");",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "# The app's address, used below as {{host}}",
+        "@host = http://localhost:5000",
+        "",
+        "GET {{host}}/",
+        "",
+        "###",
+        "",
+        "GET {{host}}/open"
+      ],
+      "output": [
+        "> GET http://localhost:5000/",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Welcome to the shop!",
+        "",
+        "> GET http://localhost:5000/open",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "We are open from 9 to 6."
+      ],
+      "codeNote": "With curl, the second request is `curl http://localhost:5000/open`, typed in a terminal while the app runs. On this site, Run sends the **requests.http** tab for you, so every example in this course comes with one.",
+      "why": "Saved requests are your API's remote control. Teams keep a `.http` file in the project, so anyone can try the API in seconds."
+    }
+  ],
+  "practice": {
+    "title": "A tiny shop-information API",
+    "task": "Build an API for a stationery shop with three addresses: `/` answers a welcome message, `/hours` answers the opening hours, and `/categories` answers a list of product categories as JSON. The requests are ready in the **requests.http** tab.",
+    "steps": [
+      "Keep `var app = WebApplication.Create(args);` at the top and `app.Run();` at the bottom.",
+      "Add `app.MapGet(\"/\", ...)` that answers `Welcome to Asha's Stationery!`.",
+      "Add `/hours`, answering `Open 9 to 6, Monday to Saturday`.",
+      "Add `/categories`, answering an array: `Notebooks`, `Pens`, `Art supplies`.",
+      "Press Run and check the three responses: two texts and one JSON list."
+    ],
+    "starter": [
+      "// A tiny shop-information API",
+      "var app = WebApplication.Create(args);",
+      "",
+      "// 1. \"/\"           -> a welcome message",
+      "// 2. \"/hours\"      -> the opening hours",
+      "// 3. \"/categories\" -> a list of categories (JSON)",
+      "",
+      "app.Run();"
+    ],
+    "requests": [
+      "@host = http://localhost:5000",
+      "",
+      "GET {{host}}/",
+      "",
+      "###",
+      "",
+      "GET {{host}}/hours",
+      "",
+      "###",
+      "",
+      "GET {{host}}/categories"
+    ],
+    "expected": [
+      "> GET http://localhost:5000/",
+      "HTTP/1.1 200 OK",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "Welcome to Asha's Stationery!",
+      "",
+      "> GET http://localhost:5000/hours",
+      "HTTP/1.1 200 OK",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "Open 9 to 6, Monday to Saturday",
+      "",
+      "> GET http://localhost:5000/categories",
+      "HTTP/1.1 200 OK",
+      "Content-Type: application/json; charset=utf-8",
+      "",
+      "[",
+      "  \"Notebooks\",",
+      "  \"Pens\",",
+      "  \"Art supplies\"",
+      "]"
+    ],
+    "hint": "Each address is one `app.MapGet(...)` line, and every one goes before `app.Run()`. Return a string for text, and an array like `new[] { \"Notebooks\", \"Pens\", \"Art supplies\" }` for a JSON list.",
+    "solution": [
+      "// A tiny shop-information API",
+      "var app = WebApplication.Create(args);",
+      "",
+      "app.MapGet(\"/\", () => \"Welcome to Asha's Stationery!\");",
+      "app.MapGet(\"/hours\", () => \"Open 9 to 6, Monday to Saturday\");",
+      "app.MapGet(\"/categories\", () =>",
+      "    new[] { \"Notebooks\", \"Pens\", \"Art supplies\" });",
+      "",
+      "app.Run();"
+    ],
+    "output": [
+      "> GET http://localhost:5000/",
+      "HTTP/1.1 200 OK",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "Welcome to Asha's Stationery!",
+      "",
+      "> GET http://localhost:5000/hours",
+      "HTTP/1.1 200 OK",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "Open 9 to 6, Monday to Saturday",
+      "",
+      "> GET http://localhost:5000/categories",
+      "HTTP/1.1 200 OK",
+      "Content-Type: application/json; charset=utf-8",
+      "",
+      "[",
+      "  \"Notebooks\",",
+      "  \"Pens\",",
+      "  \"Art supplies\"",
+      "]"
+    ],
+    "shared": false
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between ASP.NET Core and the older ASP.NET?",
+      "a": "ASP.NET runs only on Windows, on the old .NET Framework, inside IIS. ASP.NET Core is the modern rewrite: it runs on Windows, Linux and macOS, is faster, is open source, has dependency injection built in, and is where all new features go. New projects use ASP.NET Core.",
+      "interview": true
+    },
+    {
+      "q": "What is a Web API, and what does REST mean?",
+      "a": "A Web API is a web app that answers requests with data (usually JSON) instead of web pages, so other programs (phone apps, websites, other services) can use it. REST is the most common style for designing one: every resource, like a product, has its own URL, and the HTTP method (GET, POST, PUT, DELETE) says what to do with it.",
+      "interview": true
+    },
+    {
+      "q": "Name the parts of an HTTP request and of an HTTP response.",
+      "a": "A request has a method (like GET), a URL, headers, and sometimes a body. A response has a status code (like 200 OK or 404 Not Found), headers, and usually a body with the answer."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does a Web API send back, most of the time?",
+      "options": [
+        "Data, usually as JSON",
+        "Finished web pages for people to read",
+        "C# code for the caller to run",
+        "Pictures of the screen"
+      ],
+      "answer": 0,
+      "why": "A Web API answers other programs, so it sends data (usually JSON). The program that asked decides how to show it.",
+      "topic": "what-is-web-api"
+    },
+    {
+      "q": "This app gets the two requests in the requests.http tab. What status does each response have?",
+      "code": [
+        "var app = WebApplication.Create(args);",
+        "app.MapGet(\"/hello\", () => \"Hello!\");",
+        "app.Run();"
+      ],
+      "requests": [
+        "GET http://localhost:5000/hello",
+        "",
+        "###",
+        "",
+        "GET http://localhost:5000/bye"
+      ],
+      "options": [
+        "200 OK\n404 Not Found",
+        "200 OK\n200 OK",
+        "404 Not Found\n404 Not Found",
+        "200 OK\n500 Internal Server Error"
+      ],
+      "answer": 0,
+      "runs": true,
+      "status": true,
+      "mono": true,
+      "why": "The app only knows `/hello`, so that request gets `200 OK`. For `/bye` there is no endpoint, so ASP.NET Core answers `404 Not Found` by itself.",
+      "topic": "http-basics"
+    },
+    {
+      "q": "Which command makes a new Web API project in a folder called ShopApi?",
+      "options": [
+        "dotnet new webapi -o ShopApi",
+        "dotnet new console -o ShopApi",
+        "dotnet run webapi ShopApi",
+        "dotnet add webapi ShopApi"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "`dotnet new` makes projects from templates, `webapi` is the Web API template, and `-o` names the output folder.",
+      "topic": "first-api-cli"
+    },
+    {
+      "q": "In a .http file, what goes between two requests?",
+      "options": [
+        "###",
+        "---",
+        "//",
+        "@@"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "A line starting with `###` ends one request and starts the next. `#` and `//` start comments, and `@name = value` makes a variable.",
+      "topic": "testing-with-http-files"
+    },
+    {
+      "q": "Which part of an HTTP response tells you whether the request worked?",
+      "options": [
+        "The status code, like 200 or 404",
+        "The URL",
+        "The method, like GET",
+        "The Content-Type header"
+      ],
+      "answer": 0,
+      "why": "The status code is the first thing in a response: 2xx means it worked, 4xx means the request was wrong, 5xx means the server failed.",
+      "topic": "http-basics"
+    },
+    {
+      "q": "An endpoint returns `new[] { \"C#\", \"SQL\" }`. What is in the response body?",
+      "options": [
+        "[\"C#\",\"SQL\"]",
+        "C#, SQL",
+        "System.String[]",
+        "<string>C#</string><string>SQL</string>"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "ASP.NET Core turns returned objects and arrays into JSON. An array becomes a JSON list in square brackets. (The site shows JSON with line breaks to make it easy to read.)",
+      "topic": "what-is-web-api"
+    },
+    {
+      "q": "Why do new projects use ASP.NET Core rather than the old ASP.NET?",
+      "options": [
+        "It runs on Windows, Linux and macOS, is faster, and gets all the new features",
+        "It is the only one that can use C#",
+        "The old ASP.NET can't send JSON",
+        "ASP.NET Core needs no web server at all"
+      ],
+      "answer": 0,
+      "why": "Both use C#, and both can send JSON. ASP.NET Core is cross-platform, faster and actively developed. It still has a web server (Kestrel), built in.",
+      "topic": "dotnet-vs-framework-web"
+    }
+  ]
+}

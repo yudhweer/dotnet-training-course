@@ -1,0 +1,411 @@
+{
+  "goals": [
+    "By the end you can test what a hub sends, without a server or a network",
+    "By the end you can control what errors clients see, and tune keep-alives, timeouts and message sizes",
+    "By the end you can serve simple live updates with Server-Sent Events, and choose the right real-time tool"
+  ],
+  "topics": [
+    {
+      "slug": "testing-hubs",
+      "what": "A hub is a normal class, so you can test it without a server. Its `Clients`, `Groups` and `Context` properties can be set, so a test gives it **fakes** and checks what it sent. **NSubstitute** makes fakes from interfaces in one line, and `Received()` checks that a method was called with the right values. With a typed hub, the fake clients are just the `IRoomsClient` interface.",
+      "analogy": "A rehearsal with stand-ins: you check every line is said to the right person, without an audience.",
+      "packages": [
+        "NSubstitute@6.2.0"
+      ],
+      "code": [
+        "using Microsoft.AspNetCore.SignalR;",
+        "using NSubstitute;",
+        "",
+        "// Arrange: a hub with fake clients",
+        "var clients = Substitute.For<IHubCallerClients<IRoomsClient>>();",
+        "var floorTwo = Substitute.For<IRoomsClient>();",
+        "clients.Group(\"floor-2\").Returns(floorTwo);",
+        "var hub = new HousekeepingHub { Clients = clients };",
+        "",
+        "// Act",
+        "await hub.RoomCleaned(201);",
+        "",
+        "// Assert: floor 2 was told, and nobody else",
+        "await floorTwo.Received(1).RoomReady(201);",
+        "clients.DidNotReceive().Group(\"floor-1\");",
+        "_ = clients.DidNotReceive().All;           // All was never even used",
+        "Console.WriteLine(\"PASS: room 201 was announced on floor 2 only\");",
+        "",
+        "public interface IRoomsClient",
+        "{",
+        "    Task RoomReady(int room);",
+        "}",
+        "",
+        "public class HousekeepingHub : Hub<IRoomsClient>",
+        "{",
+        "    public Task JoinFloor(int floor) =>",
+        "        Groups.AddToGroupAsync(Context.ConnectionId, $\"floor-{floor}\");",
+        "",
+        "    public Task RoomCleaned(int room) =>",
+        "        Clients.Group($\"floor-{room / 100}\").RoomReady(room);",
+        "}"
+      ],
+      "output": [
+        "PASS: room 201 was announced on floor 2 only"
+      ],
+      "codeNote": "If a check fails, `Received` throws an exception that says what was called instead, which fails the test. In a test project these lines go in an xUnit `[Fact]`. To test the whole path, from connecting to receiving, start the app with `WebApplicationFactory` and connect a real `HubConnection` to it: the capstone does this.",
+      "why": "Who gets which message is the heart of a hub; quick tests keep it right as the app grows."
+    },
+    {
+      "slug": "hub-errors",
+      "what": "When a hub method throws, the client's call fails with a **HubException**. To keep server details private, SignalR normally sends only \"An unexpected error occurred invoking...\". If you throw a **HubException** yourself, its message is added for the client to read: use it for messages meant for users. `EnableDetailedErrors = true` adds every exception's message, which helps while developing but must stay off in production.",
+      "analogy": "A shop assistant says \"sorry, that's not possible today\" to customers, not the details of the stock system's fault.",
+      "packages": [
+        "Microsoft.AspNetCore.SignalR.Client@10.0.16"
+      ],
+      "appsettings": [
+        "{",
+        "  \"Logging\": {",
+        "    \"LogLevel\": {",
+        "      \"Default\": \"Information\",",
+        "      \"Microsoft.AspNetCore\": \"Warning\",",
+        "      \"Microsoft.AspNetCore.SignalR\": \"None\"",
+        "    }",
+        "  }",
+        "}"
+      ],
+      "code": [
+        "using Microsoft.AspNetCore.SignalR;",
+        "using Microsoft.AspNetCore.SignalR.Client;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddSignalR();",
+        "await using var app = builder.Build();",
+        "app.MapHub<BookingsHub>(\"/hubs/bookings\");",
+        "await app.StartAsync();",
+        "var connection = new HubConnectionBuilder()",
+        "    .WithUrl(app.Urls.First() + \"/hubs/bookings\").Build();",
+        "await connection.StartAsync();",
+        "",
+        "foreach (var (method, value) in new[] { (\"Cancel\", 1), (\"Book\", 0) })",
+        "{",
+        "    try { await connection.InvokeAsync(method, value); }",
+        "    catch (HubException error)",
+        "    {",
+        "        Console.WriteLine($\"{method}: {error.Message}\");",
+        "    }",
+        "}",
+        "",
+        "await connection.StopAsync();",
+        "await app.StopAsync();",
+        "",
+        "public class BookingsHub : Hub",
+        "{",
+        "    // A fault the user should never see the details of",
+        "    public void Cancel(int id) => throw new InvalidOperationException(",
+        "        $\"Row {id} is locked by job 42 in table Bookings\");",
+        "",
+        "    // A message meant for the user",
+        "    public void Book(int nights)",
+        "    {",
+        "        if (nights < 1)",
+        "            throw new HubException(\"Please book at least one night.\");",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Cancel: An unexpected error occurred invoking 'Cancel' on the server.",
+        "Book: An unexpected error occurred invoking 'Book' on the server. HubException: Please book at least one night."
+      ],
+      "codeNote": "On the server, SignalR logs every failed call with the full exception, which is where you look when something goes wrong. This example's `appsettings.json` turns those logs off only to keep its output short and in order; keep them in real apps. Turn on detailed errors with `AddSignalR(o => o.EnableDetailedErrors = builder.Environment.IsDevelopment())`.",
+      "why": "Good error messages help users fix their input, while hidden details keep attackers from learning how your system works."
+    },
+    {
+      "slug": "timeouts-limits",
+      "what": "Open connections need care. The server sends a **keep-alive** ping every 15 seconds (`KeepAliveInterval`); if it hears nothing from a client for 30 seconds (`ClientTimeoutInterval`), it closes that connection. The client has a matching `ServerTimeout`. **MaximumReceiveMessageSize** (32 KB by default) protects the server from huge messages: one that is too big closes the connection. Here the limit is 1 KB, and a 2,000-character message breaks it.",
+      "analogy": "A phone call where both sides say \"still there?\" now and then, with a limit on how long one person may talk.",
+      "packages": [
+        "Microsoft.AspNetCore.SignalR.Client@10.0.16"
+      ],
+      "code": [
+        "using Microsoft.AspNetCore.SignalR;",
+        "using Microsoft.AspNetCore.SignalR.Client;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddSignalR(options =>",
+        "{",
+        "    options.KeepAliveInterval = TimeSpan.FromSeconds(15);    // the defaults",
+        "    options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);",
+        "    options.MaximumReceiveMessageSize = 1024;               // 1 KB",
+        "});",
+        "await using var app = builder.Build();",
+        "app.MapHub<NotesHub>(\"/hubs/notes\");",
+        "await app.StartAsync();",
+        "",
+        "var connection = new HubConnectionBuilder()",
+        "    .WithUrl(app.Urls.First() + \"/hubs/notes\").Build();",
+        "var closed = new TaskCompletionSource<string>();",
+        "connection.Closed += error =>",
+        "{",
+        "    closed.TrySetResult(error?.Message ?? \"closed\");",
+        "    return Task.CompletedTask;",
+        "};",
+        "await connection.StartAsync();",
+        "",
+        "var saved = await connection.InvokeAsync<string>(\"Save\", \"Late check-out\");",
+        "Console.WriteLine(saved);",
+        "try { await connection.InvokeAsync<string>(\"Save\", new string('x', 2000)); }",
+        "catch (Exception error) { Console.WriteLine($\"Big note: {error.Message}\"); }",
+        "Console.WriteLine($\"Closed: {await closed.Task}\");",
+        "await app.StopAsync();",
+        "",
+        "public class NotesHub : Hub",
+        "{",
+        "    public string Save(string note) => $\"Saved {note.Length} characters\";",
+        "}"
+      ],
+      "output": [
+        "Saved 14 characters",
+        "Big note: The server closed the connection with the following error: Connection closed with an error.",
+        "Closed: The server closed the connection with the following error: Connection closed with an error."
+      ],
+      "codeNote": "Keep the client's `ServerTimeout` at least twice the server's `KeepAliveInterval`, so one late ping doesn't end the connection. Raise the size limit only as far as you need, and send big things like files over normal HTTP instead.",
+      "why": "Sensible limits stop one bad or broken client from using up the server's memory or connections."
+    },
+    {
+      "slug": "server-sent-events",
+      "what": "When the server only needs to **push**, and the browser never sends anything back over the same connection, **Server-Sent Events** (SSE) are simpler than SignalR. It is plain HTTP: the response stays open and the server writes `event:` and `data:` lines, each event ending with a blank line. Browsers read it with the built-in `EventSource`, and reconnect by themselves. **.NET 10** adds `TypedResults.ServerSentEvents`, which turns any `IAsyncEnumerable` into such a stream.",
+      "analogy": "A radio broadcast: one direction only, nothing to install, and any radio can tune in.",
+      "fragment": true,
+      "filename": "LiveRooms/Program.cs",
+      "runCommand": "dotnet run",
+      "code": [
+        "using System.Runtime.CompilerServices;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Logging.AddFilter(\"Microsoft.Hosting\", LogLevel.Warning);",
+        "await using var app = builder.Build();",
+        "",
+        "// .NET 10: one line turns a stream of items into Server-Sent Events",
+        "app.MapGet(\"/rooms/live\", (CancellationToken stop) =>",
+        "    TypedResults.ServerSentEvents(RoomUpdates(stop), eventType: \"room\"));",
+        "await app.StartAsync();",
+        "",
+        "// Read the raw stream, the way a browser's EventSource does",
+        "var http = new HttpClient { BaseAddress = new(app.Urls.First()) };",
+        "using var stream = await http.GetStreamAsync(\"/rooms/live\");",
+        "using var reader = new StreamReader(stream);",
+        "while (await reader.ReadLineAsync() is string line)",
+        "    Console.WriteLine(line == \"\" ? \"(blank line: end of one event)\" : line);",
+        "await app.StopAsync();",
+        "",
+        "static async IAsyncEnumerable<RoomUpdate> RoomUpdates(",
+        "    [EnumeratorCancellation] CancellationToken stop)",
+        "{",
+        "    foreach (var room in new[] { 101, 102 })",
+        "    {",
+        "        await Task.Delay(200, stop);",
+        "        yield return new RoomUpdate(room, \"clean\");",
+        "    }",
+        "}",
+        "",
+        "public record RoomUpdate(int Room, string Status);"
+      ],
+      "output": [
+        "event: room",
+        "data: {\"room\":101,\"status\":\"clean\"}",
+        "(blank line: end of one event)",
+        "event: room",
+        "data: {\"room\":102,\"status\":\"clean\"}",
+        "(blank line: end of one event)"
+      ],
+      "codeNote": "This program needs .NET 10, so it was run on a computer rather than on this site. Each item became JSON on a `data:` line. In a browser: `new EventSource(\"/rooms/live\").addEventListener(\"room\", e => ...)`. SSE has no groups, no calls from client to server and no built-in scale-out: when you need those, use SignalR.",
+      "why": "Notifications, live prices and progress feeds often need only one direction; SSE does that with less code and no client library."
+    },
+    {
+      "slug": "choosing-real-time",
+      "what": "Pick the simplest tool that does the job. **Polling** is fine when updates are rare and a delay is acceptable. **Server-Sent Events** suit one-way feeds. **SignalR** suits two-way, interactive apps with groups, users and many clients, and handles reconnecting, transports and scale-out for you. **Raw WebSockets** are for special cases, such as a fixed binary protocol from a device. And for service-to-service streams, consider **gRPC streaming**.",
+      "analogy": "A postcard, a radio, a phone call or a custom radio link: each is right for a different conversation.",
+      "lang": "text",
+      "filename": "Choosing",
+      "fragment": true,
+      "code": [
+        "                 Polling       Server-Sent    SignalR        Raw",
+        "                               Events                        WebSockets",
+        "Direction        client asks   server to      both ways      both ways",
+        "                               client",
+        "Extra library    none          none           yes (client)   none",
+        "Groups, users    no            no             yes            build it",
+        "Reconnecting     -             built in       built in       build it",
+        "Scale-out        easy          your own       Redis/Azure    build it",
+        "Good for         rare updates  feeds, alerts  chat, live     devices,",
+        "                                              dashboards     games"
+      ],
+      "why": "Choosing well up front saves building features SignalR already has, or running it where a simple feed would do."
+    }
+  ],
+  "practice": {
+    "title": "Test joining a floor",
+    "task": "Write a test for `JoinFloor`: when a cleaner on connection **conn-7** calls `JoinFloor(3)`, the hub must add **conn-7** to the group **floor-3**. Give the hub a fake `Groups` and a fake `Context`, call the method, and check the call with `Received`.",
+    "steps": [
+      "Make the fakes: `Substitute.For<IGroupManager>()` and `Substitute.For<HubCallerContext>()`.",
+      "Make the fake context return the id: `context.ConnectionId.Returns(\"conn-7\");`",
+      "Create the hub with `Groups = groups, Context = context` and call `await hub.JoinFloor(3);`.",
+      "Check with `await groups.Received(1).AddToGroupAsync(\"conn-7\", \"floor-3\", Arg.Any<CancellationToken>());` and print a PASS line."
+    ],
+    "packages": [
+      "NSubstitute@6.2.0"
+    ],
+    "starter": [
+      "using Microsoft.AspNetCore.SignalR;",
+      "using NSubstitute;",
+      "",
+      "// TODO: arrange the fakes, call JoinFloor(3), check the group call",
+      "",
+      "public interface IRoomsClient",
+      "{",
+      "    Task RoomReady(int room);",
+      "}",
+      "",
+      "public class HousekeepingHub : Hub<IRoomsClient>",
+      "{",
+      "    public Task JoinFloor(int floor) =>",
+      "        Groups.AddToGroupAsync(Context.ConnectionId, $\"floor-{floor}\");",
+      "",
+      "    public Task RoomCleaned(int room) =>",
+      "        Clients.Group($\"floor-{room / 100}\").RoomReady(room);",
+      "}"
+    ],
+    "expected": [
+      "PASS: conn-7 joined floor-3"
+    ],
+    "hint": "`HubCallerContext` is an abstract class, and NSubstitute can fake those too. `AddToGroupAsync` has a third, optional parameter (a cancellation token), so the check must mention it with `Arg.Any<CancellationToken>()`.",
+    "solution": [
+      "using Microsoft.AspNetCore.SignalR;",
+      "using NSubstitute;",
+      "",
+      "var groups = Substitute.For<IGroupManager>();",
+      "var context = Substitute.For<HubCallerContext>();",
+      "context.ConnectionId.Returns(\"conn-7\");",
+      "var hub = new HousekeepingHub { Groups = groups, Context = context };",
+      "",
+      "await hub.JoinFloor(3);",
+      "",
+      "await groups.Received(1).AddToGroupAsync(",
+      "    \"conn-7\", \"floor-3\", Arg.Any<CancellationToken>());",
+      "Console.WriteLine(\"PASS: conn-7 joined floor-3\");",
+      "",
+      "public interface IRoomsClient",
+      "{",
+      "    Task RoomReady(int room);",
+      "}",
+      "",
+      "public class HousekeepingHub : Hub<IRoomsClient>",
+      "{",
+      "    public Task JoinFloor(int floor) =>",
+      "        Groups.AddToGroupAsync(Context.ConnectionId, $\"floor-{floor}\");",
+      "",
+      "    public Task RoomCleaned(int room) =>",
+      "        Clients.Group($\"floor-{room / 100}\").RoomReady(room);",
+      "}"
+    ],
+    "output": [
+      "PASS: conn-7 joined floor-3"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "Why does SignalR hide most exception messages from clients, and how do you show one on purpose?",
+      "a": "Exception messages can reveal how the server works, which helps attackers, so clients only get a general message. Throw a HubException for a message meant for the user; EnableDetailedErrors shows all messages, but only belongs in development.",
+      "interview": true
+    },
+    {
+      "q": "When would you choose Server-Sent Events over SignalR?",
+      "a": "When data only flows from server to browser, like notifications or a live feed, and you don't need groups, users, calls from the client or scale-out. SSE is plain HTTP, needs no client library, and browsers reconnect by themselves.",
+      "interview": true
+    },
+    {
+      "q": "How can you unit test what a hub sends without running a server?",
+      "a": "Set the hub's Clients (and Groups or Context) properties to fakes, for example made with NSubstitute, call the hub method, then check the fakes received the right calls."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "How many events are in this Server-Sent Events text?",
+      "code": [
+        "var text = \"event: room\\ndata: 101\\n\\nevent: room\\ndata: 102\\n\\n\";",
+        "var events = text.Split('\\n').Count(line => line.StartsWith(\"data:\"));",
+        "Console.WriteLine(events);"
+      ],
+      "options": [
+        "2",
+        "1",
+        "4",
+        "6"
+      ],
+      "answer": 0,
+      "runs": true,
+      "mono": true,
+      "why": "Each event has one `data:` line and ends with a blank line, so there are two events.",
+      "topic": "server-sent-events"
+    },
+    {
+      "q": "A hub method throws InvalidOperationException(\"Row 7 is locked\"). What does the client see by default?",
+      "options": [
+        "A general \"An unexpected error occurred invoking...\" message",
+        "Row 7 is locked",
+        "The full stack trace",
+        "Nothing: the call succeeds"
+      ],
+      "answer": 0,
+      "why": "Details are hidden unless you throw a HubException or turn on EnableDetailedErrors.",
+      "topic": "hub-errors"
+    },
+    {
+      "q": "What happens when a client sends a message bigger than MaximumReceiveMessageSize?",
+      "options": [
+        "The server closes the connection",
+        "The message is cut short",
+        "The message is sent in pieces",
+        "Nothing: the limit is only a warning"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "The server refuses it by closing the connection, protecting its memory.",
+      "topic": "timeouts-limits"
+    },
+    {
+      "q": "The server sends keep-alives every 15 seconds. What should the client's ServerTimeout be at least?",
+      "options": [
+        "30 seconds",
+        "15 seconds",
+        "5 seconds",
+        "1 second"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "At least twice the keep-alive interval, so one late ping doesn't end the connection.",
+      "topic": "timeouts-limits"
+    },
+    {
+      "q": "In a hub test, how does the hub get fake clients?",
+      "options": [
+        "By setting its Clients property to a fake",
+        "By connecting a real browser",
+        "By changing appsettings.json",
+        "Hubs can't be tested"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Clients, Groups and Context are settable, so a test can give the hub fakes and check what it sent.",
+      "topic": "testing-hubs"
+    },
+    {
+      "q": "A sensor device sends readings in its own fixed binary format. What fits best?",
+      "options": [
+        "Raw WebSockets",
+        "Server-Sent Events",
+        "Polling every hour",
+        "Email"
+      ],
+      "answer": 0,
+      "why": "SignalR has its own message format; a device with a fixed protocol needs plain WebSockets, and SSE only sends from the server.",
+      "topic": "choosing-real-time"
+    }
+  ]
+}

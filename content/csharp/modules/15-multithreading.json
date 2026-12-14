@@ -1,0 +1,649 @@
+{
+  "goals": [
+    "By the end you can start threads, pass data in and out of them, and wait for them to finish.",
+    "By the end you can protect shared data with `lock`, `Monitor`, `Mutex` and semaphores, and avoid deadlocks.",
+    "By the end you can make threads signal each other, stop them safely, and measure and debug a multithreaded app."
+  ],
+  "topics": [
+    {
+      "slug": "multithreading",
+      "what": "A **thread** is one path of work running through your program. Every program starts with one, the **main thread**. **Multithreading** means starting extra threads so that several jobs run at the same time, like downloading a file while the screen stays responsive. Because threads really do run side by side, their output can come out in a different order each time.",
+      "analogy": "A restaurant kitchen with several cooks: one makes the starter while another grills the main course.",
+      "code": [
+        "var worker = new Thread(Download);     // a second path of work",
+        "worker.Start();                        // runs alongside the main thread",
+        "Console.WriteLine(\"Main: still responsive\");",
+        "worker.Join();                         // wait for the worker to finish",
+        "Console.WriteLine(\"Main: all done\");",
+        "",
+        "void Download() { Console.WriteLine(\"Worker: downloading...\"); }"
+      ],
+      "output": [
+        "Main: still responsive",
+        "Worker: downloading...",
+        "Main: all done"
+      ],
+      "anyOrder": true,
+      "why": "Threads keep apps responsive and let one program use all the cores of a modern processor."
+    },
+    {
+      "slug": "thread-class",
+      "what": "The `Thread` class (in `System.Threading`, included automatically) represents one thread. Create it with `new Thread(method)`, give it a `Name` if you like, and call `Start()` to begin. Inside any thread, `Thread.Sleep(ms)` pauses that thread for a number of milliseconds (thousandths of a second), and `Thread.CurrentThread` tells you which thread is running.",
+      "analogy": "Hiring a helper: you describe the job (the method), give them a name badge, and tell them to start.",
+      "code": [
+        "var timer = new Thread(CountDown);",
+        "timer.Name = \"Timer\";",
+        "timer.Start();",
+        "timer.Join();",
+        "",
+        "void CountDown()",
+        "{",
+        "    for (int i = 3; i >= 1; i--)",
+        "    {",
+        "        Console.WriteLine($\"{Thread.CurrentThread.Name}: {i}\");",
+        "        Thread.Sleep(200);                 // pause for 0.2 seconds",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Timer: 3",
+        "Timer: 2",
+        "Timer: 1"
+      ],
+      "why": "Everything else in this module, and much of .NET's async machinery, is built on top of threads."
+    },
+    {
+      "slug": "passing-data-to-a-thread",
+      "what": "The easiest **type-safe** way to give a thread data is a lambda that calls your method with the values it needs: `new Thread(() => Print(file, 2))`. One trap: a lambda sees the variable itself, not a copy. In a `for` loop, the loop variable keeps changing, so copy it into a new variable inside the loop first.",
+      "analogy": "Handing each delivery rider their own copy of the address, instead of pointing them all at a whiteboard that keeps being rewritten.",
+      "code": [
+        "var threads = new List<Thread>();",
+        "for (int i = 1; i <= 3; i++)",
+        "{",
+        "    int job = i;                     // a copy each thread keeps for itself",
+        "    var t = new Thread(() => Print($\"report{job}.pdf\", job));",
+        "    threads.Add(t);",
+        "    t.Start();",
+        "}",
+        "foreach (var t in threads) t.Join();",
+        "",
+        "void Print(string file, int n) { Console.WriteLine($\"{n} x {file}\"); }"
+      ],
+      "output": [
+        "1 x report1.pdf",
+        "2 x report2.pdf",
+        "3 x report3.pdf"
+      ],
+      "anyOrder": true,
+      "codeNote": "There's also an older way, `new Thread(method).Start(data)`, but it passes the data as `object`, so you'd need to cast it.",
+      "why": "Real threads always need input: which file to download, which customer to email, which page to process."
+    },
+    {
+      "slug": "getting-data-from-a-thread",
+      "what": "A thread's method can't simply `return` a value to whoever started it. A simple solution: let the thread store its result in a variable the main code can see, then `Join()` before reading it. Another option is a **callback**: a delegate the thread calls with the result when it's done. (In Module 17, `Task<T>` makes this much easier.)",
+      "analogy": "Asking a friend to leave the answer in your shared notebook, then checking the notebook once they're back.",
+      "code": [
+        "int result = 0;",
+        "var t = new Thread(() => result = SumTo(100));   // thread stores it",
+        "t.Start();",
+        "t.Join();                       // wait BEFORE reading the result",
+        "Console.WriteLine(result);      // 5050",
+        "",
+        "int SumTo(int n)",
+        "{",
+        "    int sum = 0;",
+        "    for (int i = 1; i <= n; i++) sum += i;",
+        "    return sum;",
+        "}"
+      ],
+      "output": [
+        "5050"
+      ],
+      "why": "Background work is only useful if you can collect the answer: the report, the total, the downloaded data."
+    },
+    {
+      "slug": "join-and-isalive",
+      "what": "`Join()` makes the current thread wait until another thread finishes. `Join(ms)` waits at most that long, and returns `true` if the thread finished in time. `IsAlive` is `true` while a thread has started and hasn't finished yet.",
+      "analogy": "Waiting at the school gate: either until your child comes out, or for ten minutes at most before you phone them.",
+      "code": [
+        "var t = new Thread(() => Thread.Sleep(500));   // takes half a second",
+        "t.Start();",
+        "Console.WriteLine(t.IsAlive);      // True: still working",
+        "bool done = t.Join(100);           // wait 100 ms at most",
+        "Console.WriteLine(done);           // False: not finished yet",
+        "t.Join();                          // wait as long as it takes",
+        "Console.WriteLine(t.IsAlive);      // False: finished"
+      ],
+      "output": [
+        "True",
+        "False",
+        "False"
+      ],
+      "why": "Waiting for workers before using their results, or giving up after a time limit, are everyday needs in threaded code."
+    },
+    {
+      "slug": "thread-life-cycle",
+      "what": "A thread moves through stages: **Unstarted** (created, not started), **Running**, **WaitSleepJoin** (paused by `Sleep`, `Join` or waiting for a lock), and finally **Stopped** (its method has finished). The `ThreadState` property tells you the current stage. A stopped thread can't be started again.",
+      "analogy": "A runner's race: on the starting line, running, stopping for water, and over the finish line.",
+      "code": [
+        "var t = new Thread(() => Thread.Sleep(300));",
+        "Console.WriteLine(t.ThreadState);      // Unstarted",
+        "t.Start();",
+        "Thread.Sleep(100);                     // give it time to start sleeping",
+        "Console.WriteLine(t.ThreadState);      // WaitSleepJoin",
+        "t.Join();",
+        "Console.WriteLine(t.ThreadState);      // Stopped"
+      ],
+      "output": [
+        "Unstarted",
+        "WaitSleepJoin",
+        "Stopped"
+      ],
+      "why": "Knowing these stages helps you understand what a stuck program is doing, especially in the debugger."
+    },
+    {
+      "slug": "thread-priorities",
+      "what": "Each thread has a `Priority`, from `Lowest` through `Normal` (the default) to `Highest`. It's a **hint** to the operating system about which threads deserve more processor time when it's busy. It's not a guarantee of order, so never rely on priorities to make your program correct.",
+      "analogy": "A \"priority boarding\" tag at the airport: you'll usually board earlier, but it doesn't control when the plane leaves.",
+      "code": [
+        "var urgent = new Thread(() => Console.WriteLine(\"Urgent work\"));",
+        "urgent.Priority = ThreadPriority.Highest;   // a hint, not a promise",
+        "Console.WriteLine(urgent.Priority);         // Highest",
+        "urgent.Start();",
+        "urgent.Join();"
+      ],
+      "output": [
+        "Highest",
+        "Urgent work"
+      ],
+      "why": "Lowering the priority of heavy background work can keep the rest of the app feeling smooth."
+    },
+    {
+      "slug": "foreground-and-background-threads",
+      "what": "A **foreground** thread (the default) keeps the app running until it finishes. A **background** thread doesn't: when the last foreground thread ends, the app closes and background threads are stopped mid-way. Set `IsBackground = true` for helpers that shouldn't keep the app open, like an auto-save timer.",
+      "analogy": "When the shop closes, staff (foreground) finish serving their customers, but the background music just stops.",
+      "code": [
+        "var helper = new Thread(() =>",
+        "{",
+        "    Thread.Sleep(1000);",
+        "    Console.WriteLine(\"You'll never see this\");   // app has ended",
+        "});",
+        "helper.IsBackground = true;        // don't keep the app alive for me",
+        "helper.Start();",
+        "Console.WriteLine(\"Main finished\"); // app ends; the helper stops too"
+      ],
+      "output": [
+        "Main finished"
+      ],
+      "why": "Choosing correctly means your app neither hangs at exit nor cuts off work that had to finish, like saving a file."
+    },
+    {
+      "slug": "thread-pool",
+      "what": "Creating a thread takes time and memory. The **thread pool** is a set of ready-made threads that .NET keeps and reuses: you hand it a short job, and a free pool thread runs it. `ThreadPool.QueueUserWorkItem` does this directly, and `Task.Run` (Module 17), which you'll use more, uses the pool too. Pool threads are background threads.",
+      "analogy": "A taxi stand: instead of buying a car for each trip, you take the next free taxi, and it returns for the next customer.",
+      "code": [
+        "ThreadPool.QueueUserWorkItem(_ => Work(\"A\"));   // borrow a pool thread",
+        "ThreadPool.QueueUserWorkItem(_ => Work(\"B\"));",
+        "Thread.Sleep(500);                  // demo only: give the jobs time",
+        "",
+        "void Work(string name)",
+        "{",
+        "    bool pooled = Thread.CurrentThread.IsThreadPoolThread;",
+        "    Console.WriteLine($\"Job {name} on a pool thread: {pooled}\");",
+        "}"
+      ],
+      "output": [
+        "Job A on a pool thread: True",
+        "Job B on a pool thread: True"
+      ],
+      "anyOrder": true,
+      "codeNote": "`_ =>` is a lambda whose input we don't need. `_` means \"ignore this\".",
+      "why": "Web servers handle thousands of short requests on pool threads. Making a new thread for each one would be far too slow."
+    },
+    {
+      "slug": "thread-synchronization",
+      "what": "When threads share data, they can trip over each other. `counter++` looks like one step, but it's really three: read the value, add 1, write it back. If two threads read the same old value at the same moment, one update is lost. This is called a **race condition**. **Synchronization** means making threads take turns with shared data.",
+      "analogy": "Two people editing the same cell of a spreadsheet at once: one person's change quietly overwrites the other's.",
+      "code": [
+        "int counter = 0;",
+        "var t1 = new Thread(AddMany);",
+        "var t2 = new Thread(AddMany);",
+        "t1.Start(); t2.Start();",
+        "t1.Join(); t2.Join();",
+        "Console.WriteLine(counter);    // should be 200000, but often isn't!",
+        "",
+        "void AddMany() { for (int i = 0; i < 100000; i++) counter++; }"
+      ],
+      "codeNote": "There's no Run preview here on purpose: run it yourself a few times and you'll likely get a different wrong number each time. The next topic fixes it.",
+      "why": "Race conditions are some of the hardest bugs to find, because they happen only sometimes. Prevention is far easier than debugging."
+    },
+    {
+      "slug": "lock",
+      "what": "A `lock` block lets only **one thread at a time** run the code inside it. The others wait at the door until it's free. You lock on a shared object; in modern .NET that's a `Lock` object made just for this. Keep the code inside a lock as short as possible.",
+      "analogy": "A single-person changing room: whoever's inside locks the door, and the next person waits until it opens.",
+      "code": [
+        "int counter = 0;",
+        "var key = new Lock();                // one key that all threads share",
+        "var t1 = new Thread(AddMany);",
+        "var t2 = new Thread(AddMany);",
+        "t1.Start(); t2.Start();",
+        "t1.Join(); t2.Join();",
+        "Console.WriteLine(counter);          // always 200000",
+        "",
+        "void AddMany()",
+        "{",
+        "    for (int i = 0; i < 100000; i++)",
+        "        lock (key) { counter++; }    // one thread at a time in here",
+        "}"
+      ],
+      "output": [
+        "200000"
+      ],
+      "codeNote": "The `Lock` type arrived in .NET 9. Older code locks on a plain object instead: `object key = new object();`.",
+      "why": "`lock` is the first tool to reach for whenever threads share data: simple, fast and safe."
+    },
+    {
+      "slug": "monitor",
+      "what": "`Monitor` is the class that `lock` uses behind the scenes. `Monitor.Enter(key)` waits for the key, and `Monitor.Exit(key)` hands it back; always put `Exit` in a `finally` so the key is returned even if something fails. `Monitor` also offers `TryEnter`, which gives up after a time limit instead of waiting forever.",
+      "analogy": "`lock` is an automatic door; `Monitor` is the same door opened and closed by hand, with the option to give up if it stays shut too long.",
+      "code": [
+        "object key = new object();",
+        "int tickets = 1;",
+        "int sold = 0;",
+        "var buyers = new List<Thread> { new Thread(Buy), new Thread(Buy) };",
+        "foreach (var b in buyers) b.Start();",
+        "foreach (var b in buyers) b.Join();",
+        "Console.WriteLine($\"Sold {sold}, left {tickets}\");   // never oversold",
+        "",
+        "void Buy()",
+        "{",
+        "    Monitor.Enter(key);                  // what lock does for you",
+        "    try { if (tickets > 0) { tickets--; sold++; } }",
+        "    finally { Monitor.Exit(key); }       // always hand the key back",
+        "}"
+      ],
+      "output": [
+        "Sold 1, left 0"
+      ],
+      "codeNote": "`Monitor` works with a plain `object` as the key, not with the newer `Lock` type.",
+      "why": "Reading `Monitor` code is common in older projects, and `TryEnter` is useful when waiting forever isn't acceptable."
+    },
+    {
+      "slug": "mutex",
+      "what": "A `Mutex` (\"mutual exclusion\") also lets only one thread in at a time, but a **named** mutex works across **different programs** on the same computer. Take it with `WaitOne` and give it back with `ReleaseMutex`. A classic use is making sure only one copy of an app is running.",
+      "analogy": "The key to a shared office meeting room, used by people from several different companies in the building.",
+      "code": [
+        "using (var mutex = new Mutex(false, \"CourseDemoApp\"))  // a PC-wide name",
+        "{",
+        "    if (mutex.WaitOne(0))                 // try to take it; don't wait",
+        "    {",
+        "        Console.WriteLine(\"First copy running\");",
+        "        mutex.ReleaseMutex();             // give it back",
+        "    }",
+        "    else Console.WriteLine(\"Another copy is already running\");",
+        "}"
+      ],
+      "output": [
+        "First copy running"
+      ],
+      "why": "Mutexes coordinate separate programs, like stopping two copies of a tool from writing to the same file. Inside one program, `lock` is faster."
+    },
+    {
+      "slug": "semaphore",
+      "what": "A **semaphore** lets a fixed **number** of threads in at once, not just one. `new Semaphore(2, 2)` means two places free, out of two in total. `WaitOne()` takes a place (waiting if none are free), and `Release()` gives it back. Like a mutex, a `Semaphore` can be named and shared between programs.",
+      "analogy": "A car park with two spaces: a car can enter only when a space is free, and leaving frees it for the next car.",
+      "code": [
+        "var parking = new Semaphore(2, 2);      // 2 spaces free, 2 in total",
+        "var key = new Lock();",
+        "int inside = 0, most = 0;",
+        "var cars = new List<Thread>();",
+        "for (int i = 0; i < 4; i++) cars.Add(new Thread(Park));",
+        "foreach (var c in cars) c.Start();",
+        "foreach (var c in cars) c.Join();",
+        "Console.WriteLine($\"Most cars parked at once: {most}\");",
+        "",
+        "void Park()",
+        "{",
+        "    parking.WaitOne();                  // wait for a free space",
+        "    lock (key) { inside++; if (inside > most) most = inside; }",
+        "    Thread.Sleep(200);                  // stay parked a while",
+        "    lock (key) { inside--; }",
+        "    parking.Release();                  // free the space",
+        "}"
+      ],
+      "output": [
+        "Most cars parked at once: 2"
+      ],
+      "codeNote": "`int inside = 0, most = 0;` declares two variables of the same type in one line.",
+      "why": "Semaphores protect limited resources, like the number of connections to a database or how many files download at once."
+    },
+    {
+      "slug": "semaphoreslim",
+      "what": "`SemaphoreSlim` is a lighter, faster semaphore for use **inside one program**. It works the same way with `Wait()` and `Release()`, and `CurrentCount` shows how many places are free. It also has `WaitAsync()`, which works with `async` and `await` (Module 17), so it's the one you'll use most in modern code.",
+      "analogy": "The same car park, without the city-wide registration: quicker to run, but only for your own building.",
+      "code": [
+        "var slots = new SemaphoreSlim(3);        // 3 places",
+        "Console.WriteLine(slots.CurrentCount);   // 3 free",
+        "slots.Wait();                            // take one",
+        "slots.Wait();                            // take another",
+        "Console.WriteLine(slots.CurrentCount);   // 1 free",
+        "slots.Release(2);                        // give both back",
+        "Console.WriteLine(slots.CurrentCount);   // 3"
+      ],
+      "output": [
+        "3",
+        "1",
+        "3"
+      ],
+      "why": "Limiting how many requests hit a server at once is a very common job, and `SemaphoreSlim` is the standard tool for it."
+    },
+    {
+      "slug": "deadlock",
+      "what": "A **deadlock** happens when two threads each hold something the other needs, and both wait forever. Thread 1 locks A and waits for B, while thread 2 locks B and waits for A. Nobody moves, and the app freezes. The usual cure: every thread takes locks in the **same order**.",
+      "analogy": "Two cars meeting on a narrow bridge, each waiting for the other to reverse. Nobody ever gets across.",
+      "code": [
+        "var a = new Lock();",
+        "var b = new Lock();",
+        "var t1 = new Thread(() => Transfer(\"t1\"));",
+        "var t2 = new Thread(() => Transfer(\"t2\"));",
+        "t1.Start(); t2.Start();",
+        "t1.Join(); t2.Join();",
+        "",
+        "void Transfer(string name)",
+        "{",
+        "    lock (a)            // EVERY thread takes a first, then b:",
+        "    lock (b)            // the same order means no deadlock",
+        "    {",
+        "        Console.WriteLine($\"{name} moved the money\");",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "t1 moved the money",
+        "t2 moved the money"
+      ],
+      "anyOrder": true,
+      "codeNote": "If `t1` locked `a` then `b` while `t2` locked `b` then `a`, each could grab one lock and wait for the other forever.",
+      "why": "Deadlocks freeze apps with no error message, so preventing them by design is essential."
+    },
+    {
+      "slug": "autoresetevent-and-manualresetevent",
+      "what": "These are **signals** that make threads wait until something happens. Threads wait with `WaitOne()`, and another thread signals with `Set()`. A `ManualResetEvent` is a gate: `Set()` opens it for **everyone** until you `Reset()` it. An `AutoResetEvent` is a turnstile: each `Set()` lets exactly **one** waiting thread through, then it closes again by itself.",
+      "analogy": "A starting pistol releases every runner at once (manual). A ticket barrier lets one person through per ticket (auto).",
+      "code": [
+        "var gate = new ManualResetEvent(false);        // starts closed",
+        "var runners = new List<Thread>();",
+        "for (int i = 1; i <= 3; i++)",
+        "{",
+        "    int id = i;",
+        "    var t = new Thread(() =>",
+        "    {",
+        "        gate.WaitOne();                         // wait at the gate",
+        "        Console.WriteLine($\"Runner {id} off\");",
+        "    });",
+        "    runners.Add(t);",
+        "    t.Start();",
+        "}",
+        "Thread.Sleep(200);",
+        "Console.WriteLine(\"Ready... go!\");",
+        "gate.Set();                                    // open: ALL runners go",
+        "foreach (var t in runners) t.Join();"
+      ],
+      "output": [
+        "Ready... go!",
+        "Runner 1 off",
+        "Runner 2 off",
+        "Runner 3 off"
+      ],
+      "anyOrder": true,
+      "why": "Signals let threads wait for a moment (\"the data is loaded\", \"start now\") without wasting the processor checking again and again."
+    },
+    {
+      "slug": "inter-thread-communication",
+      "what": "**Inter-thread communication** means threads telling each other when to act, so they can take turns in a fixed order. Here two `AutoResetEvent`s act as \"your turn\" signals: each thread waits for its turn, does its work, then signals the other. (`Monitor.Wait` and `Monitor.Pulse` are another way to do this.)",
+      "analogy": "Two people playing table tennis: you can only hit the ball after the other player has sent it to you.",
+      "code": [
+        "var pingTurn = new AutoResetEvent(true);     // ping goes first",
+        "var pongTurn = new AutoResetEvent(false);",
+        "var ping = new Thread(() => Play(\"Ping\", pingTurn, pongTurn));",
+        "var pong = new Thread(() => Play(\"Pong\", pongTurn, pingTurn));",
+        "ping.Start(); pong.Start();",
+        "ping.Join(); pong.Join();",
+        "",
+        "void Play(string word, AutoResetEvent myTurn, AutoResetEvent theirTurn)",
+        "{",
+        "    for (int i = 0; i < 3; i++)",
+        "    {",
+        "        myTurn.WaitOne();              // wait for my turn",
+        "        Console.WriteLine(word);",
+        "        theirTurn.Set();               // now it's their turn",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Ping",
+        "Pong",
+        "Ping",
+        "Pong",
+        "Ping",
+        "Pong"
+      ],
+      "why": "Producer and consumer threads (one makes data, another uses it) depend on exactly this kind of hand-over."
+    },
+    {
+      "slug": "stopping-a-thread",
+      "what": "You can't safely force a thread to stop from outside: modern .NET doesn't even allow the old `Thread.Abort`. Instead, **ask** it politely. A `CancellationTokenSource` holds a \"please stop\" flag: the worker checks `IsCancellationRequested` regularly and finishes cleanly when it's set, and the main code calls `Cancel()` to set it.",
+      "analogy": "Asking a cook to finish the current dish and stop, rather than pulling the plug on the oven mid-bake.",
+      "code": [
+        "var stop = new CancellationTokenSource();",
+        "var worker = new Thread(() =>",
+        "{",
+        "    while (!stop.Token.IsCancellationRequested)   // \"should I stop?\"",
+        "        Thread.Sleep(50);                          // one bit of work",
+        "    Console.WriteLine(\"Worker: stopped cleanly\");",
+        "});",
+        "worker.Start();",
+        "Thread.Sleep(300);",
+        "stop.Cancel();                 // ask the worker to stop",
+        "worker.Join();",
+        "Console.WriteLine(\"Main: done\");"
+      ],
+      "output": [
+        "Worker: stopped cleanly",
+        "Main: done"
+      ],
+      "why": "Cancel buttons, app shutdowns and timeouts all need work to stop without leaving half-written files or broken data."
+    },
+    {
+      "slug": "performance-testing",
+      "what": "More threads isn't automatically faster: creating them, switching between them and waiting for locks all cost time. So **measure**. `Stopwatch` (in `System.Diagnostics`) times a piece of code. Run each test several times, and use `dotnet run -c Release` for realistic numbers, because the normal Debug build is slower.",
+      "analogy": "Timing the journey to work by bus and by bike on several days before deciding which is really faster.",
+      "code": [
+        "using System.Diagnostics;",
+        "",
+        "var watch = Stopwatch.StartNew();",
+        "DoWork(); DoWork();                         // one after the other",
+        "Console.WriteLine($\"One thread:  {watch.ElapsedMilliseconds} ms\");",
+        "watch.Restart();",
+        "var t1 = new Thread(DoWork);",
+        "var t2 = new Thread(DoWork);",
+        "t1.Start(); t2.Start(); t1.Join(); t2.Join();  // at the same time",
+        "Console.WriteLine($\"Two threads: {watch.ElapsedMilliseconds} ms\");",
+        "",
+        "void DoWork() { Thread.Sleep(300); }        // pretend work"
+      ],
+      "codeNote": "The times change on every run and every computer, so there's no Run preview. Try it: you should see about 600 ms, then about 300 ms. For serious tests, developers use the BenchmarkDotNet library.",
+      "why": "Measuring stops you adding threads (and complexity) that don't actually make things faster."
+    },
+    {
+      "slug": "debugging-multithreaded-apps",
+      "what": "Bugs in threaded code often appear only sometimes, so a few habits help. **Name** your threads, and include the name in log messages. In Visual Studio, the **Threads** window lists every thread, **Parallel Stacks** shows what each one is doing, and you can **freeze** a thread to study the others. A breakpoint can also be set to stop only on one particular thread.",
+      "analogy": "Giving each cook in a busy kitchen a name badge, so you know who burnt the toast.",
+      "code": [
+        "for (int i = 1; i <= 2; i++)",
+        "{",
+        "    var t = new Thread(Work) { Name = $\"Worker {i}\" };   // name it",
+        "    t.Start();",
+        "}",
+        "",
+        "void Work()",
+        "{",
+        "    Console.WriteLine($\"[{Thread.CurrentThread.Name}] started\");",
+        "}"
+      ],
+      "output": [
+        "[Worker 1] started",
+        "[Worker 2] started"
+      ],
+      "anyOrder": true,
+      "why": "When something goes wrong in production, named threads in the logs are often the only clue to what happened."
+    }
+  ],
+  "practice": {
+    "title": "Download manager",
+    "task": "Simulate downloading three files at the same time, each on its own thread. Every thread adds each megabyte it downloads to one shared total, which must be protected. When a file finishes, its thread prints a message; the main thread waits for all of them, then prints the total.",
+    "steps": [
+      "Create a shared `int totalMb` and a `Lock` to protect it.",
+      "Write `Download(string file, int sizeMb)`: loop once per megabyte, `Thread.Sleep(10)`, add 1 to `totalMb` inside a `lock`, and print `<file> done` at the end.",
+      "Create one thread per file with a lambda to pass the name and size (`movie.mp4` 40 MB, `photos.zip` 15 MB, `song.mp3` 5 MB), and keep them in a `List<Thread>`.",
+      "Start them all, `Join` them all, then print the total."
+    ],
+    "expected": [
+      "song.mp3 done",
+      "photos.zip done",
+      "movie.mp4 done",
+      "All downloads finished: 60 MB"
+    ],
+    "hint": "The \"done\" lines can come in any order, but the total line always comes last, because the main thread prints it only after every `Join`.",
+    "solution": [
+      "// Download manager",
+      "int totalMb = 0;",
+      "var key = new Lock();",
+      "",
+      "var downloads = new List<Thread>",
+      "{",
+      "    new Thread(() => Download(\"movie.mp4\", 40)),",
+      "    new Thread(() => Download(\"photos.zip\", 15)),",
+      "    new Thread(() => Download(\"song.mp3\", 5))",
+      "};",
+      "foreach (var t in downloads) t.Start();",
+      "foreach (var t in downloads) t.Join();          // wait for all three",
+      "Console.WriteLine($\"All downloads finished: {totalMb} MB\");",
+      "",
+      "void Download(string file, int sizeMb)",
+      "{",
+      "    for (int mb = 0; mb < sizeMb; mb++)",
+      "    {",
+      "        Thread.Sleep(10);                      // pretend to download 1 MB",
+      "        lock (key) { totalMb++; }              // shared total: take turns",
+      "    }",
+      "    Console.WriteLine($\"{file} done\");",
+      "}"
+    ],
+    "output": [
+      "song.mp3 done",
+      "photos.zip done",
+      "movie.mp4 done",
+      "All downloads finished: 60 MB"
+    ],
+    "anyOrder": true
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between a process and a thread?",
+      "a": "A process is a running program, with its own memory. A thread is one path of work inside a process. A process can have many threads, and they all share the process's memory, which is why shared data needs protecting.",
+      "interview": true
+    },
+    {
+      "q": "What is a deadlock, and how do you prevent one?",
+      "a": "A deadlock is when two or more threads each hold a lock the other needs, so all of them wait forever. Prevent it by always taking locks in the same order, holding locks as briefly as possible, and using time limits like `Monitor.TryEnter` where waiting forever is unacceptable.",
+      "interview": true
+    },
+    {
+      "q": "When would you use `lock`, `Mutex` and `SemaphoreSlim`?",
+      "a": "`lock`: one thread at a time inside one program, the everyday choice. `Mutex`: one at a time across different programs on the computer (a named mutex). `SemaphoreSlim`: a set number at a time inside one program, and it also works with `async` code.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What is a thread?",
+      "options": [
+        "A separate path of work inside your program, so it can do more than one thing at the same time",
+        "A piece of text",
+        "A loop that never ends",
+        "A file that runs in the background"
+      ],
+      "answer": 0,
+      "why": "Like several cooks in one kitchen: each thread follows its own steps, at the same time as the others.",
+      "topic": "multithreading"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "var worker = new Thread(() => Console.WriteLine(\"Working\"));",
+        "worker.Start();",
+        "worker.Join();",
+        "Console.WriteLine(\"Finished\");"
+      ],
+      "options": [
+        "Working\nFinished",
+        "Finished\nWorking",
+        "Finished",
+        "Working"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`Join()` makes the main thread wait until `worker` is done, so \"Finished\" always comes second. Without `Join`, the order could change from run to run.",
+      "topic": "join-and-isalive"
+    },
+    {
+      "q": "What problem does `lock` solve?",
+      "options": [
+        "It lets only one thread at a time run a block of code, so threads don't spoil shared data",
+        "It stops the program from closing",
+        "It makes threads run faster",
+        "It locks a file so nobody can delete it"
+      ],
+      "answer": 0,
+      "why": "Like a single key to a room: while one thread is inside the `lock` block, the others wait at the door.",
+      "topic": "lock"
+    },
+    {
+      "q": "What is a deadlock?",
+      "options": [
+        "Two threads each wait for a lock that the other one holds, so both wait forever",
+        "A thread that finishes too quickly",
+        "A lock that gets released twice",
+        "A thread with a very high priority"
+      ],
+      "answer": 0,
+      "why": "Thread A holds lock 1 and wants lock 2; thread B holds lock 2 and wants lock 1. Neither can move. Taking locks in the same order everywhere prevents it.",
+      "topic": "deadlock"
+    },
+    {
+      "q": "What's the difference between foreground and background threads?",
+      "options": [
+        "The program waits for foreground threads to finish before it closes; background threads are stopped when the program ends",
+        "Background threads run faster",
+        "Foreground threads show something on the screen",
+        "Only background threads can use `lock`"
+      ],
+      "answer": 0,
+      "why": "Set `IsBackground = true` for helper work that shouldn't keep the program alive, like checking for updates.",
+      "topic": "foreground-and-background-threads"
+    },
+    {
+      "q": "What does `new SemaphoreSlim(3)` let you do?",
+      "options": [
+        "Allow at most 3 threads into a section of code at the same time",
+        "Create 3 threads",
+        "Wait for 3 seconds",
+        "Retry something 3 times"
+      ],
+      "answer": 0,
+      "why": "It's like a car park with 3 spaces: `Wait()` takes a space (or waits for one), and `Release()` gives it back.",
+      "topic": "semaphoreslim"
+    }
+  ]
+}

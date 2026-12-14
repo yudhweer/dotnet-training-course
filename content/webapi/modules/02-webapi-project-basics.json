@@ -1,0 +1,589 @@
+{
+  "goals": [
+    "By the end you can find your way around a new Web API project and say what each file is for",
+    "By the end you can write a controller with [ApiController] and return models as JSON",
+    "By the end you can read settings from appsettings.json and tell Development from Production"
+  ],
+  "topics": [
+    {
+      "slug": "project-files-and-folders",
+      "what": "`dotnet new webapi --use-controllers` makes a handful of files. **Program.cs** starts the app. The **Controllers** folder holds the classes that answer requests, and **WeatherForecast.cs** is a sample model (a data class). **appsettings.json** holds settings, **Properties/launchSettings.json** says how `dotnet run` starts the app, the **.http** file holds requests to try, and the **.csproj** file describes the project. The `bin` and `obj` folders are made by the build: you never edit them.",
+      "analogy": "A new house: each room has a job (kitchen, bedroom), and once you know the rooms you never get lost.",
+      "lang": "text",
+      "filename": "ShopApi folder",
+      "code": [
+        "ShopApi/",
+        "├── Controllers/",
+        "│   └── WeatherForecastController.cs   ← answers requests",
+        "├── Properties/",
+        "│   └── launchSettings.json            ← how dotnet run starts it",
+        "├── appsettings.json                   ← settings",
+        "├── appsettings.Development.json       ← settings while developing",
+        "├── Program.cs                         ← where the app starts",
+        "├── ShopApi.csproj                     ← the project file",
+        "├── ShopApi.http                       ← requests to try",
+        "└── WeatherForecast.cs                 ← a model (a data class)"
+      ],
+      "codeNote": "You can delete `WeatherForecastController.cs` and `WeatherForecast.cs` once you have your own controllers: they are only a sample.",
+      "why": "Every ASP.NET Core project you open at work has this same layout, so you can find things on day one."
+    },
+    {
+      "slug": "project-file",
+      "what": "The **.csproj** file describes the project. `Sdk=\"Microsoft.NET.Sdk.Web\"` is the important part: it brings in ASP.NET Core and the web settings. `TargetFramework` says which .NET version it runs on, and each `PackageReference` is a NuGet library (C# Module 24). You rarely edit it by hand: `dotnet add package` and Visual Studio change it for you.",
+      "analogy": "The label on a jar of jam: what is inside, when it was made, and which other ingredients it needs.",
+      "lang": "xml",
+      "filename": "ShopApi.csproj",
+      "code": [
+        "<Project Sdk=\"Microsoft.NET.Sdk.Web\">     <!-- a web project -->",
+        "",
+        "  <PropertyGroup>",
+        "    <TargetFramework>net10.0</TargetFramework>   <!-- .NET 10 -->",
+        "    <Nullable>enable</Nullable>              <!-- warn about nulls -->",
+        "    <ImplicitUsings>enable</ImplicitUsings>  <!-- common usings -->",
+        "  </PropertyGroup>",
+        "",
+        "  <ItemGroup>                                <!-- NuGet libraries -->",
+        "    <PackageReference Include=\"Microsoft.AspNetCore.OpenApi\"",
+        "                      Version=\"10.0.16\" />",
+        "  </ItemGroup>",
+        "",
+        "</Project>"
+      ],
+      "codeNote": "With the Web SDK, `ImplicitUsings` also adds `using` lines for ASP.NET Core (like `Microsoft.AspNetCore.Builder`), so Program.cs needs none. Controller files still add `using Microsoft.AspNetCore.Mvc;` themselves.",
+      "why": "When a build fails with a version or package problem, the .csproj is where you look first."
+    },
+    {
+      "slug": "program-cs",
+      "what": "Program.cs runs once, when the app starts, and has two halves. First the **builder**: you add the **services** the app needs (like controllers). Then `builder.Build()` makes the **app**, and you set up the **pipeline**: the steps every request goes through. `app.Run()` starts the server and waits for requests.",
+      "analogy": "Opening a shop: first you hire the staff and stock the shelves (the builder), then you set the rules for serving each customer (the pipeline), then you open the door (Run).",
+      "shared": false,
+      "code": [
+        "var builder = WebApplication.CreateBuilder(args); // 1. the builder",
+        "",
+        "builder.Services.AddControllers();     // 2. services: use controllers",
+        "",
+        "var app = builder.Build();             // 3. build the app",
+        "",
+        "app.UseAuthorization();                // 4. the pipeline, in order",
+        "app.MapControllers();                  //    (send requests to controllers)",
+        "app.MapGet(\"/\", () => \"Program.cs is running!\");",
+        "",
+        "app.Run();                             // 5. start and wait for requests"
+      ],
+      "requests": [
+        "GET http://localhost:5000/"
+      ],
+      "output": [
+        "> GET http://localhost:5000/",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Program.cs is running!"
+      ],
+      "codeNote": "The template also has `app.UseHttpsRedirection()`, which sends visitors from `http://` to `https://`. This course's examples leave it out to keep to plain `http://`. In real apps, keep it. Module 8 explains the pipeline in detail.",
+      "why": "Almost every feature you add later (database, security, logging) is one line in the builder half and sometimes one in the pipeline half."
+    },
+    {
+      "slug": "controllers",
+      "what": "A **controller** is a class that groups the actions for one kind of thing, like books. It inherits from `ControllerBase`. Each public method with an attribute like `[HttpGet]` is an **action**: it runs when a matching request arrives, and what it returns becomes the response. `[Route(\"greetings\")]` gives the controller its address.",
+      "analogy": "A department in a big shop: the books department answers every question about books, and each staff member there does one job.",
+      "shared": false,
+      "code": [
+        "using Microsoft.AspNetCore.Mvc;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddControllers();      // use controllers",
+        "var app = builder.Build();",
+        "app.MapControllers();                   // map their actions to URLs",
+        "app.Run();",
+        "",
+        "[Route(\"greetings\")]                    // this controller's address",
+        "public class GreetingsController : ControllerBase",
+        "{",
+        "    [HttpGet]                           // GET /greetings",
+        "    public string Hello() => \"Hello from a controller!\";",
+        "",
+        "    [HttpGet(\"morning\")]                // GET /greetings/morning",
+        "    public string Morning() => \"Good morning!\";",
+        "}"
+      ],
+      "requests": [
+        "GET http://localhost:5000/greetings",
+        "",
+        "###",
+        "",
+        "GET http://localhost:5000/greetings/morning"
+      ],
+      "output": [
+        "> GET http://localhost:5000/greetings",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Hello from a controller!",
+        "",
+        "> GET http://localhost:5000/greetings/morning",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Good morning!"
+      ],
+      "codeNote": "A controller's name ends in `Controller` and it is `public`, so ASP.NET Core can find it. Use `ControllerBase` for APIs; `Controller` adds support for web pages (views), which an API doesn't need.",
+      "why": "In most company projects, every API address lives in a controller. Knowing where an action is means you can find and fix any endpoint."
+    },
+    {
+      "slug": "api-controller-attribute",
+      "what": "Put **`[ApiController]`** on every API controller. It switches on helpful API behaviour: if a request's data can't be read (like `seven` where a number is needed), it answers **400 Bad Request** with a clear error, before your code even runs. It also makes attribute routing (`[Route]`) required, and guesses where each parameter comes from (Module 7).",
+      "analogy": "A receptionist who checks your form before you see the manager: a missing or wrong field is sent back to you straight away.",
+      "shared": false,
+      "code": [
+        "using Microsoft.AspNetCore.Mvc;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddControllers();",
+        "var app = builder.Build();",
+        "app.MapControllers();",
+        "app.Run();",
+        "",
+        "[ApiController]                         // API behaviour on",
+        "[Route(\"maths\")]",
+        "public class MathsController : ControllerBase",
+        "{",
+        "    [HttpGet(\"square\")]                 // GET /maths/square?number=7",
+        "    public int Square(int number) => number * number;",
+        "}"
+      ],
+      "requests": [
+        "GET http://localhost:5000/maths/square?number=7",
+        "",
+        "###",
+        "",
+        "GET http://localhost:5000/maths/square?number=seven"
+      ],
+      "output": [
+        "> GET http://localhost:5000/maths/square?number=7",
+        "HTTP/1.1 200 OK",
+        "Content-Type: application/json; charset=utf-8",
+        "",
+        "49",
+        "",
+        "> GET http://localhost:5000/maths/square?number=seven",
+        "HTTP/1.1 400 Bad Request",
+        "Content-Type: application/problem+json; charset=utf-8",
+        "",
+        "{",
+        "  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.1\",",
+        "  \"title\": \"One or more validation errors occurred.\",",
+        "  \"status\": 400,",
+        "  \"errors\": {",
+        "    \"number\": [",
+        "      \"The value 'seven' is not valid.\"",
+        "    ]",
+        "  },",
+        "  \"traceId\": \"00-62d4309645356bc82be0f86a94229e26-8f5fa66efdc73fd6-00\"",
+        "}"
+      ],
+      "codeNote": "`?number=7` is a **query string**: extra information after the `?` (Module 4). The second request's error is in a standard shape called **problem details** (Module 6). The `traceId` is different every time: it helps find this request in the logs.",
+      "why": "Without it, `seven` quietly becomes `0` and your API gives a wrong answer. With it, the caller learns exactly what was wrong."
+    },
+    {
+      "slug": "models",
+      "what": "A **model** is a plain class that describes the data your API sends and receives, like a `Book` with an `Id`, a `Title` and a `Price`. An action returns models, and ASP.NET Core turns them into JSON. The JSON names start with a small letter (`title`, not `Title`), because that is the JSON custom.",
+      "analogy": "A blank form with labelled boxes: every book is the same form, filled in with different values.",
+      "shared": false,
+      "code": [
+        "using Microsoft.AspNetCore.Mvc;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddControllers();",
+        "var app = builder.Build();",
+        "app.MapControllers();",
+        "app.Run();",
+        "",
+        "[ApiController]",
+        "[Route(\"books\")]",
+        "public class BooksController : ControllerBase",
+        "{",
+        "    [HttpGet]                           // GET /books",
+        "    public List<Book> GetAll() =>",
+        "    [",
+        "        new Book { Id = 1, Title = \"Wings of Fire\", Price = 299 },",
+        "        new Book { Id = 2, Title = \"The Guide\", Price = 199 },",
+        "    ];",
+        "}",
+        "",
+        "public class Book                       // the model: one book's data",
+        "{",
+        "    public int Id { get; set; }",
+        "    public string Title { get; set; } = \"\";",
+        "    public decimal Price { get; set; }",
+        "}"
+      ],
+      "requests": [
+        "GET http://localhost:5000/books"
+      ],
+      "output": [
+        "> GET http://localhost:5000/books",
+        "HTTP/1.1 200 OK",
+        "Content-Type: application/json; charset=utf-8",
+        "",
+        "[",
+        "  {",
+        "    \"id\": 1,",
+        "    \"title\": \"Wings of Fire\",",
+        "    \"price\": 299",
+        "  },",
+        "  {",
+        "    \"id\": 2,",
+        "    \"title\": \"The Guide\",",
+        "    \"price\": 199",
+        "  }",
+        "]"
+      ],
+      "codeNote": "Models usually live in a **Models** folder, one class per file. On this site they sit at the bottom of Program.cs, so each example is one file.",
+      "why": "Models are the contract between your API and its callers: the app on the phone is written to expect exactly these fields."
+    },
+    {
+      "slug": "appsettings",
+      "what": "**appsettings.json** holds settings that may change without changing the code: a shop name, a page size, a database address. You read them through **configuration**: `app.Configuration[\"Shop:Name\"]` reads `Name` inside `Shop` (the colon steps into a section). Settings can also come from environment variables and the command line, and those win over the file.",
+      "analogy": "The settings menu of your phone: you change the ringtone there, not by rebuilding the phone.",
+      "shared": false,
+      "code": [
+        "var builder = WebApplication.CreateBuilder(args);",
+        "var app = builder.Build();",
+        "",
+        "// Read settings from appsettings.json (see its tab)",
+        "app.MapGet(\"/shop\", () =>",
+        "    $\"{app.Configuration[\"Shop:Name\"]}, \" +",
+        "    $\"{app.Configuration[\"Shop:PageSize\"]} products a page\");",
+        "",
+        "app.Run();"
+      ],
+      "appsettings": [
+        "{",
+        "  \"Shop\": {",
+        "    \"Name\": \"Asha's Stationery\",",
+        "    \"PageSize\": 20",
+        "  },",
+        "  \"Logging\": {",
+        "    \"LogLevel\": {",
+        "      \"Default\": \"Information\",",
+        "      \"Microsoft.AspNetCore\": \"Warning\"",
+        "    }",
+        "  },",
+        "  \"AllowedHosts\": \"*\"",
+        "}"
+      ],
+      "requests": [
+        "GET http://localhost:5000/shop"
+      ],
+      "output": [
+        "> GET http://localhost:5000/shop",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Asha's Stationery, 20 products a page"
+      ],
+      "codeNote": "Never put passwords or keys in appsettings.json, because it is saved with your code. Use **user secrets** while developing (`dotnet user-secrets set \"Key\" \"value\"`) and the server's environment variables or a vault in production.",
+      "why": "The same build of an app runs on your laptop, a test server and the live server, each with its own settings."
+    },
+    {
+      "slug": "environments",
+      "what": "An app always runs in an **environment**: usually **Development** on your computer and **Production** on the live server. `dotnet run` uses Development (from launchSettings.json); a server uses Production unless told otherwise. `app.Environment.IsDevelopment()` lets you switch on extras only while developing, and **appsettings.Development.json** overrides settings only in Development.",
+      "analogy": "A rehearsal and the real show: the same play, but during rehearsal the lights are on and the director can stop and explain.",
+      "shared": false,
+      "args": ["--environment", "Production"],
+      "code": [
+        "var builder = WebApplication.CreateBuilder(args);",
+        "var app = builder.Build();",
+        "",
+        "app.MapGet(\"/env\", () => $\"Running in {app.Environment.EnvironmentName}\");",
+        "",
+        "if (app.Environment.IsDevelopment())   // only while developing",
+        "    app.MapGet(\"/debug\", () => \"Extra help for developers\");",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "GET http://localhost:5000/env",
+        "",
+        "###",
+        "",
+        "GET http://localhost:5000/debug"
+      ],
+      "output": [
+        "> GET http://localhost:5000/env",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Running in Production",
+        "",
+        "> GET http://localhost:5000/debug",
+        "HTTP/1.1 404 Not Found"
+      ],
+      "codeNote": "This example runs with `--environment Production` (see the command above the output), so `/debug` doesn't exist and answers 404. Click **Edit**, run it again, and it says Development: on this site, as with `dotnet run`, Development is the default.",
+      "why": "Detailed error pages and test tools are great on your laptop and dangerous on a live server. Environments keep them apart."
+    }
+  ],
+  "practice": {
+    "title": "A controller for a book shop",
+    "task": "Write a `BooksController` for a small book shop. `GET /books` answers the list of books (as JSON), and `GET /books/count` answers how many books there are. Use a `Book` model with `Id`, `Title` and `Author`, and `[ApiController]`.",
+    "steps": [
+      "Keep the Program.cs lines that add and map controllers.",
+      "Write a `Book` model class with `Id`, `Title` and `Author` properties.",
+      "Write `BooksController : ControllerBase` with `[ApiController]` and `[Route(\"books\")]`.",
+      "Add a static list of three books, an action for `GET /books` that returns it, and one for `GET /books/count` that returns its `Count`.",
+      "Press Run and check both responses."
+    ],
+    "starter": [
+      "using Microsoft.AspNetCore.Mvc;",
+      "",
+      "var builder = WebApplication.CreateBuilder(args);",
+      "builder.Services.AddControllers();",
+      "var app = builder.Build();",
+      "app.MapControllers();",
+      "app.Run();",
+      "",
+      "// 1. Write BooksController here: GET /books and GET /books/count",
+      "",
+      "// 2. Write the Book model here"
+    ],
+    "requests": [
+      "@host = http://localhost:5000",
+      "",
+      "GET {{host}}/books",
+      "",
+      "###",
+      "",
+      "GET {{host}}/books/count"
+    ],
+    "expected": [
+      "> GET http://localhost:5000/books",
+      "HTTP/1.1 200 OK",
+      "Content-Type: application/json; charset=utf-8",
+      "",
+      "[",
+      "  {",
+      "    \"id\": 1,",
+      "    \"title\": \"Wings of Fire\",",
+      "    \"author\": \"Abdul Kalam\"",
+      "  },",
+      "  {",
+      "    \"id\": 2,",
+      "    \"title\": \"The Guide\",",
+      "    \"author\": \"R. K. Narayan\"",
+      "  },",
+      "  {",
+      "    \"id\": 3,",
+      "    \"title\": \"Malgudi Days\",",
+      "    \"author\": \"R. K. Narayan\"",
+      "  }",
+      "]",
+      "",
+      "> GET http://localhost:5000/books/count",
+      "HTTP/1.1 200 OK",
+      "Content-Type: application/json; charset=utf-8",
+      "",
+      "3"
+    ],
+    "hint": "Keep the list in a `private static readonly List<Book> Books = [...]` field, so both actions use the same books. `[HttpGet]` with no text is `/books`, and `[HttpGet(\"count\")]` adds `/count` after the controller's route.",
+    "solution": [
+      "using Microsoft.AspNetCore.Mvc;",
+      "",
+      "var builder = WebApplication.CreateBuilder(args);",
+      "builder.Services.AddControllers();",
+      "var app = builder.Build();",
+      "app.MapControllers();",
+      "app.Run();",
+      "",
+      "[ApiController]",
+      "[Route(\"books\")]",
+      "public class BooksController : ControllerBase",
+      "{",
+      "    private static readonly List<Book> Books =",
+      "    [",
+      "        new() { Id = 1, Title = \"Wings of Fire\", Author = \"Abdul Kalam\" },",
+      "        new() { Id = 2, Title = \"The Guide\", Author = \"R. K. Narayan\" },",
+      "        new() { Id = 3, Title = \"Malgudi Days\", Author = \"R. K. Narayan\" },",
+      "    ];",
+      "",
+      "    [HttpGet]",
+      "    public List<Book> GetAll() => Books;",
+      "",
+      "    [HttpGet(\"count\")]",
+      "    public int Count() => Books.Count;",
+      "}",
+      "",
+      "public class Book",
+      "{",
+      "    public int Id { get; set; }",
+      "    public string Title { get; set; } = \"\";",
+      "    public string Author { get; set; } = \"\";",
+      "}"
+    ],
+    "output": [
+      "> GET http://localhost:5000/books",
+      "HTTP/1.1 200 OK",
+      "Content-Type: application/json; charset=utf-8",
+      "",
+      "[",
+      "  {",
+      "    \"id\": 1,",
+      "    \"title\": \"Wings of Fire\",",
+      "    \"author\": \"Abdul Kalam\"",
+      "  },",
+      "  {",
+      "    \"id\": 2,",
+      "    \"title\": \"The Guide\",",
+      "    \"author\": \"R. K. Narayan\"",
+      "  },",
+      "  {",
+      "    \"id\": 3,",
+      "    \"title\": \"Malgudi Days\",",
+      "    \"author\": \"R. K. Narayan\"",
+      "  }",
+      "]",
+      "",
+      "> GET http://localhost:5000/books/count",
+      "HTTP/1.1 200 OK",
+      "Content-Type: application/json; charset=utf-8",
+      "",
+      "3"
+    ],
+    "shared": false
+  },
+  "selfCheck": [
+    {
+      "q": "What does the [ApiController] attribute do?",
+      "a": "It turns on API-friendly behaviour for a controller: invalid request data gets an automatic 400 Bad Request with problem details (before the action runs), attribute routing is required, parameters get their source guessed ([FromBody] for complex types, route or query for simple ones), and error status codes get a problem details body.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between ControllerBase and Controller?",
+      "a": "`ControllerBase` has everything an API needs: helpers like `Ok()`, `NotFound()` and `BadRequest()`, and access to the request. `Controller` inherits from it and adds support for views (HTML pages in MVC apps). API controllers inherit from `ControllerBase`.",
+      "interview": true
+    },
+    {
+      "q": "Where do settings come from, and which one wins if a setting is in two places?",
+      "a": "From appsettings.json, then appsettings.{Environment}.json (like appsettings.Development.json), then user secrets (in Development), then environment variables, then the command line. Later sources win, so an environment variable overrides the file, and the command line overrides everything.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Which part of the project file makes a project an ASP.NET Core web app?",
+      "options": [
+        "Sdk=\"Microsoft.NET.Sdk.Web\"",
+        "<Nullable>enable</Nullable>",
+        "<ImplicitUsings>enable</ImplicitUsings>",
+        "<OutputType>Exe</OutputType>"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "The Web SDK brings in ASP.NET Core, its usings and web build settings. The other lines appear in console projects too.",
+      "topic": "project-file"
+    },
+    {
+      "q": "In Program.cs, where does `builder.Services.AddControllers()` have to go?",
+      "options": [
+        "Before builder.Build()",
+        "After app.Run()",
+        "Between app.MapControllers() and app.Run()",
+        "Anywhere: the order doesn't matter"
+      ],
+      "answer": 0,
+      "why": "Services are added to the builder, so they must be added before `Build()` makes the app. After that, the list of services is fixed.",
+      "topic": "program-cs"
+    },
+    {
+      "q": "With [ApiController], what status does each request get?",
+      "code": [
+        "using Microsoft.AspNetCore.Mvc;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddControllers();",
+        "var app = builder.Build();",
+        "app.MapControllers();",
+        "app.Run();",
+        "",
+        "[ApiController]",
+        "[Route(\"age\")]",
+        "public class AgeController : ControllerBase",
+        "{",
+        "    [HttpGet]",
+        "    public string Check(int years) => years >= 18 ? \"Adult\" : \"Child\";",
+        "}"
+      ],
+      "requests": [
+        "GET http://localhost:5000/age?years=20",
+        "",
+        "###",
+        "",
+        "GET http://localhost:5000/age?years=twenty"
+      ],
+      "options": [
+        "200 OK\n400 Bad Request",
+        "200 OK\n200 OK",
+        "200 OK\n404 Not Found",
+        "200 OK\n500 Internal Server Error"
+      ],
+      "answer": 0,
+      "runs": true,
+      "status": true,
+      "mono": true,
+      "shared": false,
+      "why": "`twenty` can't become an `int`, so [ApiController] answers 400 Bad Request before the action runs. Without [ApiController], `years` would quietly be 0 and the answer would be \"Child\".",
+      "topic": "api-controller-attribute"
+    },
+    {
+      "q": "A model has the property `public string Title { get; set; }`. What is it called in the JSON response?",
+      "options": [
+        "\"title\"",
+        "\"Title\"",
+        "\"TITLE\"",
+        "\"book.title\""
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "ASP.NET Core writes JSON names in camelCase (starting with a small letter), the usual JSON style.",
+      "topic": "models"
+    },
+    {
+      "q": "appsettings.json has `\"Shop\": { \"Name\": \"Asha's\" }`. How do you read the name?",
+      "options": [
+        "app.Configuration[\"Shop:Name\"]",
+        "app.Configuration[\"Shop.Name\"]",
+        "app.Configuration[\"Shop/Name\"]",
+        "app.Configuration.Shop.Name"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "A colon steps into a section: `Shop:Name` is `Name` inside `Shop`.",
+      "topic": "appsettings"
+    },
+    {
+      "q": "Which environment does `dotnet run` use for a new project?",
+      "options": [
+        "Development",
+        "Production",
+        "Staging",
+        "Testing"
+      ],
+      "answer": 0,
+      "why": "launchSettings.json sets `ASPNETCORE_ENVIRONMENT` to Development. A published app on a server uses Production unless it is told otherwise.",
+      "topic": "environments"
+    },
+    {
+      "q": "Which class should an API controller inherit from?",
+      "options": [
+        "ControllerBase",
+        "Controller",
+        "ApiController",
+        "WebApplication"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "`ControllerBase` has what an API needs. `Controller` adds web-page (view) support, `[ApiController]` is an attribute, not a class to inherit, and `WebApplication` is the app itself.",
+      "topic": "controllers"
+    }
+  ]
+}

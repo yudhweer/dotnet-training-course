@@ -1,0 +1,422 @@
+{
+  "goals": [
+    "By the end you can write entities that keep their own rules, with guard clauses so they are never in a broken state",
+    "By the end you can model values like money as value objects, and group entities into aggregates",
+    "By the end you can report expected failures with results, and record what happened with domain events"
+  ],
+  "topics": [
+    {
+      "slug": "rich-entities",
+      "what": "An **entity** is a thing with an identity that changes over time, like an order. A **rich** entity has methods for what may happen to it (`AddLine`, `Pay`), and its fields can only be read from outside. An **anaemic** entity is just public get-and-set properties, so the rules end up scattered in services and endpoints.",
+      "analogy": "A bank account you change only through \"deposit\" and \"withdraw\", never by writing a new balance in the passbook yourself.",
+      "code": [
+        "var order = new Order(\"Asha\");",
+        "order.AddLine(\"Tea\", 3.50m, 2);",
+        "order.AddLine(\"Cake\", 4.00m, 1);",
+        "Console.WriteLine($\"{order.Lines.Count} lines, total {order.Total}\");",
+        "// order.Total = 0;   // error: Total can only be read",
+        "",
+        "public class Order(string customer)",
+        "{",
+        "    private readonly List<OrderLine> _lines = [];",
+        "    public string Customer { get; } = customer;",
+        "    public IReadOnlyList<OrderLine> Lines => _lines;",
+        "    public decimal Total => _lines.Sum(l => l.Price * l.Quantity);",
+        "",
+        "    public void AddLine(string product, decimal price, int quantity) =>",
+        "        _lines.Add(new OrderLine(product, price, quantity));",
+        "}",
+        "",
+        "public record OrderLine(string Product, decimal Price, int Quantity);"
+      ],
+      "output": [
+        "2 lines, total 11.00"
+      ],
+      "codeNote": "The list is private and only shown as `IReadOnlyList`, and `Total` is worked out from the lines, so it can never be wrong. The switched-off line shows that outside code can't simply overwrite it.",
+      "why": "When an entity guards itself, every endpoint, job and test gets the same rules for free."
+    },
+    {
+      "slug": "guard-clauses",
+      "what": "A **guard clause** is a check at the start of a constructor or method that refuses bad input straight away. .NET has ready-made ones: `ArgumentException.ThrowIfNullOrWhiteSpace`, `ArgumentOutOfRangeException.ThrowIfNegative` and `ThrowIfNegativeOrZero`. With guards in every constructor, an object that exists is always valid.",
+      "analogy": "A bouncer at the door: once you are inside, everyone knows you passed the check.",
+      "code": [
+        "Console.WriteLine(new OrderLine(\"Tea\", 3.50m, 2));",
+        "try",
+        "{",
+        "    var empty = new OrderLine(\"Tea\", 3.50m, 0);",
+        "}",
+        "catch (ArgumentException ex)",
+        "{",
+        "    Console.WriteLine(ex.Message);",
+        "}",
+        "",
+        "public record OrderLine",
+        "{",
+        "    public string Product { get; }",
+        "    public decimal Price { get; }",
+        "    public int Quantity { get; }",
+        "",
+        "    public OrderLine(string product, decimal price, int quantity)",
+        "    {",
+        "        ArgumentException.ThrowIfNullOrWhiteSpace(product);",
+        "        ArgumentOutOfRangeException.ThrowIfNegative(price);",
+        "        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);",
+        "        (Product, Price, Quantity) = (product, price, quantity);",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "OrderLine { Product = Tea, Price = 3.50, Quantity = 2 }",
+        "quantity ('0') must be a non-negative and non-zero value. (Parameter 'quantity')",
+        "Actual value was 0."
+      ],
+      "codeNote": "The message names the parameter and the bad value by itself. Guards like these catch programming mistakes; for answers a user should see (\"that room is taken\"), use results (topic 5).",
+      "why": "Bugs show up at the exact line that caused them, not three screens later as strange data in the database."
+    },
+    {
+      "slug": "value-objects",
+      "what": "A **value object** has no identity: two of them are equal when their values are equal, like two 10-euro notes. Money, an email address or a date range are value objects. In C#, a `record` gives value equality for free. Put the rules inside, such as \"you can't add euros to rupees\".",
+      "analogy": "A 10-euro note: you don't care *which* note you get back, only that it is worth 10 euros.",
+      "code": [
+        "var tea = new Money(3.50m, \"EUR\");",
+        "var cake = new Money(4.00m, \"EUR\");",
+        "Console.WriteLine(tea + cake);",
+        "Console.WriteLine(new Money(5, \"EUR\") == new Money(5, \"EUR\"));",
+        "// var oops = tea + new Money(200, \"INR\");   // stops: currencies differ",
+        "",
+        "public record Money(decimal Amount, string Currency)",
+        "{",
+        "    public static Money operator +(Money a, Money b) =>",
+        "        a.Currency == b.Currency",
+        "            ? new Money(a.Amount + b.Amount, a.Currency)",
+        "            : throw new InvalidOperationException(\"Currencies differ\");",
+        "",
+        "    public override string ToString() => $\"{Amount:0.00} {Currency}\";",
+        "}"
+      ],
+      "output": [
+        "7.50 EUR",
+        "True"
+      ],
+      "codeNote": "A plain `decimal` can't stop anyone adding euros to rupees; `Money` can. Value objects never change after they are made: `+` returns a new one.",
+      "why": "Values with their own rules remove a whole class of bugs, and make the code read like the business talks."
+    },
+    {
+      "slug": "aggregates",
+      "what": "An **aggregate** is a group of objects that change together, like an order and its lines. One entity is the **root** (the order), and outside code may only change the group through it. The root checks the rules that cover the whole group, such as \"at most 10 of one product\". You save and load the aggregate as one piece.",
+      "analogy": "A car: you steer with the wheel, and the car turns its own wheels. You don't reach under it to turn them by hand.",
+      "code": [
+        "var order = new Order(\"Asha\");",
+        "order.Add(\"Tea\", 2);",
+        "order.Add(\"Tea\", 3);            // the same product: still one line",
+        "order.Add(\"Cake\", 1);",
+        "try { order.Add(\"Tea\", 6); }    // 11 teas is too many",
+        "catch (InvalidOperationException ex) { Console.WriteLine(ex.Message); }",
+        "foreach (var line in order.Lines)",
+        "    Console.WriteLine($\"{line.Product} x{line.Quantity}\");",
+        "// order.Lines.Add(new(\"Cake\", 99));   // error: only Order can add lines",
+        "",
+        "public class Order(string customer)",
+        "{",
+        "    public const int MaxPerProduct = 10;",
+        "    private readonly List<OrderLine> _lines = [];",
+        "    public string Customer { get; } = customer;",
+        "    public IReadOnlyList<OrderLine> Lines => _lines;",
+        "",
+        "    public void Add(string product, int quantity)",
+        "    {",
+        "        var i = _lines.FindIndex(l => l.Product == product);",
+        "        var total = (i < 0 ? 0 : _lines[i].Quantity) + quantity;",
+        "        if (total > MaxPerProduct)",
+        "            throw new InvalidOperationException($\"At most 10 of {product}\");",
+        "        var line = new OrderLine(product, total);",
+        "        if (i < 0) _lines.Add(line); else _lines[i] = line;",
+        "    }",
+        "}",
+        "",
+        "public record OrderLine(string Product, int Quantity);"
+      ],
+      "output": [
+        "At most 10 of Tea",
+        "Tea x5",
+        "Cake x1"
+      ],
+      "codeNote": "`OrderLine` is a record that can't be changed, and the list is read-only from outside, so the only way in is `Order.Add`. In a database the order and its lines are saved together, in one transaction.",
+      "why": "Rules that span several objects have one place to live, so they can't be broken by updating a single line directly."
+    },
+    {
+      "slug": "result-pattern",
+      "what": "Some failures are normal answers, not bugs: \"that room only takes 4 guests\". Instead of throwing, a method can return a **result** that is either a success with a value or a failure with a reason. The caller must look at it, and exceptions are left for real surprises. Libraries such as ErrorOr exist, but a small type of your own is enough.",
+      "analogy": "A shop assistant who says \"sorry, sold out\" instead of setting off the fire alarm.",
+      "code": [
+        "Show(Booking.Create(\"Asha\", guests: 6));",
+        "Show(Booking.Create(\"Ravi\", guests: 2));",
+        "",
+        "static void Show(Result<Booking> result) =>",
+        "    Console.WriteLine(result.IsSuccess",
+        "        ? $\"Booked for {result.Value!.Guest}\"",
+        "        : $\"Refused: {result.Error}\");",
+        "",
+        "public record Booking(string Guest, int Guests)",
+        "{",
+        "    public static Result<Booking> Create(string guest, int guests) =>",
+        "        guests is < 1 or > 4",
+        "            ? Result<Booking>.Fail(\"A room takes 1 to 4 guests\")",
+        "            : Result<Booking>.Ok(new Booking(guest, guests));",
+        "}",
+        "",
+        "public record Result<T>(T? Value, string? Error)",
+        "{",
+        "    public bool IsSuccess => Error is null;",
+        "    public static Result<T> Ok(T value) => new(value, null);",
+        "    public static Result<T> Fail(string error) => new(default, error);",
+        "}"
+      ],
+      "output": [
+        "Refused: A room takes 1 to 4 guests",
+        "Booked for Ravi"
+      ],
+      "codeNote": "The constructor is still there, but `Create` is the way to make a booking that follows the rules. In Module 5, the web layer turns a failed result into a **400 Bad Request** with the reason.",
+      "why": "Expected \"no\" answers become part of the method's signature, so nobody forgets to handle them."
+    },
+    {
+      "slug": "domain-events",
+      "what": "A **domain event** is a small record of something that happened, named in the past tense: `OrderPaid`. The entity adds it to a list when it changes. After saving, the application layer reads the list and reacts: send an email, update stock. The entity doesn't need to know who is listening.",
+      "analogy": "A newspaper prints the news once; it doesn't visit every reader. Whoever is interested reads it.",
+      "code": [
+        "var order = new Order(\"Asha\", 12.50m);",
+        "order.Pay();",
+        "foreach (var paid in order.Events.OfType<OrderPaid>())",
+        "    Console.WriteLine($\"Email to {paid.Customer}: we got {paid.Amount}\");",
+        "",
+        "public interface IDomainEvent;",
+        "public record OrderPaid(string Customer, decimal Amount) : IDomainEvent;",
+        "",
+        "public class Order(string customer, decimal total)",
+        "{",
+        "    private readonly List<IDomainEvent> _events = [];",
+        "    public IReadOnlyList<IDomainEvent> Events => _events;",
+        "    public bool IsPaid { get; private set; }",
+        "",
+        "    public void Pay()",
+        "    {",
+        "        if (IsPaid) throw new InvalidOperationException(\"Already paid\");",
+        "        IsPaid = true;",
+        "        _events.Add(new OrderPaid(customer, total));",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Email to Asha: we got 12.50"
+      ],
+      "codeNote": "Here the top-level code plays the application layer and reacts to the event itself. In a real app, one handler class per reaction is found through dependency injection, and the events are cleared after they are handled.",
+      "why": "New reactions (\"also give loyalty points\") can be added without touching the order's code."
+    }
+  ],
+  "practice": {
+    "title": "A booking that keeps its own rules",
+    "task": "Write the hotel's `Booking` entity. `Booking.Create` checks three rules and returns a result: 1 to 4 guests, check-out after check-in, and at most 14 nights. A booking knows its number of nights. The `Show` helper and `Result<T>` are ready.",
+    "steps": [
+      "Give `Booking` the properties `Guest`, `Guests`, `CheckIn` and `CheckOut`, and a `Nights` property worked out as `CheckOut.DayNumber - CheckIn.DayNumber`.",
+      "Write `static Result<Booking> Create(string guest, int guests, DateOnly checkIn, DateOnly checkOut)`.",
+      "Return a failure for each broken rule, with a clear reason, in the order: guests, dates, nights.",
+      "Run it: Asha is booked for 3 nights, Ravi is refused for 5 guests, Meera for dates the wrong way round, and Kiran for 20 nights."
+    ],
+    "starter": [
+      "Show(Booking.Create(\"Asha\", 2, new(2026, 6, 10), new(2026, 6, 13)));",
+      "Show(Booking.Create(\"Ravi\", 5, new(2026, 6, 10), new(2026, 6, 12)));",
+      "Show(Booking.Create(\"Meera\", 2, new(2026, 6, 12), new(2026, 6, 10)));",
+      "Show(Booking.Create(\"Kiran\", 1, new(2026, 6, 1), new(2026, 6, 21)));",
+      "",
+      "static void Show(Result<Booking> r) => Console.WriteLine(r.IsSuccess",
+      "    ? $\"Booked: {r.Value!.Guest}, {r.Value.Nights} nights\"",
+      "    : $\"Refused: {r.Error}\");",
+      "",
+      "public record Booking(string Guest, int Guests, DateOnly CheckIn,",
+      "    DateOnly CheckOut)",
+      "{",
+      "    // TODO: Nights, and Create with the three rules",
+      "}",
+      "",
+      "public record Result<T>(T? Value, string? Error)",
+      "{",
+      "    public bool IsSuccess => Error is null;",
+      "    public static Result<T> Ok(T value) => new(value, null);",
+      "    public static Result<T> Fail(string error) => new(default, error);",
+      "}"
+    ],
+    "expected": [
+      "Booked: Asha, 3 nights",
+      "Refused: A room takes 1 to 4 guests",
+      "Refused: Check-out must be after check-in",
+      "Refused: At most 14 nights"
+    ],
+    "hint": "Use a chain of `?` and `:` like the results topic, or `if` statements that `return Result<Booking>.Fail(...)`. Dates can be compared with `<=`: check-out must be later than check-in.",
+    "solution": [
+      "Show(Booking.Create(\"Asha\", 2, new(2026, 6, 10), new(2026, 6, 13)));",
+      "Show(Booking.Create(\"Ravi\", 5, new(2026, 6, 10), new(2026, 6, 12)));",
+      "Show(Booking.Create(\"Meera\", 2, new(2026, 6, 12), new(2026, 6, 10)));",
+      "Show(Booking.Create(\"Kiran\", 1, new(2026, 6, 1), new(2026, 6, 21)));",
+      "",
+      "static void Show(Result<Booking> r) => Console.WriteLine(r.IsSuccess",
+      "    ? $\"Booked: {r.Value!.Guest}, {r.Value.Nights} nights\"",
+      "    : $\"Refused: {r.Error}\");",
+      "",
+      "public record Booking(string Guest, int Guests, DateOnly CheckIn,",
+      "    DateOnly CheckOut)",
+      "{",
+      "    public const int MaxNights = 14;",
+      "    public int Nights => CheckOut.DayNumber - CheckIn.DayNumber;",
+      "",
+      "    public static Result<Booking> Create(string guest, int guests,",
+      "        DateOnly checkIn, DateOnly checkOut)",
+      "    {",
+      "        if (guests is < 1 or > 4)",
+      "            return Result<Booking>.Fail(\"A room takes 1 to 4 guests\");",
+      "        if (checkOut <= checkIn)",
+      "            return Result<Booking>.Fail(\"Check-out must be after check-in\");",
+      "        var booking = new Booking(guest, guests, checkIn, checkOut);",
+      "        if (booking.Nights > MaxNights)",
+      "            return Result<Booking>.Fail($\"At most {MaxNights} nights\");",
+      "        return Result<Booking>.Ok(booking);",
+      "    }",
+      "}",
+      "",
+      "public record Result<T>(T? Value, string? Error)",
+      "{",
+      "    public bool IsSuccess => Error is null;",
+      "    public static Result<T> Ok(T value) => new(value, null);",
+      "    public static Result<T> Fail(string error) => new(default, error);",
+      "}"
+    ],
+    "output": [
+      "Booked: Asha, 3 nights",
+      "Refused: A room takes 1 to 4 guests",
+      "Refused: Check-out must be after check-in",
+      "Refused: At most 14 nights"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between an entity and a value object?",
+      "a": "An **entity** has an identity that stays the same while its data changes: order 17 is still order 17 after you add a line. A **value object** has no identity and is defined only by its values, so two with the same values are equal, and it never changes (you make a new one instead). Money, addresses and date ranges are typical value objects.",
+      "interview": true
+    },
+    {
+      "q": "What is an aggregate root, and why must outside code go through it?",
+      "a": "An aggregate is a group of objects that must stay consistent together, like an order and its lines. The root (the order) is the only entry point: outside code calls its methods, and it checks the rules for the whole group. If code could change a line directly, rules like \"at most 10 per product\" could be skipped.",
+      "interview": true
+    },
+    {
+      "q": "When would you return a result instead of throwing an exception?",
+      "a": "Return a result for **expected** failures that are part of the business, like \"the room is full\" or \"too many guests\": the caller must handle them, and they are not bugs. Throw exceptions for **unexpected** problems and programming mistakes, like a null name or a lost database connection.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "var a = new Money(10, \"EUR\");",
+        "var b = new Money(10, \"EUR\");",
+        "Console.WriteLine(a == b);",
+        "",
+        "public record Money(decimal Amount, string Currency);"
+      ],
+      "options": [
+        "True",
+        "False",
+        "Money { Amount = 10, Currency = EUR }",
+        "It doesn't build"
+      ],
+      "answer": 0,
+      "runs": true,
+      "mono": true,
+      "why": "Records compare by value: same amount and currency means equal, even though they are two separate objects. That is exactly what a value object needs.",
+      "topic": "value-objects"
+    },
+    {
+      "q": "Which of these makes an entity **anaemic**?",
+      "options": [
+        "Only public get-and-set properties, with the rules in other classes",
+        "Private fields with methods like Pay()",
+        "Guard clauses in the constructor",
+        "A read-only list of lines"
+      ],
+      "answer": 0,
+      "why": "An anaemic entity is just data. Its rules live elsewhere, so they can be forgotten or copied. A rich entity keeps its rules in its own methods.",
+      "topic": "rich-entities"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "var order = new Order();",
+        "order.Add(4);",
+        "order.Add(4);",
+        "try { order.Add(4); }",
+        "catch (InvalidOperationException) { Console.Write(\"Refused \"); }",
+        "Console.WriteLine(order.Items);",
+        "",
+        "public class Order",
+        "{",
+        "    public int Items { get; private set; }",
+        "    public void Add(int quantity)",
+        "    {",
+        "        if (Items + quantity > 10)",
+        "            throw new InvalidOperationException();",
+        "        Items += quantity;",
+        "    }",
+        "}"
+      ],
+      "options": [
+        "Refused 8",
+        "Refused 12",
+        "12",
+        "Refused 10"
+      ],
+      "answer": 0,
+      "runs": true,
+      "mono": true,
+      "why": "The first two calls make 8. The third would make 12, so the guard throws before anything changes, and `Items` stays 8.",
+      "topic": "aggregates"
+    },
+    {
+      "q": "Which name is right for a domain event?",
+      "options": [
+        "OrderPaid",
+        "PayOrder",
+        "OrderPaymentService",
+        "IOrderRepository"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Domain events describe something that has already happened, so they are named in the past tense. `PayOrder` would be a command (Module 3).",
+      "topic": "domain-events"
+    },
+    {
+      "q": "What does `ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity)` do when `quantity` is 0?",
+      "options": [
+        "Throws, naming the parameter and the value",
+        "Sets quantity to 1",
+        "Returns false",
+        "Nothing: 0 is allowed"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Zero is not allowed, so it throws an `ArgumentOutOfRangeException` whose message says which parameter was wrong and what value it had.",
+      "topic": "guard-clauses"
+    },
+    {
+      "q": "A guest asks for 6 people in a room for 4. What should `Booking.Create` do?",
+      "options": [
+        "Return a failed result with the reason",
+        "Throw an exception",
+        "Book the room anyway",
+        "Return null"
+      ],
+      "answer": 0,
+      "why": "This is an expected business \"no\", not a bug, so it belongs in a result that the caller must handle and can show to the guest.",
+      "topic": "result-pattern"
+    }
+  ]
+}

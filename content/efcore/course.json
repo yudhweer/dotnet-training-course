@@ -1,0 +1,581 @@
+{
+  "title": "Entity Framework Core: Zero to Advanced",
+  "short": "EF Core",
+  "logo": "EF",
+  "language": "csharp",
+  "packages": [
+    "Microsoft.EntityFrameworkCore.Sqlite@10.0.16"
+  ],
+  "files": [
+    "Shop.cs"
+  ],
+  "subtitle": "Work with a database from C# without writing SQL by hand. Save, find and change data with plain C# classes and LINQ, one small step at a time.",
+  "schedule": {
+    "length": "About 3 months",
+    "hoursPerDay": 1.5,
+    "daysPerWeek": 5,
+    "tools": "The .NET 10 SDK and VS Code or Visual Studio. No database server is needed: the examples use SQLite, a database that lives in one file."
+  },
+  "audience": {
+    "summary": "This course is for people who have finished the C# course (or know classes, lists, LINQ and async/await) and know a little SQL. You don't need a computer science degree. If you can write a small C# console app, you can learn this.",
+    "points": [
+      "You can write C# classes and use LINQ on a list, and now you want to keep data in a real database",
+      "You know some SQL and want to see how .NET apps talk to a database every day",
+      "You want a .NET developer job: EF Core is in almost every ASP.NET Core project and interview"
+    ]
+  },
+  "outcomes": [
+    "Set up EF Core and connect it to a database (SQLite here, SQL Server at work)",
+    "Add, find, change and delete data with C# objects instead of SQL",
+    "Ask questions of your data with LINQ, and see the SQL that EF Core sends",
+    "Create and change a database from your classes with migrations",
+    "Design tables and relationships with data annotations and the Fluent API",
+    "Write fast, safe data code: async, bulk updates, transactions, raw SQL and query filters"
+  ],
+  "levels": [
+    {
+      "id": "beginner",
+      "name": "Beginner",
+      "summary": "Talk to a database from C#. Set up EF Core, save and change data, ask questions with LINQ, create the database from your classes, and load related data."
+    },
+    {
+      "id": "intermediate",
+      "name": "Intermediate",
+      "summary": "Shape the database: naming rules (conventions), data annotations, the Fluent API, relationships, and model settings."
+    },
+    {
+      "id": "advanced",
+      "name": "Advanced",
+      "summary": "Work like a professional: async and bulk work, disconnected data, raw SQL and stored procedures, inheritance, transactions, query filters, and Database First."
+    }
+  ],
+  "lessonFormat": {
+    "intro": "Every topic is short (about 2 minutes of reading) and always has the same four parts, so you always know where to look. Each module then ends with a hands-on practice, a self-check and a quiz.",
+    "parts": [
+      {
+        "key": "what",
+        "title": "What it is",
+        "text": "The idea in two or three plain sentences."
+      },
+      {
+        "key": "analogy",
+        "title": "Real-life comparison",
+        "text": "The same idea from everyday life."
+      },
+      {
+        "key": "code",
+        "title": "Tiny example",
+        "text": "A few lines of real C#, with a comment on every line. Press Run to see what it prints, or Edit to try your own changes. The Shop.cs tab holds the practice shop that the examples share."
+      },
+      {
+        "key": "why",
+        "title": "Why it matters",
+        "text": "When a real developer uses it."
+      }
+    ],
+    "example": {
+      "title": "Reading rows",
+      "what": "To read rows from a table, you loop over its `DbSet`, or add LINQ such as `Where`. EF Core turns that into a SQL `SELECT` and gives you back C# objects.",
+      "analogy": "You ask a librarian for \"all books by this author\". You don't search the shelves yourself: you get the books in your hands.",
+      "code": [
+        "using var db = ShopContext.Fresh();        // the practice shop",
+        "",
+        "foreach (var p in db.Products.Where(p => p.Price < 100))",
+        "    Console.WriteLine($\"{p.Name}: {p.Price}\"); // C# objects"
+      ],
+      "why": "Every screen of a data app (a product list, a customer page, a report) starts with reading rows."
+    }
+  },
+  "modules": [
+    {
+      "number": 1,
+      "slug": "efcore-getting-started",
+      "title": "Getting Started with EF Core",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "what-is-ef-core",
+          "title": "Introduction to Entity Framework Core"
+        },
+        {
+          "slug": "installing-ef-core",
+          "title": "Installing EF Core"
+        },
+        {
+          "slug": "dbcontext",
+          "title": "The DbContext class"
+        },
+        {
+          "slug": "connection-strings",
+          "title": "Connection strings"
+        },
+        {
+          "slug": "practice-shop",
+          "title": "The practice shop (Shop.cs) and how to run the examples",
+          "tag": "added"
+        },
+        {
+          "slug": "seeing-the-sql",
+          "title": "Seeing the SQL that EF Core sends",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "slug": "efcore-crud",
+      "title": "Saving and Changing Data",
+      "level": "beginner",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "adding-data",
+          "title": "Adding rows (the C in CRUD)",
+          "note": "The original course teaches CRUD in one lesson. Here it is split into four short topics, one for each operation."
+        },
+        {
+          "slug": "reading-data",
+          "title": "Reading rows (the R in CRUD)"
+        },
+        {
+          "slug": "updating-data",
+          "title": "Changing rows (the U in CRUD)"
+        },
+        {
+          "slug": "deleting-data",
+          "title": "Deleting rows (the D in CRUD)"
+        },
+        {
+          "slug": "entity-states",
+          "title": "Entity states"
+        },
+        {
+          "slug": "no-tracking",
+          "title": "Read-only queries: AsNoTracking",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "slug": "efcore-linq",
+      "title": "Querying with LINQ to Entities",
+      "level": "beginner",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "linq-to-entities",
+          "title": "LINQ to Entities: how a query becomes SQL",
+          "note": "The original course teaches LINQ to Entities in one lesson. Here it is split into short topics, one for each kind of question you ask."
+        },
+        {
+          "slug": "filtering-sorting",
+          "title": "Filtering and sorting: Where, OrderBy and ThenBy"
+        },
+        {
+          "slug": "single-results",
+          "title": "Getting one row: First, Single and Find"
+        },
+        {
+          "slug": "projection",
+          "title": "Choosing columns: Select"
+        },
+        {
+          "slug": "aggregates-grouping",
+          "title": "Counts, totals and GroupBy"
+        },
+        {
+          "slug": "paging",
+          "title": "Paging: Skip and Take"
+        },
+        {
+          "slug": "client-evaluation",
+          "title": "What can't become SQL (client evaluation)",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "slug": "efcore-code-first",
+      "title": "Code First and Migrations",
+      "level": "beginner",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "code-first",
+          "title": "Code First: a student management example"
+        },
+        {
+          "slug": "navigation-properties",
+          "title": "Navigation properties: classes that point to classes",
+          "tag": "added"
+        },
+        {
+          "slug": "migrations",
+          "title": "Migrations: creating the database from your classes",
+          "tag": "added"
+        },
+        {
+          "slug": "changing-the-model",
+          "title": "Changing the model with a new migration",
+          "tag": "added"
+        },
+        {
+          "slug": "applying-migrations",
+          "title": "Applying migrations: update, SQL scripts and Migrate()",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "slug": "efcore-loading",
+      "title": "Loading Related Data",
+      "level": "beginner",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "eager-loading",
+          "title": "Eager loading: Include and ThenInclude"
+        },
+        {
+          "slug": "lazy-loading",
+          "title": "Lazy loading"
+        },
+        {
+          "slug": "explicit-loading",
+          "title": "Explicit loading"
+        },
+        {
+          "slug": "n-plus-one",
+          "title": "Choosing how to load (and the N+1 problem)",
+          "tag": "added"
+        },
+        {
+          "slug": "split-queries",
+          "title": "Split queries",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "slug": "efcore-annotations",
+      "title": "Conventions and Data Annotations",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "default-conventions",
+          "title": "Default conventions"
+        },
+        {
+          "slug": "data-annotations",
+          "title": "Data annotations: an overview"
+        },
+        {
+          "slug": "table-attribute",
+          "title": "Table attribute"
+        },
+        {
+          "slug": "column-attribute",
+          "title": "Column attribute"
+        },
+        {
+          "slug": "key-attribute",
+          "title": "Key attribute"
+        },
+        {
+          "slug": "foreignkey-attribute",
+          "title": "ForeignKey attribute"
+        },
+        {
+          "slug": "index-attribute",
+          "title": "Index attribute"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "slug": "efcore-more-annotations",
+      "title": "More Data Annotations and Concurrency",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "inverseproperty-attribute",
+          "title": "InverseProperty attribute"
+        },
+        {
+          "slug": "notmapped-attribute",
+          "title": "NotMapped attribute"
+        },
+        {
+          "slug": "required-attribute",
+          "title": "Required attribute"
+        },
+        {
+          "slug": "maxlength-minlength",
+          "title": "MaxLength and MinLength attributes"
+        },
+        {
+          "slug": "databasegenerated-attribute",
+          "title": "DatabaseGenerated attribute"
+        },
+        {
+          "slug": "timestamp-attribute",
+          "title": "Timestamp attribute"
+        },
+        {
+          "slug": "concurrencycheck-attribute",
+          "title": "ConcurrencyCheck attribute"
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "slug": "efcore-relationships",
+      "title": "Fluent API and Relationships",
+      "level": "intermediate",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "fluent-api",
+          "title": "Fluent API"
+        },
+        {
+          "slug": "relationships",
+          "title": "Relationships in EF Core"
+        },
+        {
+          "slug": "one-to-one",
+          "title": "One-to-one relationships"
+        },
+        {
+          "slug": "one-to-many",
+          "title": "One-to-many relationships"
+        },
+        {
+          "slug": "many-to-many",
+          "title": "Many-to-many relationships"
+        },
+        {
+          "slug": "self-referencing",
+          "title": "Self-referencing relationships"
+        },
+        {
+          "slug": "delete-behavior",
+          "title": "What happens on delete: cascade, restrict and set null",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "slug": "efcore-configuration",
+      "title": "Configuring the Model",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "global-configurations",
+          "title": "Global configurations"
+        },
+        {
+          "slug": "entity-configurations",
+          "title": "Entity configurations"
+        },
+        {
+          "slug": "property-configurations",
+          "title": "Property configurations"
+        },
+        {
+          "slug": "keyless-entities",
+          "title": "Tables without a primary key (keyless entities)"
+        },
+        {
+          "slug": "value-conversions",
+          "title": "Value conversions",
+          "tag": "added"
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "slug": "efcore-async-bulk",
+      "title": "Async and Bulk Operations",
+      "level": "advanced",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "async-operations",
+          "title": "Asynchronous queries and saving"
+        },
+        {
+          "slug": "bulk-operations",
+          "title": "Bulk operations: AddRange, RemoveRange and batching"
+        },
+        {
+          "slug": "execute-update-delete",
+          "title": "ExecuteUpdate and ExecuteDelete",
+          "tag": "added"
+        },
+        {
+          "slug": "z-ef-extensions",
+          "title": "Z.EntityFramework.Extensions"
+        },
+        {
+          "slug": "efcore-bulkextensions",
+          "title": "EFCore.BulkExtensions"
+        },
+        {
+          "slug": "bulk-benchmark",
+          "title": "Measuring bulk performance"
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "slug": "efcore-disconnected",
+      "title": "Disconnected Entities",
+      "level": "advanced",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "disconnected-entities",
+          "title": "Disconnected entities: Add, Update and Remove"
+        },
+        {
+          "slug": "attach-and-modify",
+          "title": "Saving only the columns that changed",
+          "tag": "added"
+        },
+        {
+          "slug": "batch-processing",
+          "title": "Batch processing and scheduled jobs"
+        },
+        {
+          "slug": "disconnected-graph",
+          "title": "Disconnected entity graphs"
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "slug": "efcore-raw-sql",
+      "title": "Raw SQL and Stored Procedures",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "raw-sql-queries",
+          "title": "Raw SQL queries: FromSql and SqlQuery",
+          "tag": "added"
+        },
+        {
+          "slug": "sql-commands",
+          "title": "Running SQL commands: ExecuteSql",
+          "tag": "added"
+        },
+        {
+          "slug": "stored-procedures",
+          "title": "Stored procedures"
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "slug": "efcore-inheritance",
+      "title": "Inheritance",
+      "level": "advanced",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "inheritance",
+          "title": "Inheritance in EF Core"
+        },
+        {
+          "slug": "tph",
+          "title": "Table per Hierarchy (TPH)"
+        },
+        {
+          "slug": "tpt",
+          "title": "Table per Type (TPT)"
+        },
+        {
+          "slug": "tpc",
+          "title": "Table per Concrete type (TPC)"
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "slug": "efcore-model-features",
+      "title": "Transactions, Seed Data and Query Filters",
+      "level": "advanced",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "transactions",
+          "title": "Transactions"
+        },
+        {
+          "slug": "seed-data",
+          "title": "Seed data"
+        },
+        {
+          "slug": "shadow-properties",
+          "title": "Shadow properties"
+        },
+        {
+          "slug": "global-query-filters",
+          "title": "Global query filters"
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "slug": "efcore-database-first",
+      "title": "Database First and EF Core in Real Apps",
+      "level": "advanced",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "database-first",
+          "title": "Database First: building classes from an existing database"
+        },
+        {
+          "slug": "switching-to-sql-server",
+          "title": "Moving from SQLite to SQL Server",
+          "tag": "added"
+        },
+        {
+          "slug": "dependency-injection",
+          "title": "EF Core in ASP.NET Core (dependency injection)",
+          "tag": "added"
+        },
+        {
+          "slug": "performance-tips",
+          "title": "Performance tips and common mistakes",
+          "tag": "added"
+        }
+      ]
+    }
+  ],
+  "finish": {
+    "title": "The Finish Line",
+    "days": 5,
+    "items": [
+      {
+        "slug": "efcore-capstone",
+        "title": "Capstone project: a library app with EF Core"
+      },
+      {
+        "slug": "efcore-next-steps",
+        "title": "What to learn next"
+      }
+    ]
+  }
+}

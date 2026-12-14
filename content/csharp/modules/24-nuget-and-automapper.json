@@ -1,0 +1,539 @@
+{
+  "goals": [
+    "By the end you can find, add and use NuGet packages in a project, including one that reads and writes Excel files.",
+    "By the end you can copy data between classes with AutoMapper: basic, nested, flattened and reverse mappings.",
+    "By the end you can control a mapping with conditions, Ignore, and fixed or dynamic values."
+  ],
+  "topics": [
+    {
+      "slug": "nuget-packages",
+      "what": "**NuGet** is .NET's library store: thousands of free, ready-made **packages** on nuget.org that add features to your project. `dotnet add package Name` downloads one and records it in your project file as a `PackageReference`, so anyone who opens the project gets the same version automatically. In Visual Studio, use **Manage NuGet Packages** instead.",
+      "analogy": "An app store for code: instead of building a camera app yourself, you install one in seconds.",
+      "code": [
+        "using Humanizer;      // from the Humanizer.Core package",
+        "",
+        "Console.WriteLine(\"customer_first_name\".Humanize());   // readable words",
+        "Console.WriteLine(3.ToWords());                          // three",
+        "Console.WriteLine(\"order\".ToQuantity(5));                // 5 orders",
+        "Console.WriteLine(TimeSpan.FromMinutes(90).Humanize());  // 1 hour"
+      ],
+      "output": [
+        "customer first name",
+        "three",
+        "5 orders",
+        "1 hour"
+      ],
+      "packages": [
+        "Humanizer.Core@3.0.10"
+      ],
+      "codeNote": "Add the package first: the \"run it on your computer\" tip below shows the command. If `dotnet add package` says it can't find a package, your computer may be missing the nuget.org source. Add it with `dotnet nuget add source https://api.nuget.org/v3/index.json -n nuget.org`.",
+      "why": "Real projects use dozens of packages, for databases, logging, testing and more. Knowing how to add and update them is a daily skill."
+    },
+    {
+      "slug": "excel-import-export",
+      "what": "Excel files (`.xlsx`) are a complex format, so you use a NuGet library instead of writing one yourself. **ClosedXML** is a popular free choice: a `XLWorkbook` holds worksheets, `sheet.Cell(row, column).Value` writes a cell, and `SaveAs` saves the file. To import, open the file, loop through `RowsUsed()`, and read each cell with `GetString()` or `GetValue<T>()`.",
+      "analogy": "Using a ready-made printer driver instead of working out how to talk to the printer yourself.",
+      "code": [
+        "using ClosedXML.Excel;",
+        "",
+        "using (var book = new XLWorkbook())                 // export",
+        "{",
+        "    var sheet = book.Worksheets.Add(\"Sales\");",
+        "    sheet.Cell(1, 1).Value = \"Item\";",
+        "    sheet.Cell(1, 2).Value = \"Amount\";",
+        "    sheet.Cell(2, 1).Value = \"Pen\";",
+        "    sheet.Cell(2, 2).Value = 20;",
+        "    book.SaveAs(\"sales.xlsx\");",
+        "}",
+        "using (var book = new XLWorkbook(\"sales.xlsx\"))     // import",
+        "{",
+        "    foreach (var row in book.Worksheet(\"Sales\").RowsUsed().Skip(1))",
+        "    {",
+        "        string item = row.Cell(1).GetString();",
+        "        int amount = row.Cell(2).GetValue<int>();",
+        "        Console.WriteLine($\"{item}: {amount}\");",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Pen: 20"
+      ],
+      "packages": [
+        "ClosedXML@0.105.1"
+      ],
+      "codeNote": "`Skip(1)` (LINQ) skips the heading row. Open `sales.xlsx` from your project folder in Excel to see the result.",
+      "why": "Businesses live in spreadsheets. \"Export to Excel\" and \"import from Excel\" are among the most requested features in real apps."
+    },
+    {
+      "slug": "automapper-basics",
+      "what": "Apps often copy data between two classes: from an `Employee` with every detail to an `EmployeeDto` that's safe to show on a web page (a **DTO**, or data transfer object, is a simple class shaped for sending data). **AutoMapper** does this copying for you: set up a map once with `CreateMap<From, To>()`, then `mapper.Map<To>(source)` copies every property with a matching name.",
+      "analogy": "A form that fills itself in from your profile: every box with the same label is copied over.",
+      "code": [
+        "using AutoMapper;",
+        "using Microsoft.Extensions.Logging.Abstractions;",
+        "",
+        "var config = new MapperConfiguration(",
+        "    cfg => cfg.CreateMap<Employee, EmployeeDto>(),   // set up once",
+        "    NullLoggerFactory.Instance);",
+        "IMapper mapper = config.CreateMapper();",
+        "",
+        "var asha = new Employee",
+        "{",
+        "    Name = \"Asha\", Department = \"Sales\", Salary = 50000",
+        "};",
+        "EmployeeDto dto = mapper.Map<EmployeeDto>(asha);    // copies by name",
+        "Console.WriteLine($\"{dto.Name}, {dto.Department}\");",
+        "",
+        "class Employee",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    public string Department { get; set; } = \"\";",
+        "    public decimal Salary { get; set; }              // private detail",
+        "}",
+        "class EmployeeDto                                    // no salary here",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    public string Department { get; set; } = \"\";",
+        "}"
+      ],
+      "output": [
+        "Asha, Sales"
+      ],
+      "packages": [
+        "AutoMapper@17.0.0"
+      ],
+      "codeNote": "`NullLoggerFactory.Instance` means \"no logging needed\". Since version 15, AutoMapper has a commercial licence with a free community option; check automapper.io for the current terms before using it at work.",
+      "why": "Web APIs map between database classes and DTOs on almost every request. AutoMapper removes pages of `dto.X = entity.X;` lines."
+    },
+    {
+      "slug": "complex-mapping",
+      "what": "Real classes contain other objects: an `Order` has a `Customer`. AutoMapper handles this in two ways. **Flattening**: a destination property named `CustomerName` is filled from `Customer.Name` automatically, just by its name. **Nested objects**: if the DTO holds a `CustomerDto` object, add a `CreateMap` for that pair too, and AutoMapper uses it for the inner object.",
+      "analogy": "Copying \"Customer → Name\" from a detailed file into a single \"Customer name\" box on a summary sheet.",
+      "code": [
+        "using AutoMapper;",
+        "using Microsoft.Extensions.Logging.Abstractions;",
+        "",
+        "var mapper = new MapperConfiguration(",
+        "    cfg => cfg.CreateMap<Order, OrderDto>(), NullLoggerFactory.Instance)",
+        "    .CreateMapper();",
+        "var ravi = new Customer { Name = \"Ravi\", City = \"Pune\" };",
+        "var order = new Order { Id = 7, Customer = ravi };",
+        "var dto = mapper.Map<OrderDto>(order);",
+        "Console.Write($\"Order {dto.Id}: \");",
+        "Console.WriteLine($\"{dto.CustomerName}, {dto.CustomerCity}\");",
+        "",
+        "class Customer",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    public string City { get; set; } = \"\";",
+        "}",
+        "class Order",
+        "{",
+        "    public int Id { get; set; }",
+        "    public Customer Customer { get; set; } = new();",
+        "}",
+        "class OrderDto",
+        "{",
+        "    public int Id { get; set; }",
+        "    public string CustomerName { get; set; } = \"\";   // <- Customer.Name",
+        "    public string CustomerCity { get; set; } = \"\";   // <- Customer.City",
+        "}"
+      ],
+      "output": [
+        "Order 7: Ravi, Pune"
+      ],
+      "packages": [
+        "AutoMapper@17.0.0"
+      ],
+      "why": "Screens and APIs usually want flat, simple data, while your classes are nested. Flattening bridges the two with no extra code."
+    },
+    {
+      "slug": "complex-to-primitive-mapping",
+      "what": "Sometimes a whole object should become a single simple value, like an `Address` object becoming one line of text. `CreateMap<Address, string>().ConvertUsing(a => ...)` tells AutoMapper how to turn **any** `Address` into a `string`. From then on, every `Address` property that maps to a `string` property uses that rule.",
+      "analogy": "Turning a full address card into the single line printed on a shipping label.",
+      "code": [
+        "using AutoMapper;",
+        "using Microsoft.Extensions.Logging.Abstractions;",
+        "",
+        "var mapper = new MapperConfiguration(cfg =>",
+        "{",
+        "    cfg.CreateMap<Address, string>()                  // any Address -> text",
+        "       .ConvertUsing(a => $\"{a.City}, {a.Country}\");",
+        "    cfg.CreateMap<Customer, CustomerDto>();",
+        "}, NullLoggerFactory.Instance).CreateMapper();",
+        "",
+        "var home = new Address { City = \"Chennai\", Country = \"India\" };",
+        "var meena = new Customer { Name = \"Meena\", Home = home };",
+        "var dto = mapper.Map<CustomerDto>(meena);",
+        "Console.WriteLine($\"{dto.Name} lives in {dto.Home}\");   // Home is a string",
+        "",
+        "class Address",
+        "{",
+        "    public string City { get; set; } = \"\";",
+        "    public string Country { get; set; } = \"\";",
+        "}",
+        "class Customer",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    public Address Home { get; set; } = new();",
+        "}",
+        "class CustomerDto",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    public string Home { get; set; } = \"\";",
+        "}"
+      ],
+      "output": [
+        "Meena lives in Chennai, India"
+      ],
+      "packages": [
+        "AutoMapper@17.0.0"
+      ],
+      "why": "Lists, tables and reports often need one readable value, like a full address or a formatted name, instead of a nested object."
+    },
+    {
+      "slug": "reverse-mapping",
+      "what": "Data often travels both ways: entity → DTO to show a form, then DTO → entity to save the user's changes. Add `.ReverseMap()` after `CreateMap<A, B>()` and AutoMapper sets up the B → A direction too. `mapper.Map(dto, existing)` copies the values **into an object you already have**, instead of creating a new one.",
+      "analogy": "A two-way translator: English to Hindi, and back again.",
+      "code": [
+        "using AutoMapper;",
+        "using Microsoft.Extensions.Logging.Abstractions;",
+        "",
+        "var mapper = new MapperConfiguration(",
+        "    cfg => cfg.CreateMap<Product, ProductDto>().ReverseMap(),  // both ways",
+        "    NullLoggerFactory.Instance).CreateMapper();",
+        "",
+        "var pen = new Product { Name = \"Pen\", Price = 20 };",
+        "var form = mapper.Map<ProductDto>(pen);     // entity -> DTO, for the form",
+        "form.Price = 25;                            // the user edits the price",
+        "mapper.Map(form, pen);                      // DTO -> the existing entity",
+        "Console.WriteLine($\"{pen.Name} now costs {pen.Price}\");",
+        "",
+        "class Product",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    public decimal Price { get; set; }",
+        "}",
+        "class ProductDto",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    public decimal Price { get; set; }",
+        "}"
+      ],
+      "output": [
+        "Pen now costs 25"
+      ],
+      "packages": [
+        "AutoMapper@17.0.0"
+      ],
+      "why": "Edit screens (load, change, save) are in nearly every business app, and reverse mapping handles both directions with one line."
+    },
+    {
+      "slug": "conditional-mapping",
+      "what": "`.ForMember(d => d.Property, opt => opt.Condition(s => ...))` copies that property **only when** the condition is true. Otherwise, the destination keeps its current value (often the default). Use it for rules like \"only VIP customers get a discount\" or \"don't overwrite with an empty value\".",
+      "analogy": "A coupon that's applied at the till only if you show your membership card.",
+      "code": [
+        "using AutoMapper;",
+        "using Microsoft.Extensions.Logging.Abstractions;",
+        "",
+        "var mapper = new MapperConfiguration(cfg =>",
+        "    cfg.CreateMap<Customer, CustomerDto>()",
+        "       .ForMember(d => d.Discount, opt => opt.Condition(s => s.IsVip)),",
+        "    NullLoggerFactory.Instance).CreateMapper();",
+        "",
+        "var vip = new Customer { Name = \"Asha\", IsVip = true, Discount = 10 };",
+        "var regular = new Customer { Name = \"Ravi\", IsVip = false, Discount = 10 };",
+        "foreach (var c in new[] { vip, regular })",
+        "{",
+        "    var dto = mapper.Map<CustomerDto>(c);",
+        "    Console.WriteLine($\"{dto.Name}: {dto.Discount}% off\");",
+        "}",
+        "",
+        "class Customer",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    public bool IsVip { get; set; }",
+        "    public int Discount { get; set; }",
+        "}",
+        "class CustomerDto",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    public int Discount { get; set; }",
+        "}"
+      ],
+      "output": [
+        "Asha: 10% off",
+        "Ravi: 0% off"
+      ],
+      "packages": [
+        "AutoMapper@17.0.0"
+      ],
+      "codeNote": "`new[] { vip, regular }` is a quick way to make an array whose type C# works out from the items.",
+      "why": "Business rules often decide which data is copied. Conditions keep those rules inside the mapping setup, where they're easy to find."
+    },
+    {
+      "slug": "ignore-method",
+      "what": "`.ForMember(d => d.Property, opt => opt.Ignore())` tells AutoMapper **never** to fill that property. Use it for data that must not be copied, like a password, or for destination properties that have no source at all. `config.AssertConfigurationIsValid()` checks that every destination property is either mapped or ignored, and stops with an error otherwise.",
+      "analogy": "Photocopying an application form with the bank-details section covered up.",
+      "code": [
+        "using AutoMapper;",
+        "using Microsoft.Extensions.Logging.Abstractions;",
+        "",
+        "var config = new MapperConfiguration(cfg =>",
+        "    cfg.CreateMap<User, UserDto>()",
+        "       .ForMember(d => d.Password, opt => opt.Ignore()),   // never copy it",
+        "    NullLoggerFactory.Instance);",
+        "config.AssertConfigurationIsValid();   // every property mapped or ignored",
+        "",
+        "var user = new User { Email = \"asha@mail.com\", Password = \"s3cret!\" };",
+        "var dto = config.CreateMapper().Map<UserDto>(user);",
+        "Console.WriteLine($\"{dto.Email}, password copied: {dto.Password != \"\"}\");",
+        "",
+        "class User",
+        "{",
+        "    public string Email { get; set; } = \"\";",
+        "    public string Password { get; set; } = \"\";",
+        "}",
+        "class UserDto",
+        "{",
+        "    public string Email { get; set; } = \"\";",
+        "    public string Password { get; set; } = \"\";",
+        "}"
+      ],
+      "output": [
+        "asha@mail.com, password copied: False"
+      ],
+      "packages": [
+        "AutoMapper@17.0.0"
+      ],
+      "why": "Accidentally sending a password or other private field to a web page is a serious security bug. `Ignore` makes the rule explicit."
+    },
+    {
+      "slug": "fixed-and-dynamic-values",
+      "what": "A destination property doesn't have to come from the source. `opt.MapFrom(_ => \"Online shop\")` gives it a **fixed** value every time. A lambda that reads something outside, like a variable or a setting, gives a **dynamic** value: it's worked out again at every `Map` call, so it can change between calls.",
+      "analogy": "Every parcel gets the same \"Fragile\" sticker (fixed), plus a stamp with today's batch number (dynamic).",
+      "code": [
+        "using AutoMapper;",
+        "using Microsoft.Extensions.Logging.Abstractions;",
+        "",
+        "int batch = 1;",
+        "var mapper = new MapperConfiguration(cfg =>",
+        "    cfg.CreateMap<Product, ProductDto>()",
+        "       // a fixed value: the same every time",
+        "       .ForMember(d => d.Source, opt => opt.MapFrom(_ => \"Online shop\"))",
+        "       // a dynamic value: worked out again at every Map call",
+        "       .ForMember(d => d.Batch, opt => opt.MapFrom(_ => batch)),",
+        "    NullLoggerFactory.Instance).CreateMapper();",
+        "",
+        "var pen = new Product { Name = \"Pen\" };",
+        "var first = mapper.Map<ProductDto>(pen);",
+        "batch = 2;                                       // something changes...",
+        "var second = mapper.Map<ProductDto>(pen);        // ...and the map sees it",
+        "Console.WriteLine($\"{first.Source}, batch {first.Batch}\");",
+        "Console.WriteLine($\"{second.Source}, batch {second.Batch}\");",
+        "",
+        "class Product { public string Name { get; set; } = \"\"; }",
+        "class ProductDto",
+        "{",
+        "    public string Name { get; set; } = \"\";",
+        "    public string Source { get; set; } = \"\";",
+        "    public int Batch { get; set; }",
+        "}"
+      ],
+      "output": [
+        "Online shop, batch 1",
+        "Online shop, batch 2"
+      ],
+      "packages": [
+        "AutoMapper@17.0.0"
+      ],
+      "why": "DTOs often carry extra information the entity doesn't have, like a source label, a currency or the current user, and this is how it gets filled in."
+    }
+  ],
+  "practice": {
+    "title": "Product API with AutoMapper",
+    "task": "An online shop sends product details to its website as DTOs. Map each `Product` (which has a nested `Supplier`, a secret cost price and an internal admin note) to a `ProductDto`. Flatten the supplier name, set the currency to a fixed \"INR\", add a \"SALE\" badge only for products on sale, and never send the admin note. Check the configuration is valid.",
+    "steps": [
+      "Write `Supplier`, `Product` (with `Id`, `Name`, `Price`, `CostPrice`, `OnSale`, `AdminNote` and a `Supplier`) and `ProductDto` (with `Id`, `Name`, `Price`, `SupplierName`, `Currency`, `Badge` and `AdminNote`).",
+      "In `CreateMap<Product, ProductDto>()`, give `Currency` a fixed value, give `Badge` a value with a condition, and `Ignore()` the `AdminNote`.",
+      "Call `AssertConfigurationIsValid()`, then map a list of two products with `mapper.Map<List<ProductDto>>(products)`.",
+      "Print each DTO, adding the badge only when there is one, then count how many admin notes were sent (it should be 0)."
+    ],
+    "expected": [
+      "Configuration is valid",
+      "1. Pen: 20 INR, from Kaveri Stationers",
+      "2. Bag: 850 INR, from Urban Bags [SALE]",
+      "Admin notes sent: 0"
+    ],
+    "hint": "One `ForMember` can set two options at once: `opt => { opt.Condition(s => s.OnSale); opt.MapFrom(_ => \"SALE\"); }`. `CostPrice` needs nothing, because the DTO has no property with that name.",
+    "solution": [
+      "// Product API with AutoMapper",
+      "using AutoMapper;",
+      "using Microsoft.Extensions.Logging.Abstractions;",
+      "",
+      "var config = new MapperConfiguration(cfg =>",
+      "    cfg.CreateMap<Product, ProductDto>()",
+      "       .ForMember(d => d.Currency, opt => opt.MapFrom(_ => \"INR\"))",
+      "       .ForMember(d => d.Badge, opt =>",
+      "       {",
+      "           opt.Condition(s => s.OnSale);       // only when on sale",
+      "           opt.MapFrom(_ => \"SALE\");",
+      "       })",
+      "       .ForMember(d => d.AdminNote, opt => opt.Ignore()),",
+      "    NullLoggerFactory.Instance);",
+      "config.AssertConfigurationIsValid();",
+      "Console.WriteLine(\"Configuration is valid\");",
+      "IMapper mapper = config.CreateMapper();",
+      "",
+      "List<Product> products =",
+      "[",
+      "    new Product",
+      "    {",
+      "        Id = 1, Name = \"Pen\", Price = 20, CostPrice = 12,",
+      "        AdminNote = \"Reorder in May\",",
+      "        Supplier = new Supplier { Name = \"Kaveri Stationers\" }",
+      "    },",
+      "    new Product",
+      "    {",
+      "        Id = 2, Name = \"Bag\", Price = 850, CostPrice = 500, OnSale = true,",
+      "        AdminNote = \"Old stock\",",
+      "        Supplier = new Supplier { Name = \"Urban Bags\" }",
+      "    }",
+      "];",
+      "",
+      "var dtos = mapper.Map<List<ProductDto>>(products);",
+      "foreach (ProductDto d in dtos)",
+      "{",
+      "    Console.Write($\"{d.Id}. {d.Name}: {d.Price} {d.Currency}\");",
+      "    Console.Write($\", from {d.SupplierName}\");",
+      "    Console.WriteLine(d.Badge == \"\" ? \"\" : $\" [{d.Badge}]\");",
+      "}",
+      "int notesSent = dtos.Count(d => d.AdminNote != \"\");",
+      "Console.WriteLine($\"Admin notes sent: {notesSent}\");",
+      "",
+      "class Supplier { public string Name { get; set; } = \"\"; }",
+      "",
+      "class Product",
+      "{",
+      "    public int Id { get; set; }",
+      "    public string Name { get; set; } = \"\";",
+      "    public decimal Price { get; set; }",
+      "    public decimal CostPrice { get; set; }          // secret",
+      "    public bool OnSale { get; set; }",
+      "    public string AdminNote { get; set; } = \"\";     // internal only",
+      "    public Supplier Supplier { get; set; } = new();",
+      "}",
+      "",
+      "class ProductDto",
+      "{",
+      "    public int Id { get; set; }",
+      "    public string Name { get; set; } = \"\";",
+      "    public decimal Price { get; set; }",
+      "    public string SupplierName { get; set; } = \"\";  // flattened",
+      "    public string Currency { get; set; } = \"\";      // fixed value",
+      "    public string Badge { get; set; } = \"\";         // conditional",
+      "    public string AdminNote { get; set; } = \"\";     // ignored",
+      "}"
+    ],
+    "output": [
+      "Configuration is valid",
+      "1. Pen: 20 INR, from Kaveri Stationers",
+      "2. Bag: 850 INR, from Urban Bags [SALE]",
+      "Admin notes sent: 0"
+    ],
+    "packages": [
+      "AutoMapper@17.0.0"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is NuGet, and how do you add a package to a project?",
+      "a": "NuGet is .NET's package manager, with thousands of libraries on nuget.org. Run `dotnet add package Name` (or use Manage NuGet Packages in Visual Studio). It downloads the package and adds a `PackageReference` with the version to the `.csproj` file, so everyone building the project gets the same version.",
+      "interview": true
+    },
+    {
+      "q": "What is AutoMapper, and why do apps use DTOs?",
+      "a": "AutoMapper copies data between objects of different classes, matching properties by name, so you don't write the copying by hand. DTOs (data transfer objects) are simple classes shaped for sending data, for example to a web page. They let you hide private fields like salaries and passwords, and keep your internal classes free to change.",
+      "interview": true
+    },
+    {
+      "q": "In AutoMapper, how do you make sure a property is never copied, and how do you copy one only sometimes?",
+      "a": "Never: `.ForMember(d => d.Password, opt => opt.Ignore())`. Only sometimes: `.ForMember(d => d.Discount, opt => opt.Condition(s => s.IsVip))`, which copies the value only when the condition is true. `AssertConfigurationIsValid()` then checks that every destination property is mapped or ignored.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does `dotnet add package Humanizer.Core` do?",
+      "options": [
+        "It downloads the package from NuGet and adds a `PackageReference` to your `.csproj` file",
+        "It copies Humanizer's source code into Program.cs",
+        "It installs a new version of .NET",
+        "It creates a new project called Humanizer.Core"
+      ],
+      "answer": 0,
+      "why": "The `PackageReference` records the package and its version, so anyone who builds the project gets exactly the same library.",
+      "topic": "nuget-packages"
+    },
+    {
+      "q": "Why do apps use a library like ClosedXML for Excel files?",
+      "options": [
+        "The `.xlsx` format is complicated, and a tested library reads and writes it for you",
+        "C# can't open any file without a library",
+        "Excel files are plain text, like CSV",
+        "It's required to run Excel on Windows"
+      ],
+      "answer": 0,
+      "why": "An `.xlsx` file is really a zip of XML files with strict rules. Writing that yourself would take weeks, while a library does it in a few lines.",
+      "topic": "excel-import-export"
+    },
+    {
+      "q": "With `CreateMap<Employee, EmployeeDto>()`, which properties does AutoMapper copy?",
+      "options": [
+        "The properties with matching names in both classes",
+        "Every property, even ones the DTO doesn't have",
+        "Only the first property",
+        "Only properties marked `static`"
+      ],
+      "answer": 0,
+      "why": "AutoMapper matches by name. A property that only the source has (like `Salary`) is simply not copied, which is how DTOs hide private details.",
+      "topic": "automapper-basics"
+    },
+    {
+      "q": "An `OrderDto` has a `CustomerName` property. Where does AutoMapper get its value from?",
+      "options": [
+        "From the order's `Customer.Name`, just because of the name (flattening)",
+        "Nowhere: you always have to map it by hand",
+        "From the order's first `string` property",
+        "From a `CustomerName` field it creates on the order"
+      ],
+      "answer": 0,
+      "why": "AutoMapper splits `CustomerName` into `Customer` + `Name` and follows that path. Flat DTOs from nested classes, with no extra code.",
+      "topic": "complex-mapping"
+    },
+    {
+      "q": "How do you make sure AutoMapper never copies a `Password` property?",
+      "options": [
+        "`.ForMember(d => d.Password, opt => opt.Ignore())`",
+        "Make the property `static`",
+        "Rename it to `password`",
+        "Add `.ReverseMap()`"
+      ],
+      "answer": 0,
+      "why": "`Ignore()` makes the rule explicit, and `AssertConfigurationIsValid()` then confirms every destination property is either mapped or deliberately ignored.",
+      "topic": "ignore-method"
+    },
+    {
+      "q": "What does `.ReverseMap()` add to a mapping?",
+      "options": [
+        "The opposite direction as well, so a DTO can be mapped back to the entity",
+        "It reverses the order of the properties",
+        "It undoes the last mapping",
+        "It only maps properties with reversed names"
+      ],
+      "answer": 0,
+      "why": "Edit screens need both ways: entity → DTO to show the form, and DTO → entity to save the changes. One line sets up both.",
+      "topic": "reverse-mapping"
+    }
+  ]
+}

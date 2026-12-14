@@ -1,0 +1,364 @@
+{
+  "goals": [
+    "By the end you can load related rows with eager, lazy and explicit loading",
+    "By the end you can spot the N+1 problem and fix it",
+    "By the end you can choose between one big query and split queries"
+  ],
+  "topics": [
+    {
+      "slug": "eager-loading",
+      "what": "EF Core doesn't load related rows unless you ask, so `order.Customer` stays `null`. **Eager loading** asks for them up front: `Include` loads a navigation property in the same query, and `ThenInclude` goes one level deeper, from an order to its items to each item's product.",
+      "analogy": "Ordering a meal deal: the burger comes with the fries and the drink at the same time, so you don't queue up three times.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "var plain = db.Orders.First(o => o.OrderId == 7);",
+        "Console.WriteLine($\"Customer loaded? {plain.Customer != null}\");",
+        "",
+        "var shipped = db.Orders",
+        "    .Include(o => o.Customer)              // each order's customer",
+        "    .Include(o => o.Items)                 // and its items",
+        "        .ThenInclude(i => i.Product)       // and each item's product",
+        "    .Where(o => o.Status == \"Shipped\")",
+        "    .ToList();",
+        "foreach (var o in shipped)",
+        "{",
+        "    Console.WriteLine($\"Order {o.OrderId} for {o.Customer.Name}:\");",
+        "    foreach (var i in o.Items)",
+        "        Console.WriteLine($\"  {i.Quantity} x {i.Product.Name}\");",
+        "}"
+      ],
+      "output": [
+        "Customer loaded? False",
+        "Order 7 for Ravi Kumar:",
+        "  2 x USB Cable",
+        "  4 x Notebook",
+        "Order 8 for Neha Gupta:",
+        "  1 x Gift Card"
+      ],
+      "codeNote": "You can also filter or sort what is included, for example `Include(c => c.Orders.Where(o => o.Status == \"Pending\"))`. This is called a **filtered include**.",
+      "why": "A page that shows an order with its customer and items needs all of them, and eager loading gets them in one trip."
+    },
+    {
+      "slug": "lazy-loading",
+      "what": "**Lazy loading** loads related rows by itself, the first time you use a navigation property. It needs the `Microsoft.EntityFrameworkCore.Proxies` package (10.0.16), `UseLazyLoadingProxies()`, and `virtual` navigation properties. It is easy to use, but each first use quietly runs another query.",
+      "analogy": "A video that only downloads the next part when you reach it: handy, but you wait a little at every part.",
+      "shared": false,
+      "packages": [
+        "Microsoft.EntityFrameworkCore.Proxies@10.0.16"
+      ],
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using (var setup = new BooksContext())          // some data first",
+        "{",
+        "    setup.Database.EnsureDeleted();",
+        "    setup.Database.EnsureCreated();",
+        "    setup.Add(new Author { Name = \"R. K. Narayan\",",
+        "        Books = [new() { Title = \"The Guide\" },",
+        "                 new() { Title = \"Malgudi Days\" }] });",
+        "    setup.SaveChanges();",
+        "}",
+        "",
+        "using var db = new BooksContext();              // nothing loaded yet",
+        "var author = db.Authors.First();                // loads the author",
+        "Console.WriteLine($\"{author.Name} wrote:\");",
+        "foreach (var book in author.Books)              // loads the books now",
+        "    Console.WriteLine($\"  {book.Title}\");",
+        "",
+        "public class Author",
+        "{",
+        "    public int AuthorId { get; set; }",
+        "    public string Name { get; set; } = \"\";",
+        "    public virtual List<Book> Books { get; set; } = [];  // virtual",
+        "}",
+        "",
+        "public class Book",
+        "{",
+        "    public int BookId { get; set; }",
+        "    public string Title { get; set; } = \"\";",
+        "    public virtual Author Author { get; set; } = null!;",
+        "}",
+        "",
+        "public class BooksContext : DbContext",
+        "{",
+        "    public DbSet<Author> Authors => Set<Author>();",
+        "",
+        "    protected override void OnConfiguring(DbContextOptionsBuilder o)",
+        "        => o.UseLazyLoadingProxies()            // lazy loading on",
+        "            .UseSqlite(\"Data Source=books.db\");",
+        "}"
+      ],
+      "output": [
+        "R. K. Narayan wrote:",
+        "  The Guide",
+        "  Malgudi Days"
+      ],
+      "codeNote": "EF Core makes a hidden subclass (a **proxy**) of `Author` that overrides the `virtual` property, which is why it must be `virtual`. Without `UseLazyLoadingProxies()`, `author.Books` would simply stay empty.",
+      "why": "You will meet lazy loading in older projects. Knowing that it runs hidden queries helps you find why a page is slow."
+    },
+    {
+      "slug": "explicit-loading",
+      "what": "**Explicit loading** loads related rows later, when you decide to: `db.Entry(x).Collection(...).Load()` for a list, or `.Reference(...).Load()` for a single object. `.Query()` lets you ask about the related rows, for example count them, without loading them all.",
+      "analogy": "Ordering dessert only after the main course, and only if you're still hungry.",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "",
+        "var asha = db.Customers.Single(c => c.Name == \"Asha Rao\");",
+        "Console.WriteLine($\"Orders in memory: {asha.Orders.Count}\");",
+        "",
+        "db.Entry(asha).Collection(c => c.Orders).Load();     // load them now",
+        "Console.WriteLine($\"Orders in memory: {asha.Orders.Count}\");",
+        "",
+        "int pending = db.Entry(asha).Collection(c => c.Orders)",
+        "    .Query().Count(o => o.Status == \"Pending\");       // counted in SQL",
+        "Console.WriteLine($\"Pending: {pending}\");"
+      ],
+      "output": [
+        "Orders in memory: 0",
+        "Orders in memory: 3",
+        "Pending: 1"
+      ],
+      "codeNote": "`asha.Orders.Count` (without brackets) is the `List` property, so it counts what is in memory: 0 before loading. `Query().Count(...)` asks the database and loads no orders.",
+      "why": "Useful when you only sometimes need the related rows, for example \"show order history\" only when the user clicks."
+    },
+    {
+      "slug": "n-plus-one",
+      "what": "The **N+1 problem**: one query loads a list of N rows, then one more query runs for each row to get its related data, so 101 queries for 100 customers. It often hides inside lazy loading or loops. The fix is to load everything in one query with `Include`, or with a `Select` that picks just the values you need.",
+      "analogy": "Making a separate trip to the shop for each item on your list, instead of buying everything in one trip.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "foreach (var c in db.Customers.ToList())             // 1 query",
+        "    db.Entry(c).Collection(x => x.Orders).Load();    // +1 each!",
+        "Console.WriteLine($\"One by one: {db.CommandCount} queries\");",
+        "",
+        "db.ChangeTracker.Clear();",
+        "int before = db.CommandCount;",
+        "var all = db.Customers.Include(c => c.Orders).ToList();  // 1 query",
+        "Console.WriteLine($\"With Include: {db.CommandCount - before} query\");"
+      ],
+      "output": [
+        "One by one: 9 queries",
+        "With Include: 1 query"
+      ],
+      "codeNote": "`db.CommandCount` comes from Shop.cs: it counts the SQL commands the context has sent. Each query is a trip to the database, and each trip takes time, especially over a network.",
+      "why": "N+1 is one of the most common reasons an EF Core app is slow, and a favourite interview question."
+    },
+    {
+      "slug": "split-queries",
+      "what": "One query with several collection `Include`s copies data: each customer's columns repeat on every row for every order and every item. **Split queries** (`AsSplitQuery()`) load each level with its own SQL command instead, and EF Core joins the results in memory. Use them when single queries get very big.",
+      "analogy": "Packing one giant box with everything (heavy and wasteful), or a few well-packed boxes that arrive together.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "var one = db.Customers",
+        "    .Include(c => c.Orders).ThenInclude(o => o.Items)",
+        "    .ToList();                                    // one big JOIN",
+        "Console.WriteLine($\"Single query: {db.CommandCount} command\");",
+        "",
+        "db.ChangeTracker.Clear();",
+        "int before = db.CommandCount;",
+        "var split = db.Customers",
+        "    .Include(c => c.Orders).ThenInclude(o => o.Items)",
+        "    .AsSplitQuery()                               // one SQL per level",
+        "    .ToList();",
+        "Console.WriteLine($\"Split query: {db.CommandCount - before} commands\");",
+        "int items = split.Sum(c => c.Orders.Sum(o => o.Items.Count));",
+        "Console.WriteLine($\"Same data: {items} items\");"
+      ],
+      "output": [
+        "Single query: 1 command",
+        "Split query: 3 commands",
+        "Same data: 15 items"
+      ],
+      "codeNote": "Neither style is always better: a single query is one trip, while split queries avoid repeated data. Try both and measure when a query with several `Include`s is slow.",
+      "why": "Big pages that show several levels of related data (customers, orders, items) can become many times faster with split queries."
+    }
+  ],
+  "practice": {
+    "title": "A customer statement",
+    "task": "Print a statement for Ravi Kumar: each of his orders with its date and status, every item with its line total (quantity times unit price), each order's total and a grand total. Load everything in one query and prove it by printing `db.CommandCount`.",
+    "steps": [
+      "Load Ravi with `Include(c => c.Orders).ThenInclude(o => o.Items).ThenInclude(i => i.Product)` and `Single(c => c.Name == \"Ravi Kumar\")`.",
+      "Loop over his orders sorted by date. Print the order id, the date as `yyyy-MM-dd` and the status.",
+      "For each item, print the quantity, the product name and `Quantity * UnitPrice`, then print the order total.",
+      "At the end, print the total of all orders and `db.CommandCount`."
+    ],
+    "starter": [
+      "// A customer statement",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "using var db = ShopContext.Fresh();",
+      "",
+      "// 1. Load Ravi Kumar with his orders, their items and the products",
+      "// 2. Print each order, its items and the order total",
+      "// 3. Print the grand total and the number of SQL commands"
+    ],
+    "expected": [
+      "Ravi Kumar",
+      "Order 2 (2026-01-12, Delivered)",
+      "  1 x Wireless Mouse = 650",
+      "  Order total: 650",
+      "Order 7 (2026-03-03, Shipped)",
+      "  2 x USB Cable = 398",
+      "  4 x Notebook = 240",
+      "  Order total: 638",
+      "All orders: 1288",
+      "SQL commands: 1"
+    ],
+    "hint": "Two `ThenInclude`s in a row go deeper each time: customer, then orders, then items, then products. `o.Items.Sum(i => i.Quantity * i.UnitPrice)` gives an order's total. Format the date with `{o.OrderDate:yyyy-MM-dd}`.",
+    "solution": [
+      "// A customer statement",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "using var db = ShopContext.Fresh();",
+      "",
+      "var ravi = db.Customers",
+      "    .Include(c => c.Orders)",
+      "        .ThenInclude(o => o.Items)",
+      "            .ThenInclude(i => i.Product)",
+      "    .Single(c => c.Name == \"Ravi Kumar\");",
+      "",
+      "Console.WriteLine(ravi.Name);",
+      "decimal grandTotal = 0;",
+      "foreach (var o in ravi.Orders.OrderBy(o => o.OrderDate))",
+      "{",
+      "    Console.WriteLine(",
+      "        $\"Order {o.OrderId} ({o.OrderDate:yyyy-MM-dd}, {o.Status})\");",
+      "    foreach (var i in o.Items)",
+      "    {",
+      "        decimal line = i.Quantity * i.UnitPrice;",
+      "        Console.WriteLine($\"  {i.Quantity} x {i.Product.Name} = {line}\");",
+      "    }",
+      "    decimal total = o.Items.Sum(i => i.Quantity * i.UnitPrice);",
+      "    Console.WriteLine($\"  Order total: {total}\");",
+      "    grandTotal += total;",
+      "}",
+      "Console.WriteLine($\"All orders: {grandTotal}\");",
+      "Console.WriteLine($\"SQL commands: {db.CommandCount}\");"
+    ],
+    "output": [
+      "Ravi Kumar",
+      "Order 2 (2026-01-12, Delivered)",
+      "  1 x Wireless Mouse = 650",
+      "  Order total: 650",
+      "Order 7 (2026-03-03, Shipped)",
+      "  2 x USB Cable = 398",
+      "  4 x Notebook = 240",
+      "  Order total: 638",
+      "All orders: 1288",
+      "SQL commands: 1"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between eager, lazy and explicit loading?",
+      "a": "Eager loading (`Include`) loads related rows in the same query, up front. Lazy loading loads them by itself the first time you use the navigation property (it needs proxies and `virtual` properties). Explicit loading loads them when your code calls `Entry(...).Collection(...).Load()`. Eager loading is the usual choice in modern apps.",
+      "interview": true
+    },
+    {
+      "q": "What is the N+1 problem, and how do you fix it?",
+      "a": "One query loads N rows, then one extra query runs for each row to load its related data: N+1 queries in total. It often comes from lazy loading in a loop. Fix it by loading everything in one query, with `Include` or with a `Select` that picks the values you need.",
+      "interview": true
+    },
+    {
+      "q": "When would you use `AsSplitQuery()`?",
+      "a": "When a query includes several collections (for example customers with orders and their items) and the single JOIN returns a lot of repeated data. Split queries send one SQL command per level, which avoids the repetition. Measure both, because a single query is sometimes faster."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "In a new context, you run `var o = db.Orders.First();` without `Include`. What is in `o.Customer`?",
+      "options": [
+        "`null`, because EF Core doesn't load related rows unless you ask",
+        "The order's customer, loaded automatically",
+        "An empty `Customer` object",
+        "An error is thrown"
+      ],
+      "answer": 0,
+      "why": "Related rows load only with `Include` (eager), `Load()` (explicit), or lazy loading if you turned it on.",
+      "topic": "eager-loading"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh();",
+        "var books = db.Categories",
+        "    .Include(c => c.Products)",
+        "    .Single(c => c.Name == \"Books\");",
+        "Console.WriteLine(books.Products.Count);"
+      ],
+      "options": [
+        "2",
+        "0",
+        "10",
+        "3"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`Include` loads the category's products, and the Books category has two: C# for Beginners and SQL Made Simple.",
+      "topic": "eager-loading"
+    },
+    {
+      "q": "What do you need for lazy loading in EF Core?",
+      "options": [
+        "The Proxies package, `UseLazyLoadingProxies()`, and `virtual` navigation properties",
+        "Nothing: it is always on",
+        "Only the `Include` method",
+        "A special lazy version of SQLite"
+      ],
+      "answer": 0,
+      "why": "EF Core makes a hidden subclass (proxy) that overrides the `virtual` properties to load data when they are first used.",
+      "topic": "lazy-loading"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "foreach (var cat in db.Categories.ToList())",
+        "    db.Entry(cat).Collection(c => c.Products).Load();",
+        "Console.WriteLine(db.CommandCount);"
+      ],
+      "options": [
+        "6",
+        "1",
+        "5",
+        "10"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "One query loads the 5 categories, then one more query runs for each of them: 1 + 5 = 6. That is the N+1 problem.",
+      "topic": "n-plus-one"
+    },
+    {
+      "q": "Which method loads a second level of related data, like each order's items after `Include(c => c.Orders)`?",
+      "options": [
+        "`ThenInclude`",
+        "`AlsoInclude`",
+        "`Include` inside `Select`",
+        "`Load`"
+      ],
+      "answer": 0,
+      "why": "`ThenInclude` continues from the last `Include`: customers, then their orders, then each order's items.",
+      "topic": "eager-loading"
+    },
+    {
+      "q": "When are split queries (`AsSplitQuery()`) most useful?",
+      "options": [
+        "When a query includes several collections and the single JOIN repeats a lot of data",
+        "When you load just one row",
+        "When you don't use `Include` at all",
+        "When you want fewer SQL commands"
+      ],
+      "answer": 0,
+      "why": "Split queries send one command per level to avoid repeated data. They send more commands, not fewer.",
+      "topic": "split-queries"
+    }
+  ]
+}

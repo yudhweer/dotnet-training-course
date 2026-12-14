@@ -1,0 +1,387 @@
+{
+  "goals": [
+    "By the end you can explain why slow work belongs in the background, and why `Task.Run` in an endpoint is a trap",
+    "By the end you can write hosted services and background services, and register them so the app starts and stops them",
+    "By the end you can stop a worker safely when the app shuts down, and start a Worker Service project"
+  ],
+  "topics": [
+    {
+      "slug": "why-background",
+      "what": "Some work is slow and the caller doesn't need its result: sending an email, resizing a photo, building a report. The API should answer at once (often **202 Accepted**: \"I've got it, it will be done\") and do the work in the **background**. But simply starting it with `Task.Run` is a trap: nobody owns that work, so when the app stops, it is lost.",
+      "analogy": "Handing a parcel to a stranger in the street instead of to the post office: it might get there, but nobody is responsible.",
+      "code": [
+        "var app = WebApplication.Create(args);",
+        "",
+        "app.MapPost(\"/bookings\", () =>",
+        "{",
+        "    // Don't do this: work started with Task.Run belongs to nobody",
+        "    _ = Task.Run(async () =>",
+        "    {",
+        "        await Task.Delay(500);           // a slow email server",
+        "        Console.WriteLine(\"Email sent\");",
+        "    });",
+        "    return Results.Accepted();",
+        "});",
+        "",
+        "await app.StartAsync();                  // start the API",
+        "var client = new HttpClient { BaseAddress = new(app.Urls.First()) };",
+        "var answer = await client.PostAsync(\"/bookings\", null);",
+        "Console.WriteLine($\"Answer: {(int)answer.StatusCode} {answer.StatusCode}\");",
+        "",
+        "await app.StopAsync();                   // say, a new version is deployed",
+        "Console.WriteLine(\"The app has stopped\");"
+      ],
+      "output": [
+        "Answer: 202 Accepted",
+        "The app has stopped"
+      ],
+      "codeNote": "\"Email sent\" never appears: the app stopped half a second too early, and nobody waited for the email. The last lines start the API, call it like a client would, and stop it. Every example in this course does that, so you can see both sides in order. A real API calls `app.Run()` instead and keeps running.",
+      "why": "Fast answers make happy users, but only if the work you promised really gets done."
+    },
+    {
+      "slug": "hosted-services",
+      "what": "A **hosted service** is a class the app starts when it starts and stops when it stops. It implements **IHostedService**, with two methods: `StartAsync` and `StopAsync`. Register it with `AddHostedService<T>()`. Every .NET app built with a **host** can have them: an API, and also a console app made with `Host.CreateApplicationBuilder`, like this one.",
+      "analogy": "The person who opens the shop in the morning and locks up at night: the shop never forgets either job.",
+      "code": [
+        "var builder = Host.CreateApplicationBuilder(args);",
+        "builder.Services.AddHostedService<PriceCache>();",
+        "using var host = builder.Build();",
+        "",
+        "await host.StartAsync();",
+        "Console.WriteLine(\"The app is running\");",
+        "await host.StopAsync();",
+        "",
+        "public class PriceCache : IHostedService",
+        "{",
+        "    public Task StartAsync(CancellationToken token)",
+        "    {",
+        "        Console.WriteLine(\"Loading room prices into the cache\");",
+        "        return Task.CompletedTask;",
+        "    }",
+        "",
+        "    public Task StopAsync(CancellationToken token)",
+        "    {",
+        "        Console.WriteLine(\"Saving the cache before stopping\");",
+        "        return Task.CompletedTask;",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Loading room prices into the cache",
+        "The app is running",
+        "Saving the cache before stopping"
+      ],
+      "codeNote": "The app waits for every `StartAsync` to finish before it is \"running\", so keep it short. For work that goes on and on, use a background service (next topic). `AddHostedService` registers the class as a **singleton**: one object for the whole life of the app.",
+      "why": "Warming a cache, opening a connection or checking settings at start-up all happen exactly once, in a known place."
+    },
+    {
+      "slug": "background-service",
+      "what": "**BackgroundService** is a hosted service made for long-running work. You override one method, `ExecuteAsync`, usually with a loop that does a job and then waits. The app starts it without waiting for it to finish, so your API can answer requests while it runs. `ExecuteAsync` gets a **stopping token**, which says when to stop.",
+      "analogy": "A night guard doing rounds: check the doors, wait an hour, check again, until the morning shift arrives.",
+      "code": [
+        "var builder = Host.CreateApplicationBuilder(args);",
+        "builder.Services.AddHostedService<ReminderWorker>();",
+        "using var host = builder.Build();",
+        "",
+        "await host.RunAsync();                  // runs until the app is stopped",
+        "Console.WriteLine(\"Done\");",
+        "",
+        "public class ReminderWorker(IHostApplicationLifetime app)",
+        "    : BackgroundService",
+        "{",
+        "    protected override async Task ExecuteAsync(CancellationToken stop)",
+        "    {",
+        "        for (int round = 1; round <= 3; round++)",
+        "        {",
+        "            Console.WriteLine($\"Round {round}: checking for reminders\");",
+        "            await Task.Delay(300, stop);",
+        "        }",
+        "        app.StopApplication();          // only so this example ends",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Round 1: checking for reminders",
+        "Round 2: checking for reminders",
+        "Round 3: checking for reminders",
+        "Done"
+      ],
+      "codeNote": "A real worker loops until it is told to stop, with `while (!stop.IsCancellationRequested)`. `IHostApplicationLifetime` lets code stop the whole app; here it ends the example after three rounds. For \"every N minutes\", .NET also has `PeriodicTimer`: `while (await timer.WaitForNextTickAsync(stop))`, which you'll use in the practice.",
+      "why": "Clean-ups, reminders and syncing with other systems all run this way, next to your API."
+    },
+    {
+      "slug": "graceful-shutdown",
+      "what": "When the app stops (a new version, a restart), each background service's stopping token is cancelled. A polite worker checks it between jobs, finishes the job in hand, and returns. The app waits for that, up to `HostOptions.ShutdownTimeout`, which is 30 seconds by default. Note that Docker only waits 10 seconds before forcing a container to stop.",
+      "analogy": "At closing time, a cashier finishes serving the customer at the till, then closes the till. Nobody new joins the queue.",
+      "code": [
+        "var builder = Host.CreateApplicationBuilder(args);",
+        "builder.Services.AddHostedService<PackingWorker>();",
+        "using var host = builder.Build();",
+        "",
+        "await host.StartAsync();",
+        "await Task.Delay(750);                 // let it work for a while",
+        "Console.WriteLine(\"Stopping the app...\");",
+        "await host.StopAsync();",
+        "Console.WriteLine(\"Stopped\");",
+        "",
+        "public class PackingWorker : BackgroundService",
+        "{",
+        "    protected override async Task ExecuteAsync(CancellationToken stop)",
+        "    {",
+        "        int order = 0;",
+        "        while (!stop.IsCancellationRequested)",
+        "        {",
+        "            order++;",
+        "            Console.WriteLine($\"Packing order {order}\");",
+        "            await Task.Delay(500, CancellationToken.None);  // finish it",
+        "            Console.WriteLine($\"Order {order} packed\");",
+        "        }",
+        "        Console.WriteLine(\"No new orders: the worker stops cleanly\");",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Packing order 1",
+        "Order 1 packed",
+        "Packing order 2",
+        "Stopping the app...",
+        "Order 2 packed",
+        "No new orders: the worker stops cleanly",
+        "Stopped"
+      ],
+      "codeNote": "Order 2 was being packed when the stop came, and it was finished, not dropped. Passing `CancellationToken.None` means \"don't interrupt this step\"; passing `stop` instead would interrupt the wait at once. Choose per step: interrupt waiting, finish real work.",
+      "why": "Deployments restart apps all the time. A worker that stops politely never leaves half-done work behind."
+    },
+    {
+      "slug": "worker-template",
+      "what": "Not every background program needs an API. The **Worker Service** template (`dotnet new worker`) makes a console app with a host and one `BackgroundService`. It can run in a Docker container, as a **Windows service** or as a Linux **systemd** service, and has the same configuration, logging and dependency injection as an API.",
+      "analogy": "A factory machine with no shop front: it never meets customers, it just works.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "dotnet new worker -o ReminderService",
+        "cd ReminderService",
+        "dotnet run"
+      ],
+      "output": [
+        "The template \"Worker Service\" was created successfully.",
+        "",
+        "Processing post-creation actions...",
+        "Restoring C:\\Practice\\ReminderService\\ReminderService.csproj:",
+        "Restore succeeded.",
+        "Using launch settings from C:\\Practice\\ReminderService\\Properties\\launchSettings.json...",
+        "Building...",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Application started. Press Ctrl+C to shut down.",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Hosting environment: Development",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Content root path: C:\\Practice\\ReminderService",
+        "info: ReminderService.Worker[0]",
+        "      Worker running at: 12/14/2026 06:58:52 +05:30",
+        "info: ReminderService.Worker[0]",
+        "      Worker running at: 12/14/2026 06:58:53 +05:30",
+        "info: ReminderService.Worker[0]",
+        "      Worker running at: 12/14/2026 06:58:54 +05:30",
+        "info: ReminderService.Worker[0]",
+        "      Worker running at: 12/14/2026 06:58:55 +05:30"
+      ],
+      "codeNote": "The template's `Worker` logs a line every second until you press `Ctrl+C`, which stops it politely as in the last topic. Its `Program.cs` is just `Host.CreateApplicationBuilder(args)`, `AddHostedService<Worker>()` and `host.Run()`. To run it as a Windows service, add the package Microsoft.Extensions.Hosting.WindowsServices and call `builder.Services.AddWindowsService()`.",
+      "why": "Jobs that read a queue or process files often live in their own worker, so they can be deployed and scaled apart from the API."
+    }
+  ],
+  "practice": {
+    "title": "A report every few moments",
+    "task": "Write a background service that builds a report three times, a short time apart, using a `PeriodicTimer`, and then stops the app. In real life the timer would tick every night; here it ticks every 200 milliseconds.",
+    "steps": [
+      "Make `ReportWorker` inherit from `BackgroundService`, and take `IHostApplicationLifetime app` in its constructor.",
+      "In `ExecuteAsync`, create `using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(200));`.",
+      "Loop with `while (await timer.WaitForNextTickAsync(stop))`, print \"Report N built\" and count the reports.",
+      "After the third report, call `app.StopApplication()` and `break` out of the loop."
+    ],
+    "starter": [
+      "var builder = Host.CreateApplicationBuilder(args);",
+      "builder.Services.AddHostedService<ReportWorker>();",
+      "using var host = builder.Build();",
+      "",
+      "await host.RunAsync();",
+      "Console.WriteLine(\"All reports done\");",
+      "",
+      "// TODO: ReportWorker"
+    ],
+    "expected": [
+      "Report 1 built",
+      "Report 2 built",
+      "Report 3 built",
+      "All reports done"
+    ],
+    "hint": "The first tick comes after the first 200 milliseconds, not straight away. Keep the counter in a local variable inside `ExecuteAsync`.",
+    "solution": [
+      "var builder = Host.CreateApplicationBuilder(args);",
+      "builder.Services.AddHostedService<ReportWorker>();",
+      "using var host = builder.Build();",
+      "",
+      "await host.RunAsync();",
+      "Console.WriteLine(\"All reports done\");",
+      "",
+      "public class ReportWorker(IHostApplicationLifetime app) : BackgroundService",
+      "{",
+      "    protected override async Task ExecuteAsync(CancellationToken stop)",
+      "    {",
+      "        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(200));",
+      "        int reports = 0;",
+      "        while (await timer.WaitForNextTickAsync(stop))",
+      "        {",
+      "            reports++;",
+      "            Console.WriteLine($\"Report {reports} built\");",
+      "            if (reports == 3)",
+      "            {",
+      "                app.StopApplication();",
+      "                break;",
+      "            }",
+      "        }",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "Report 1 built",
+      "Report 2 built",
+      "Report 3 built",
+      "All reports done"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between IHostedService and BackgroundService?",
+      "a": "IHostedService is the basic interface: the app calls StartAsync when it starts and StopAsync when it stops, and waits for StartAsync to finish. BackgroundService implements it for long-running work: you only write ExecuteAsync, which the app starts without waiting, and which gets a stopping token.",
+      "interview": true
+    },
+    {
+      "q": "Why is `Task.Run` inside an endpoint a bad way to do background work?",
+      "a": "Nobody owns the task: the app doesn't know about it, so it is lost when the app stops or crashes, its exceptions go unnoticed, and it can't safely use scoped services like the request's DbContext. A hosted service with a queue gives the work an owner.",
+      "interview": true
+    },
+    {
+      "q": "What happens to a background service when the app shuts down?",
+      "a": "Its stopping token is cancelled, and the app waits for ExecuteAsync to return, up to HostOptions.ShutdownTimeout (30 seconds by default). A well-written worker finishes the current job, starts no new one and returns."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does this print?",
+      "code": [
+        "var builder = Host.CreateApplicationBuilder(args);",
+        "builder.Services.AddHostedService<Door>();",
+        "using var host = builder.Build();",
+        "await host.StartAsync();",
+        "Console.WriteLine(\"Open for business\");",
+        "await host.StopAsync();",
+        "",
+        "public class Door : IHostedService",
+        "{",
+        "    public Task StartAsync(CancellationToken t)",
+        "    { Console.WriteLine(\"Unlock\"); return Task.CompletedTask; }",
+        "    public Task StopAsync(CancellationToken t)",
+        "    { Console.WriteLine(\"Lock\"); return Task.CompletedTask; }",
+        "}"
+      ],
+      "options": [
+        "Unlock\nOpen for business\nLock",
+        "Open for business\nUnlock\nLock",
+        "Unlock\nLock\nOpen for business",
+        "Open for business"
+      ],
+      "answer": 0,
+      "runs": true,
+      "mono": true,
+      "why": "`StartAsync` runs while the host starts, before `host.StartAsync()` returns, and `StopAsync` runs when the host stops.",
+      "topic": "hosted-services"
+    },
+    {
+      "q": "Which method do you override in a BackgroundService?",
+      "options": [
+        "ExecuteAsync",
+        "StartAsync",
+        "RunAsync",
+        "Main"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "BackgroundService already implements StartAsync and StopAsync. It calls your ExecuteAsync and cancels its token when the app stops.",
+      "topic": "background-service"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "var builder = Host.CreateApplicationBuilder(args);",
+        "builder.Services.AddHostedService<Counter>();",
+        "using var host = builder.Build();",
+        "await host.RunAsync();",
+        "Console.WriteLine(\"Finished\");",
+        "",
+        "public class Counter(IHostApplicationLifetime app) : BackgroundService",
+        "{",
+        "    protected override async Task ExecuteAsync(CancellationToken stop)",
+        "    {",
+        "        for (int i = 1; i <= 2; i++)",
+        "        {",
+        "            Console.WriteLine(i);",
+        "            await Task.Delay(100, stop);",
+        "        }",
+        "        app.StopApplication();",
+        "    }",
+        "}"
+      ],
+      "options": [
+        "1\n2\nFinished",
+        "Finished\n1\n2",
+        "1\n2",
+        "Finished"
+      ],
+      "answer": 0,
+      "runs": true,
+      "mono": true,
+      "why": "`RunAsync` keeps going until the worker calls `StopApplication()`, so \"Finished\" comes last.",
+      "topic": "background-service"
+    },
+    {
+      "q": "Your endpoint starts work with `Task.Run` and answers at once. What happens to that work if the app restarts a moment later?",
+      "options": [
+        "It is lost",
+        "The app waits for it to finish",
+        "It is saved and runs after the restart",
+        "The restart is cancelled"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "The app doesn't know about the task, so it neither waits for it nor saves it. A hosted service (and later a persistent queue) fixes this.",
+      "topic": "why-background"
+    },
+    {
+      "q": "How does a background service know the app is stopping?",
+      "options": [
+        "The CancellationToken passed to ExecuteAsync is cancelled",
+        "ExecuteAsync is called again",
+        "An exception is thrown in every thread",
+        "It doesn't: the process just ends"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "The stopping token is cancelled, and the app waits (30 seconds by default) for ExecuteAsync to return.",
+      "topic": "graceful-shutdown"
+    },
+    {
+      "q": "Which command creates a project with a host and one background service, and no web server?",
+      "options": [
+        "dotnet new worker",
+        "dotnet new web",
+        "dotnet new console",
+        "dotnet new webapi"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "The Worker Service template gives you `Host.CreateApplicationBuilder`, a `Worker : BackgroundService` and logging, ready to run.",
+      "topic": "worker-template"
+    }
+  ]
+}

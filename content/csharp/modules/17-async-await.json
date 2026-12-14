@@ -1,0 +1,654 @@
+{
+  "goals": [
+    "By the end you can write `async` methods that `await` slow work without blocking, and return values from them.",
+    "By the end you can run several tasks at once, limit how many run together, cancel them, and retry ones that fail.",
+    "By the end you can use advanced task tools: TaskCompletionSource, continuations, ValueTask and asynchronous streams."
+  ],
+  "topics": [
+    {
+      "slug": "intro-to-concurrency",
+      "what": "**Concurrency** means dealing with several jobs in overlapping time. It comes in two flavours. **Parallel** work happens at exactly the same moment on different processor cores (Module 18). **Asynchronous** work means starting something slow, like a download or a database query, and doing other things instead of sitting idle while you wait for it.",
+      "analogy": "Making breakfast: you put the kettle on, and make toast while it boils, instead of staring at the kettle.",
+      "code": [
+        "Console.WriteLine(\"Put the kettle on\");",
+        "Task kettle = Task.Delay(300);        // something slow has started",
+        "Console.WriteLine(\"Make toast while waiting\");",
+        "await kettle;                         // now wait for the kettle",
+        "Console.WriteLine(\"Tea and toast ready\");"
+      ],
+      "output": [
+        "Put the kettle on",
+        "Make toast while waiting",
+        "Tea and toast ready"
+      ],
+      "codeNote": "`Task.Delay(300)` is a pretend slow job that takes 0.3 seconds. Top-level code can use `await` directly.",
+      "why": "Most of an app's time is spent waiting for networks, disks and databases. Async code uses that waiting time well."
+    },
+    {
+      "slug": "async-and-await",
+      "what": "Mark a method `async`, and inside it, `await` a slow operation. While it waits, the method **pauses** and hands the thread back, so the thread can do other work, like keeping the screen responsive. When the operation finishes, the method carries on from where it paused. An `async` method returns a `Task`, and by convention its name ends in `Async`.",
+      "analogy": "Ordering at a café with a buzzer: you sit down instead of blocking the counter, and come back when it buzzes.",
+      "code": [
+        "Console.WriteLine(\"Start\");",
+        "await MakeTeaAsync();",
+        "Console.WriteLine(\"Done\");",
+        "",
+        "async Task MakeTeaAsync()",
+        "{",
+        "    Console.WriteLine(\"Boiling water...\");",
+        "    await Task.Delay(500);          // wait without blocking the thread",
+        "    Console.WriteLine(\"Tea is ready\");",
+        "}"
+      ],
+      "output": [
+        "Start",
+        "Boiling water...",
+        "Tea is ready",
+        "Done"
+      ],
+      "why": "Web servers using async can handle far more users at once, and desktop apps stay responsive while they work."
+    },
+    {
+      "slug": "task",
+      "what": "A `Task` represents work that's in progress and will finish later: a promise of a result. You can `await` it, and check `IsCompleted` or `Status`. `Task.Run(...)` runs a piece of code on a thread-pool thread (Module 15) and gives you its `Task`, which is how you move heavy calculations off the main thread.",
+      "analogy": "A parcel tracking number: the parcel isn't here yet, but you can check its status and wait for it.",
+      "code": [
+        "Task job = Task.Run(() => Console.WriteLine(\"Working on a pool thread\"));",
+        "await job;                           // wait for it to finish",
+        "Console.WriteLine(job.IsCompleted);  // True",
+        "Console.WriteLine(job.Status);       // RanToCompletion"
+      ],
+      "output": [
+        "Working on a pool thread",
+        "True",
+        "RanToCompletion"
+      ],
+      "why": "`Task` is the building block of all modern .NET concurrency: async methods, parallel loops and background work all use it."
+    },
+    {
+      "slug": "returning-a-value-from-a-task",
+      "what": "`Task<T>` is a task that produces a value of type `T`. An `async Task<int>` method simply `return`s an `int`, and `await` unwraps it, so `int total = await CountOrdersAsync();` gives you the number. `Task.Run` can return a value too: `Task.Run(() => 2 + 2)` is a `Task<int>`.",
+      "analogy": "A ticket for your coat: right now it's just a ticket, but hand it in and you get the actual coat back.",
+      "code": [
+        "int orders = await CountOrdersAsync();       // await unwraps the int",
+        "int doubled = await Task.Run(() => orders * 2);",
+        "Console.WriteLine($\"Orders: {orders}, doubled: {doubled}\");",
+        "",
+        "async Task<int> CountOrdersAsync()",
+        "{",
+        "    await Task.Delay(200);             // pretend to ask a database",
+        "    return 42;                         // a Task<int> gives back an int",
+        "}"
+      ],
+      "output": [
+        "Orders: 42, doubled: 84"
+      ],
+      "why": "Almost every real async call returns something: a web page, a user record, a file's contents."
+    },
+    {
+      "slug": "running-multiple-tasks",
+      "what": "Start several tasks **first**, then wait for all of them together with `await Task.WhenAll(...)`. They overlap, so the total time is roughly that of the slowest one, not the sum of all of them. If they return values, `WhenAll` gives you an array of the results. (`Task.WhenAny` waits for just the first one to finish.)",
+      "analogy": "Ordering from three food stalls at once, instead of queuing at each stall one after another.",
+      "code": [
+        "using System.Diagnostics;",
+        "",
+        "var watch = Stopwatch.StartNew();",
+        "Task<int> shopA = PriceAsync(120);          // both start now...",
+        "Task<int> shopB = PriceAsync(95);",
+        "int[] prices = await Task.WhenAll(shopA, shopB);   // ...wait for both",
+        "Console.WriteLine($\"Best price: {prices.Min()}\");",
+        "Console.WriteLine(watch.ElapsedMilliseconds < 550);  // True: not 600",
+        "",
+        "async Task<int> PriceAsync(int price)",
+        "{",
+        "    await Task.Delay(300);              // each shop takes 0.3 seconds",
+        "    return price;",
+        "}"
+      ],
+      "output": [
+        "Best price: 95",
+        "True"
+      ],
+      "why": "Loading a dashboard's five widgets together instead of one by one can make a page five times faster."
+    },
+    {
+      "slug": "limiting-tasks",
+      "what": "Starting 1,000 tasks at once can overload a server or get you blocked. A `SemaphoreSlim` (Module 15) limits how many run together: each task does `await gate.WaitAsync()` before working and `gate.Release()` after, in a `finally`. The rest wait their turn, without blocking any threads.",
+      "analogy": "A museum that lets in 20 visitors at a time: the rest queue outside until someone leaves.",
+      "code": [
+        "var gate = new SemaphoreSlim(2);           // at most 2 at a time",
+        "var key = new Lock();",
+        "int running = 0, most = 0;",
+        "var jobs = new List<Task>();",
+        "for (int i = 1; i <= 6; i++) jobs.Add(DownloadAsync());",
+        "await Task.WhenAll(jobs);",
+        "Console.WriteLine($\"6 downloads, most at once: {most}\");",
+        "",
+        "async Task DownloadAsync()",
+        "{",
+        "    await gate.WaitAsync();                // wait for a free slot",
+        "    try",
+        "    {",
+        "        lock (key) { running++; if (running > most) most = running; }",
+        "        await Task.Delay(100);             // the download",
+        "        lock (key) { running--; }",
+        "    }",
+        "    finally { gate.Release(); }            // always free the slot",
+        "}"
+      ],
+      "output": [
+        "6 downloads, most at once: 2"
+      ],
+      "why": "APIs often allow only a few requests at a time. Limiting your tasks keeps you within the rules and stops you overloading anything."
+    },
+    {
+      "slug": "cancellation-token",
+      "what": "A `CancellationTokenSource` creates a **token** you pass into async methods. Calling `Cancel()`, or `CancelAfter(ms)` for a time limit, asks everything holding that token to stop. Built-in methods like `Task.Delay(ms, token)` stop by throwing an `OperationCanceledException`, which you catch to handle the cancellation calmly.",
+      "analogy": "A referee's whistle: every player hears it and stops, wherever they are on the pitch.",
+      "code": [
+        "var cts = new CancellationTokenSource();",
+        "cts.CancelAfter(500);                 // give up after 0.5 seconds",
+        "try { await BuildReportAsync(cts.Token); }",
+        "catch (OperationCanceledException) { Console.WriteLine(\"Cancelled\"); }",
+        "",
+        "async Task BuildReportAsync(CancellationToken token)",
+        "{",
+        "    for (int step = 1; step <= 5; step++)",
+        "    {",
+        "        await Task.Delay(200, token);     // stops early if cancelled",
+        "        Console.WriteLine($\"Step {step} done\");",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Step 1 done",
+        "Step 2 done",
+        "Cancelled"
+      ],
+      "why": "Users press Cancel, close pages and give up waiting. Cancellation stops wasted work on the server and keeps the app snappy."
+    },
+    {
+      "slug": "synchronous-method-with-task",
+      "what": "Sometimes a method must return a `Task` (say, an interface demands it) but already has its answer instantly, with nothing to wait for. Instead of making it `async`, return a finished task: `Task.FromResult(value)` for a `Task<T>`, or `Task.CompletedTask` when there's no value.",
+      "analogy": "A form asks for \"the date you'll receive your card\", and your card is already in your hand: you just write today's date.",
+      "code": [
+        "IPriceService prices = new FixedPrices();",
+        "Console.WriteLine(await prices.GetPriceAsync(\"Pen\"));   // 20",
+        "",
+        "interface IPriceService { Task<decimal> GetPriceAsync(string item); }",
+        "class FixedPrices : IPriceService",
+        "{",
+        "    public Task<decimal> GetPriceAsync(string item)",
+        "    {",
+        "        return Task.FromResult(20m);     // already finished: no waiting",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "20"
+      ],
+      "why": "Test versions of services, and caches that already hold the answer, use this to fit async interfaces cheaply."
+    },
+    {
+      "slug": "retry-pattern",
+      "what": "Network calls sometimes fail for a moment, a brief blip, and then work if you try again. The **retry pattern** wraps an operation in a loop: try, and if it fails, wait a little and try again, up to a maximum number of attempts. On the last attempt, let the error through so it isn't hidden.",
+      "analogy": "Calling a busy phone line: if it's engaged, you wait a minute and dial again, but you don't keep trying all day.",
+      "code": [
+        "int calls = 0;",
+        "Console.WriteLine(await RetryAsync(FetchAsync, 3));",
+        "",
+        "async Task<string> FetchAsync()          // fails twice, then works",
+        "{",
+        "    calls++;",
+        "    await Task.Delay(50);",
+        "    if (calls < 3) throw new HttpRequestException(\"Network blip\");",
+        "    return $\"Data on attempt {calls}\";",
+        "}",
+        "",
+        "async Task<string> RetryAsync(Func<Task<string>> action, int maxTries)",
+        "{",
+        "    for (int attempt = 1; attempt < maxTries; attempt++)",
+        "    {",
+        "        try { return await action(); }",
+        "        catch (HttpRequestException ex)",
+        "        {",
+        "            Console.WriteLine($\"Attempt {attempt} failed: {ex.Message}\");",
+        "            await Task.Delay(100);         // wait, then try again",
+        "        }",
+        "    }",
+        "    return await action();                 // last try: errors go through",
+        "}"
+      ],
+      "output": [
+        "Attempt 1 failed: Network blip",
+        "Attempt 2 failed: Network blip",
+        "Data on attempt 3"
+      ],
+      "codeNote": "Real projects often use the Polly library (or .NET's built-in resilience features) for retries.",
+      "why": "Retries make apps that talk to other services far more reliable, without bothering users with every tiny blip."
+    },
+    {
+      "slug": "only-one-pattern",
+      "what": "Sometimes you ask several sources for the same answer and only need the **fastest** one, for example the same file on three mirror servers. Start them all with one shared cancellation token, `await Task.WhenAny(...)` to get the first task that finishes, then `Cancel()` the others so they stop wasting effort.",
+      "analogy": "Phoning three taxi companies at once, taking the first car that's free, and cancelling the other two bookings.",
+      "code": [
+        "var cts = new CancellationTokenSource();",
+        "Task<string>[] servers =",
+        "[",
+        "    AskAsync(\"Server A\", 300, cts.Token),",
+        "    AskAsync(\"Server B\", 100, cts.Token),",
+        "    AskAsync(\"Server C\", 200, cts.Token)",
+        "];",
+        "Task<string> first = await Task.WhenAny(servers);   // the fastest one",
+        "cts.Cancel();                                     // stop the others",
+        "Console.WriteLine($\"Answer from {await first}\");",
+        "",
+        "async Task<string> AskAsync(string name, int ms, CancellationToken token)",
+        "{",
+        "    await Task.Delay(ms, token);",
+        "    return name;",
+        "}"
+      ],
+      "output": [
+        "Answer from Server B"
+      ],
+      "why": "Asking several servers and keeping the fastest answer makes apps feel quick, even when one server is having a slow day."
+    },
+    {
+      "slug": "controlling-task-result",
+      "what": "A `TaskCompletionSource<T>` lets **you** decide when a task finishes and with what result. You hand out its `.Task` for others to `await`, and later call `SetResult(value)` (or `SetException`, or `SetCanceled`). It's the bridge from older code, such as events, callbacks or threads, into the `await` world.",
+      "analogy": "A restaurant buzzer: you hold it and wait, and the kitchen decides when it goes off.",
+      "code": [
+        "var payment = new TaskCompletionSource<string>();",
+        "var bank = new Thread(() =>              // old-style code, finishing later",
+        "{",
+        "    Thread.Sleep(200);",
+        "    payment.SetResult(\"Payment approved\");   // we decide when it's done",
+        "});",
+        "bank.Start();",
+        "string answer = await payment.Task;     // waits until SetResult",
+        "Console.WriteLine(answer);"
+      ],
+      "output": [
+        "Payment approved"
+      ],
+      "why": "Lots of older libraries report results through events or callbacks. `TaskCompletionSource` lets you `await` them like any modern method."
+    },
+    {
+      "slug": "task-based-async",
+      "what": "The **Task-based Asynchronous Pattern** (TAP) is .NET's standard shape for async methods: they return `Task` or `Task<T>`, their names end in `Async`, they accept a `CancellationToken`, and they can report progress through an `IProgress<T>`. Following it means your methods fit in with all of .NET's own async methods.",
+      "analogy": "Standard plug sockets: because every appliance follows the same shape, everything fits everywhere.",
+      "code": [
+        "var progress = new ConsoleProgress();",
+        "await DownloadAsync(\"song.mp3\", progress, CancellationToken.None);",
+        "",
+        "async Task DownloadAsync(              // TAP: Task, Async, progress, token",
+        "    string file, IProgress<int> progress, CancellationToken token)",
+        "{",
+        "    for (int percent = 25; percent <= 100; percent += 25)",
+        "    {",
+        "        await Task.Delay(50, token);",
+        "        progress.Report(percent);",
+        "    }",
+        "    Console.WriteLine($\"{file} saved\");",
+        "}",
+        "class ConsoleProgress : IProgress<int>",
+        "{",
+        "    public void Report(int value) { Console.WriteLine($\"{value}%\"); }",
+        "}"
+      ],
+      "output": [
+        "25%",
+        "50%",
+        "75%",
+        "100%",
+        "song.mp3 saved"
+      ],
+      "codeNote": "`CancellationToken.None` is a token that never cancels, for when you don't need to cancel.",
+      "why": "Following TAP makes your code predictable to other developers, and work smoothly with ASP.NET Core and other libraries."
+    },
+    {
+      "slug": "continuation-tasks",
+      "what": "A **continuation** is a task that runs automatically when another task finishes: `task.ContinueWith(t => ...)`. The lambda receives the finished task, so it can read `t.Result`. This was the main way to chain work before `await` existed. Today, `await` is clearer, but you'll still meet `ContinueWith` in older code.",
+      "analogy": "\"When the washing machine finishes, put the clothes in the dryer\": the second job starts as soon as the first one ends.",
+      "code": [
+        "Task<int> download = Task.Run(() => { Thread.Sleep(200); return 50; });",
+        "Task report = download.ContinueWith(t =>",
+        "    Console.WriteLine($\"Downloaded {t.Result} MB\"));   // runs afterwards",
+        "await report;",
+        "",
+        "// The same with await: clearer, and the usual choice today",
+        "int size = await Task.Run(() => 70);",
+        "Console.WriteLine($\"Downloaded {size} MB\");"
+      ],
+      "output": [
+        "Downloaded 50 MB",
+        "Downloaded 70 MB"
+      ],
+      "why": "Recognising continuations helps you read and update older code. `TaskContinuationOptions` can also run one only when a task fails."
+    },
+    {
+      "slug": "attached-child-tasks",
+      "what": "A task started inside another task can be **attached** to its parent with `TaskCreationOptions.AttachedToParent`. Then the parent counts as finished only when all its attached children have finished too. It only works with `Task.Factory.StartNew`, because `Task.Run` refuses attachment. In modern code, `await Task.WhenAll(...)` is usually the simpler choice.",
+      "analogy": "A teacher on a school trip can't leave the museum until every child in their group is back on the bus.",
+      "code": [
+        "var parent = Task.Factory.StartNew(() =>",
+        "{",
+        "    Console.WriteLine(\"Parent started\");",
+        "    Task.Factory.StartNew(() =>",
+        "    {",
+        "        Thread.Sleep(300);",
+        "        Console.WriteLine(\"Child finished\");",
+        "    }, TaskCreationOptions.AttachedToParent);    // parent waits for it",
+        "});",
+        "await parent;",
+        "Console.WriteLine(\"Parent finished, after its child\");"
+      ],
+      "output": [
+        "Parent started",
+        "Child finished",
+        "Parent finished, after its child"
+      ],
+      "why": "You'll meet attached tasks in older parallel code. Knowing why the parent waits saves a lot of confusion."
+    },
+    {
+      "slug": "valuetask",
+      "what": "`ValueTask<T>` is a lighter version of `Task<T>` for methods that **usually** have their answer straight away, for example from a cache, and only sometimes need to wait. When the answer is ready, it avoids creating a `Task` object at all. Rule: await a `ValueTask` only once, and use plain `Task` unless you've measured a real need.",
+      "analogy": "A shop that's usually got your item on the shelf: no need to raise a delivery order, unless it really is out of stock.",
+      "code": [
+        "var cache = new Dictionary<int, string>();",
+        "Console.WriteLine(await GetNameAsync(7));   // slow: from the database",
+        "Console.WriteLine(await GetNameAsync(7));   // fast: from the cache",
+        "",
+        "async ValueTask<string> GetNameAsync(int id)",
+        "{",
+        "    string? name;",
+        "    if (cache.TryGetValue(id, out name)) return $\"{name} (cache)\";",
+        "    await Task.Delay(200);                   // pretend database call",
+        "    cache[id] = \"Asha\";",
+        "    return \"Asha (database)\";",
+        "}"
+      ],
+      "output": [
+        "Asha (database)",
+        "Asha (cache)"
+      ],
+      "why": "High-performance code that's called millions of times, like parts of ASP.NET Core itself, uses `ValueTask` to save memory."
+    },
+    {
+      "slug": "cancelling-non-cancellable-task",
+      "what": "Some async methods don't accept a cancellation token at all. You can't make them stop working, but you can stop **waiting** for them: `task.WaitAsync(token)` (or `WaitAsync(timeSpan)`) gives up when the token is cancelled, and lets your code move on. The original work carries on in the background, and its result is simply ignored.",
+      "analogy": "You can't stop a slow bus that's already on its way, but you can stop waiting at the stop and take a taxi.",
+      "code": [
+        "var cts = new CancellationTokenSource(200);     // cancel after 0.2 s",
+        "try",
+        "{",
+        "    await OldSlowMethodAsync().WaitAsync(cts.Token);   // stop WAITING",
+        "}",
+        "catch (OperationCanceledException)",
+        "{",
+        "    Console.WriteLine(\"Stopped waiting, moving on\");",
+        "}",
+        "",
+        "async Task OldSlowMethodAsync() { await Task.Delay(2000); }   // no token"
+      ],
+      "output": [
+        "Stopped waiting, moving on"
+      ],
+      "why": "It keeps your app responsive even when a library you depend on has no way to cancel its own work."
+    },
+    {
+      "slug": "async-streams",
+      "what": "An **asynchronous stream**, `IAsyncEnumerable<T>`, delivers items one at a time, each of which may need waiting for. Inside an `async` method, `yield return` hands back one item and pauses the method until the next one is wanted. You consume it with `await foreach`, which handles each item as soon as it arrives.",
+      "analogy": "Watching a video while it streams, rather than waiting for the whole film to download first.",
+      "code": [
+        "await foreach (int reading in ReadSensorAsync())",
+        "    Console.WriteLine($\"Temperature: {reading}\");",
+        "",
+        "async IAsyncEnumerable<int> ReadSensorAsync()",
+        "{",
+        "    int[] values = [21, 22, 24];",
+        "    foreach (int v in values)",
+        "    {",
+        "        await Task.Delay(100);         // each reading takes a moment",
+        "        yield return v;                // hand over one item now",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "Temperature: 21",
+        "Temperature: 22",
+        "Temperature: 24"
+      ],
+      "why": "Reading database results page by page, or live updates from a sensor, works best when each item can be used as soon as it arrives."
+    },
+    {
+      "slug": "cancelling-async-streams",
+      "what": "To make an async stream cancellable, give it a `CancellationToken` parameter marked with the `[EnumeratorCancellation]` attribute (a label that gives the compiler extra information), and use the token inside. The caller then writes `await foreach (var x in stream.WithCancellation(token))`. When it's cancelled, the loop ends with an `OperationCanceledException`.",
+      "analogy": "Pressing stop on a streaming video: the stream stops, wherever it had got to.",
+      "code": [
+        "using System.Runtime.CompilerServices;",
+        "",
+        "var cts = new CancellationTokenSource(500);      // stop after 0.5 s",
+        "try",
+        "{",
+        "    await foreach (int n in CountAsync().WithCancellation(cts.Token))",
+        "        Console.WriteLine(n);",
+        "}",
+        "catch (OperationCanceledException) { Console.WriteLine(\"Cancelled\"); }",
+        "",
+        "async IAsyncEnumerable<int> CountAsync(",
+        "    [EnumeratorCancellation] CancellationToken token = default)",
+        "{",
+        "    for (int i = 1; i <= 10; i++)",
+        "    {",
+        "        await Task.Delay(200, token);        // stops when cancelled",
+        "        yield return i;",
+        "    }",
+        "}"
+      ],
+      "output": [
+        "1",
+        "2",
+        "Cancelled"
+      ],
+      "codeNote": "`= default` makes the token an optional parameter (Module 4). Its default value is a token that never cancels.",
+      "why": "Long or endless streams, like live price feeds, must stop cleanly when the user leaves the page."
+    }
+  ],
+  "practice": {
+    "title": "Async dashboard",
+    "task": "A dashboard shows three widgets: weather (takes 300 ms), news (takes 200 ms) and stocks (takes 100 ms, but its server fails the first time). Load all three at the same time, retry the stocks widget when it fails, and give the whole load a 2-second time limit. When everything has loaded, print the widgets in a fixed order.",
+    "steps": [
+      "Write `LoadAsync(name, data, ms, token)` that waits with `Task.Delay(ms, token)` and returns `\"<name>: <data>\"`.",
+      "Write `LoadStocksAsync(token)`, which counts its calls and throws `HttpRequestException(\"server busy\")` on the first call.",
+      "Write `RetryAsync(action, maxTries)` like the one in the Retry pattern topic, printing a message for each failed attempt.",
+      "Create a `CancellationTokenSource(2000)`, start all three tasks, `await Task.WhenAll(...)`, and print the results followed by `Dashboard ready`."
+    ],
+    "expected": [
+      "Stocks: attempt 1 failed (server busy)",
+      "Weather: 31 C, sunny",
+      "News: Metro line opens",
+      "Stocks: market up 0.4%",
+      "Dashboard ready"
+    ],
+    "hint": "`Task.WhenAll` returns the results in the same order as the tasks you passed in, whatever order they actually finish in.",
+    "solution": [
+      "// Async dashboard",
+      "int stockCalls = 0;",
+      "var timeLimit = new CancellationTokenSource(2000);",
+      "var token = timeLimit.Token;",
+      "",
+      "Task<string> weather = LoadAsync(\"Weather\", \"31 C, sunny\", 300, token);",
+      "Task<string> news = LoadAsync(\"News\", \"Metro line opens\", 200, token);",
+      "Task<string> stocks = RetryAsync(() => LoadStocksAsync(token), 3);",
+      "",
+      "string[] widgets = await Task.WhenAll(weather, news, stocks);",
+      "foreach (string widget in widgets) Console.WriteLine(widget);",
+      "Console.WriteLine(\"Dashboard ready\");",
+      "",
+      "async Task<string> LoadAsync(",
+      "    string name, string data, int ms, CancellationToken token)",
+      "{",
+      "    await Task.Delay(ms, token);",
+      "    return $\"{name}: {data}\";",
+      "}",
+      "",
+      "async Task<string> LoadStocksAsync(CancellationToken token)",
+      "{",
+      "    stockCalls++;",
+      "    await Task.Delay(100, token);",
+      "    if (stockCalls == 1) throw new HttpRequestException(\"server busy\");",
+      "    return \"Stocks: market up 0.4%\";",
+      "}",
+      "",
+      "async Task<string> RetryAsync(Func<Task<string>> action, int maxTries)",
+      "{",
+      "    for (int attempt = 1; attempt < maxTries; attempt++)",
+      "    {",
+      "        try { return await action(); }",
+      "        catch (HttpRequestException ex)",
+      "        {",
+      "            Console.WriteLine(",
+      "                $\"Stocks: attempt {attempt} failed ({ex.Message})\");",
+      "            await Task.Delay(100);",
+      "        }",
+      "    }",
+      "    return await action();",
+      "}"
+    ],
+    "output": [
+      "Stocks: attempt 1 failed (server busy)",
+      "Weather: 31 C, sunny",
+      "News: Metro line opens",
+      "Stocks: market up 0.4%",
+      "Dashboard ready"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "Does `await` block the thread while it waits?",
+      "a": "No. `await` pauses only the method: the thread is handed back so it can do other work, like serving other users or keeping the screen responsive. When the awaited task finishes, the method carries on from where it paused.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between a `Task` and a `Thread`?",
+      "a": "A `Thread` is an actual worker path managed by the operating system, and it's expensive to create. A `Task` is a promise of work finishing later: it usually runs on a reused thread-pool thread, or for I/O like downloads, uses no thread at all while waiting. Tasks also give you results, exceptions, cancellation and `await`, so they're the modern choice.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between `Task.WhenAll` and `Task.WhenAny`?",
+      "a": "`Task.WhenAll` finishes when **all** the tasks have finished, and gives you all their results. `Task.WhenAny` finishes as soon as **one** task finishes, and gives you that task. It's useful for timeouts and \"take the fastest answer\".",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does `await` do?",
+      "options": [
+        "It pauses this method until the task finishes, without blocking the thread, which can do other work meanwhile",
+        "It blocks the whole program until the task finishes",
+        "It starts a new thread for every line after it",
+        "It cancels the task"
+      ],
+      "answer": 0,
+      "why": "Like ordering at a café and sitting down instead of standing at the counter: you continue when your coffee is ready, and the staff can serve others meanwhile.",
+      "topic": "async-and-await"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "int total = await AddAsync(2, 3);",
+        "Console.WriteLine(total);",
+        "",
+        "async Task<int> AddAsync(int a, int b)",
+        "{",
+        "    await Task.Delay(100);",
+        "    return a + b;",
+        "}"
+      ],
+      "options": [
+        "5",
+        "Task<int>",
+        "0",
+        "23"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`AddAsync` returns a `Task<int>`, a promise of an `int`. `await` waits for it and unwraps the value inside: 5.",
+      "topic": "returning-a-value-from-a-task"
+    },
+    {
+      "q": "The slow task finishes last. What does this print?",
+      "code": [
+        "Task<string>[] tasks = [Wait(300, \"slow\"), Wait(100, \"fast\")];",
+        "string[] results = await Task.WhenAll(tasks);",
+        "Console.WriteLine(string.Join(\" \", results));",
+        "",
+        "async Task<string> Wait(int ms, string name)",
+        "{",
+        "    await Task.Delay(ms);",
+        "    return name;",
+        "}"
+      ],
+      "options": [
+        "slow fast",
+        "fast slow",
+        "fast",
+        "slow"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`Task.WhenAll` waits for every task. Its results come back in the same order as the tasks you gave it, not the order they finished in.",
+      "topic": "running-multiple-tasks"
+    },
+    {
+      "q": "How do you properly cancel a running task?",
+      "options": [
+        "Pass a `CancellationToken` into it, and call `Cancel()` on its `CancellationTokenSource` when you want it to stop",
+        "Call `Thread.Abort()` on it",
+        "Set the task variable to `null`",
+        "Close the console window"
+      ],
+      "answer": 0,
+      "why": "Cancellation is polite: the task checks the token (or passes it to methods like `Task.Delay`) and stops cleanly when asked.",
+      "topic": "cancellation-token"
+    },
+    {
+      "q": "What does the retry pattern do?",
+      "options": [
+        "It tries an operation again a few times, usually with a short wait in between, before giving up",
+        "It runs the same task on several threads at once",
+        "It repeats a loop forever",
+        "It undoes the last change"
+      ],
+      "answer": 0,
+      "why": "Networks have hiccups. Trying again after a moment often works, but you set a limit so the program doesn't try forever.",
+      "topic": "retry-pattern"
+    },
+    {
+      "q": "What is an async stream (`IAsyncEnumerable<T>`) for?",
+      "options": [
+        "Getting items one by one as each becomes ready, with `await foreach`, instead of waiting for the whole list",
+        "Sorting a list in the background",
+        "Running several loops at the same time",
+        "Making file reading faster"
+      ],
+      "answer": 0,
+      "why": "Like a news feed that shows each story as it arrives, rather than waiting for all of today's stories before showing any.",
+      "topic": "async-streams"
+    },
+    {
+      "q": "When does `ValueTask` help?",
+      "options": [
+        "When a method often has its answer ready straight away, like from a cache, so it can skip creating a `Task` object",
+        "When a method must run on a new thread",
+        "When a task needs to be cancelled",
+        "When a method returns several values"
+      ],
+      "answer": 0,
+      "why": "Creating a `Task` costs a little memory each time. `ValueTask` avoids that when the result is already known, which matters in code that runs very often.",
+      "topic": "valuetask"
+    }
+  ]
+}

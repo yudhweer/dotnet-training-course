@@ -1,0 +1,307 @@
+{
+  "goals": [
+    "By the end you can explain why normal collections break when several threads use them.",
+    "By the end you can use ConcurrentDictionary, ConcurrentQueue, ConcurrentStack and ConcurrentBag safely from many threads.",
+    "By the end you can build a producer–consumer pipeline with BlockingCollection."
+  ],
+  "topics": [
+    {
+      "slug": "concurrent-collections-overview",
+      "what": "`List<T>`, `Dictionary` and the other collections from Module 13 are **not thread-safe**: if two threads change one at the same moment, items can go missing or the program can crash. The **concurrent collections** in `System.Collections.Concurrent` do their own locking inside, so many threads can use them at once without you writing a single `lock`.",
+      "analogy": "A shared online document that handles everyone typing at once, compared with passing one paper copy around and fighting over it.",
+      "code": [
+        "using System.Collections.Concurrent;",
+        "",
+        "var bag = new ConcurrentBag<int>();         // safe for many threads",
+        "// var bag = new List<int>();               // NOT safe: items can vanish",
+        "var t1 = new Thread(() => { for (int i = 0; i < 1000; i++) bag.Add(i); });",
+        "var t2 = new Thread(() => { for (int i = 0; i < 1000; i++) bag.Add(i); });",
+        "t1.Start(); t2.Start(); t1.Join(); t2.Join();",
+        "Console.WriteLine(bag.Count);               // always 2000"
+      ],
+      "output": [
+        "2000"
+      ],
+      "codeNote": "Swap the comment to use `List<int>` instead, and run it a few times: you'll often get less than 2000, or even an error.",
+      "why": "Any shared data in a multithreaded or web app (caches, queues of work, counters) should live in a concurrent collection."
+    },
+    {
+      "slug": "concurrentdictionary",
+      "what": "`ConcurrentDictionary<TKey, TValue>` is a thread-safe dictionary. Besides the indexer, it has methods that do a check and a change as **one safe step**: `TryAdd`, `TryRemove`, `GetOrAdd` (get the value, or add it if missing) and `AddOrUpdate` (add a new value, or update the old one with a lambda you give).",
+      "analogy": "A hotel reception that checks whether a room is free and books it in one action, so two guests never get the same room.",
+      "code": [
+        "using System.Collections.Concurrent;",
+        "",
+        "var visits = new ConcurrentDictionary<string, int>();",
+        "var threads = new List<Thread>();",
+        "for (int i = 0; i < 4; i++)",
+        "    threads.Add(new Thread(() =>",
+        "    {",
+        "        for (int j = 0; j < 500; j++)",
+        "            visits.AddOrUpdate(\"home\", 1, (page, old) => old + 1);",
+        "    }));",
+        "foreach (var t in threads) t.Start();",
+        "foreach (var t in threads) t.Join();",
+        "Console.WriteLine(visits[\"home\"]);       // always 2000"
+      ],
+      "output": [
+        "2000"
+      ],
+      "codeNote": "`AddOrUpdate(key, 1, (page, old) => old + 1)`: if the key is new, store 1; otherwise, run the lambda on the old value.",
+      "why": "Caches and counters shared by every request in a web app are usually a `ConcurrentDictionary`."
+    },
+    {
+      "slug": "concurrentqueue",
+      "what": "`ConcurrentQueue<T>` is a thread-safe first in, first out queue. Add with `Enqueue`. To take an item, use `TryDequeue(out item)`: it returns `false` if the queue is empty, so you never take something another thread already took, and never crash on an empty queue.",
+      "analogy": "One ticket dispenser at a deli counter shared by two servers: each ticket number is served exactly once.",
+      "code": [
+        "using System.Collections.Concurrent;",
+        "",
+        "var orders = new ConcurrentQueue<int>();",
+        "for (int i = 1; i <= 100; i++) orders.Enqueue(i);",
+        "int packedByA = 0, packedByB = 0;",
+        "var a = new Thread(() => packedByA = Pack());     // two packers share",
+        "var b = new Thread(() => packedByB = Pack());     // one queue of orders",
+        "a.Start(); b.Start(); a.Join(); b.Join();",
+        "Console.WriteLine($\"Packed {packedByA + packedByB}, left {orders.Count}\");",
+        "",
+        "int Pack()",
+        "{",
+        "    int count = 0;",
+        "    int order;",
+        "    while (orders.TryDequeue(out order)) count++;  // each order taken once",
+        "    return count;",
+        "}"
+      ],
+      "output": [
+        "Packed 100, left 0"
+      ],
+      "why": "Work queues, where several workers take jobs from one list, are the most common pattern in background processing."
+    },
+    {
+      "slug": "concurrentstack",
+      "what": "`ConcurrentStack<T>` is a thread-safe last in, first out stack. `Push` adds one item, `PushRange` adds several at once, and `TryPop` and `TryPeek` take or look at the top item, returning `false` if the stack is empty.",
+      "analogy": "A shared pile of returned library books: whoever's free takes the top one, and no book is handed out twice.",
+      "code": [
+        "using System.Collections.Concurrent;",
+        "",
+        "var history = new ConcurrentStack<string>();",
+        "history.Push(\"Page 1\");",
+        "history.PushRange([\"Page 2\", \"Page 3\"]);       // several at once",
+        "string? page;",
+        "if (history.TryPop(out page)) Console.WriteLine($\"Back to: {page}\");",
+        "if (history.TryPeek(out page)) Console.WriteLine($\"Next back: {page}\");",
+        "Console.WriteLine(history.Count);"
+      ],
+      "output": [
+        "Back to: Page 3",
+        "Next back: Page 2",
+        "2"
+      ],
+      "why": "When the most recent item matters most, like recently used items shared across threads, a concurrent stack fits."
+    },
+    {
+      "slug": "concurrentbag",
+      "what": "`ConcurrentBag<T>` is a thread-safe collection with **no order** at all: you `Add` items and `TryTake` them out, in whatever order is fastest. It's quickest when the same threads both add and take items, and perfect for collecting results when order doesn't matter.",
+      "analogy": "A jar for raffle tickets: everyone drops theirs in, and nobody cares which order they come out.",
+      "code": [
+        "using System.Collections.Concurrent;",
+        "",
+        "var results = new ConcurrentBag<int>();",
+        "var workers = new List<Thread>();",
+        "for (int i = 1; i <= 5; i++)",
+        "{",
+        "    int n = i;",
+        "    workers.Add(new Thread(() => results.Add(n * n)));  // one result each",
+        "}",
+        "foreach (var t in workers) t.Start();",
+        "foreach (var t in workers) t.Join();",
+        "Console.WriteLine($\"{results.Count} results, total {results.Sum()}\");"
+      ],
+      "output": [
+        "5 results, total 55"
+      ],
+      "why": "Gathering answers from many workers (prices from several suppliers, results from several checks) is a natural fit for a bag."
+    },
+    {
+      "slug": "blockingcollection",
+      "what": "`BlockingCollection<T>` wraps a concurrent collection and adds **waiting**. `Take` waits until an item arrives, and a size limit makes `Add` wait while the collection is full. The producer calls `CompleteAdding()` when it's finished, and the consumer's `GetConsumingEnumerable()` loop then ends by itself. This is the classic **producer–consumer** pattern.",
+      "analogy": "A restaurant pass: the chef puts dishes up (waiting if the pass is full), waiters take them (waiting if it's empty), until the kitchen closes.",
+      "code": [
+        "using System.Collections.Concurrent;",
+        "",
+        "var pass = new BlockingCollection<string>(2);     // at most 2 dishes wait",
+        "string[] menu = [\"Dosa\", \"Idli\", \"Vada\"];",
+        "var chef = new Thread(() =>",
+        "{",
+        "    foreach (string dish in menu) pass.Add(dish);   // waits if it's full",
+        "    pass.CompleteAdding();                          // no more dishes",
+        "});",
+        "chef.Start();",
+        "foreach (string dish in pass.GetConsumingEnumerable())  // waits for each",
+        "    Console.WriteLine($\"Served {dish}\");",
+        "Console.WriteLine(\"Kitchen closed\");"
+      ],
+      "output": [
+        "Served Dosa",
+        "Served Idli",
+        "Served Vada",
+        "Kitchen closed"
+      ],
+      "why": "Pipelines (one thread reads files, another processes them, another saves them) are built from producer–consumer steps like this."
+    }
+  ],
+  "practice": {
+    "title": "Multi-threaded word counter",
+    "task": "Count how often each word appears in a small text, using three worker threads. The lines wait in a shared queue; each worker takes lines until none are left, and adds its words to a shared word count. Finally, print every word with its count in A to Z order, and how many lines were processed.",
+    "steps": [
+      "Put the four lines into a `ConcurrentQueue<string>`.",
+      "Create a `ConcurrentDictionary<string, int>` for the counts, and an `int processed` protected by a `Lock`.",
+      "Start three threads. Each one loops with `TryDequeue`, splits the line into words, and calls `AddOrUpdate` for every word.",
+      "Join all the threads, then print the counts sorted with `OrderBy(p => p.Key)`, and the number of lines processed."
+    ],
+    "expected": [
+      "a: 2",
+      "and: 1",
+      "cat: 2",
+      "dog: 2",
+      "end: 1",
+      "sat: 2",
+      "the: 3",
+      "Lines processed: 4"
+    ],
+    "hint": "Each `AddOrUpdate` call is one safe step, so the threads can never lose a count, even when two of them find the word \"the\" at the same moment.",
+    "solution": [
+      "// Multi-threaded word counter",
+      "using System.Collections.Concurrent;",
+      "",
+      "var lines = new ConcurrentQueue<string>();",
+      "lines.Enqueue(\"the cat sat\");",
+      "lines.Enqueue(\"the dog sat\");",
+      "lines.Enqueue(\"a cat and a dog\");",
+      "lines.Enqueue(\"the end\");",
+      "",
+      "var counts = new ConcurrentDictionary<string, int>();",
+      "int processed = 0;",
+      "var key = new Lock();",
+      "",
+      "var workers = new List<Thread>();",
+      "for (int i = 0; i < 3; i++) workers.Add(new Thread(CountWords));",
+      "foreach (var w in workers) w.Start();",
+      "foreach (var w in workers) w.Join();",
+      "",
+      "foreach (var pair in counts.OrderBy(p => p.Key))",
+      "    Console.WriteLine($\"{pair.Key}: {pair.Value}\");",
+      "Console.WriteLine($\"Lines processed: {processed}\");",
+      "",
+      "void CountWords()",
+      "{",
+      "    string? line;",
+      "    while (lines.TryDequeue(out line))",
+      "    {",
+      "        foreach (string word in line.Split(' '))",
+      "            counts.AddOrUpdate(word, 1, (w, old) => old + 1);",
+      "        lock (key) { processed++; }",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "a: 2",
+      "and: 1",
+      "cat: 2",
+      "dog: 2",
+      "end: 1",
+      "sat: 2",
+      "the: 3",
+      "Lines processed: 4"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "Why can't you safely use `List<T>` or `Dictionary` from several threads at once?",
+      "a": "They aren't thread-safe: their methods assume only one caller at a time. When two threads change them together, one change can overwrite the other, items can be lost, or the collection's inside can get corrupted and throw errors. Use a `lock` around every use, or a concurrent collection instead.",
+      "interview": true
+    },
+    {
+      "q": "How do ConcurrentQueue, ConcurrentStack and ConcurrentBag differ?",
+      "a": "All three are thread-safe. `ConcurrentQueue` is first in, first out; `ConcurrentStack` is last in, first out; `ConcurrentBag` has no order, and is fastest when the same threads add and take items."
+    },
+    {
+      "q": "What problem does `BlockingCollection` solve?",
+      "a": "The producer–consumer problem. Consumers wait automatically until items arrive, a size limit makes producers wait when it's full, and `CompleteAdding` tells consumers when no more items are coming. You don't have to write any waiting or signalling code yourself.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Why use `ConcurrentDictionary` instead of `Dictionary` when several threads update it?",
+      "options": [
+        "It's safe for many threads at once; a normal `Dictionary` can get corrupted unless you lock it yourself",
+        "It's faster when only one thread uses it",
+        "It keeps its keys sorted",
+        "It allows duplicate keys"
+      ],
+      "answer": 0,
+      "why": "The concurrent collections do the locking for you, inside, and they only lock as little as they need to.",
+      "topic": "concurrentdictionary"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using System.Collections.Concurrent;",
+        "",
+        "var counts = new ConcurrentDictionary<string, int>();",
+        "counts.AddOrUpdate(\"apple\", 1, (key, old) => old + 1);",
+        "counts.AddOrUpdate(\"apple\", 1, (key, old) => old + 1);",
+        "counts.AddOrUpdate(\"pear\", 1, (key, old) => old + 1);",
+        "Console.WriteLine($\"{counts[\"apple\"]} {counts[\"pear\"]}\");"
+      ],
+      "options": [
+        "2 1",
+        "1 1",
+        "3 0",
+        "2 2"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`AddOrUpdate` adds the key with 1 the first time. If the key is already there, it runs the lambda to update the old value instead. So apple is counted twice and pear once.",
+      "topic": "concurrentdictionary"
+    },
+    {
+      "q": "Which concurrent collection gives items back in first in, first out order?",
+      "options": [
+        "`ConcurrentQueue<T>`",
+        "`ConcurrentStack<T>`",
+        "`ConcurrentBag<T>`",
+        "`ConcurrentDictionary<TKey, TValue>`"
+      ],
+      "answer": 0,
+      "why": "A queue works like a line at a shop. A stack gives back the newest item first, and a bag makes no promise about order.",
+      "topic": "concurrentqueue"
+    },
+    {
+      "q": "When is `ConcurrentBag<T>` a good choice?",
+      "options": [
+        "When the order doesn't matter, like collecting results from many threads",
+        "When items must come out first in, first out",
+        "When you look items up by a key",
+        "When only one thread ever uses it"
+      ],
+      "answer": 0,
+      "why": "A bag is the simplest thread-safe \"put it somewhere\" collection: fast to add to from many threads, with no order.",
+      "topic": "concurrentbag"
+    },
+    {
+      "q": "What does `BlockingCollection<T>` add for producer-consumer work?",
+      "options": [
+        "Consumers wait when it's empty, producers wait when it's full, and `CompleteAdding()` tells consumers nothing more is coming",
+        "It keeps the items sorted",
+        "It saves the items to a file",
+        "It stops all threads at once"
+      ],
+      "answer": 0,
+      "why": "Like a conveyor belt between a kitchen and the waiters: nobody spins around checking, they simply wait until there's something to do.",
+      "topic": "blockingcollection"
+    }
+  ]
+}

@@ -1,0 +1,300 @@
+{
+  "goals": [
+    "By the end you can explain why web apps work with disconnected entities, and save them with Add, Update, Attach and Remove",
+    "By the end you can update only the columns that really changed",
+    "By the end you can process big tables in batches, and save a whole object graph that came back from a form"
+  ],
+  "topics": [
+    {
+      "slug": "disconnected-entities",
+      "what": "So far one DbContext loaded and saved each object, so it tracked every change. In a web app, one request loads the data and a **later** request (after the user edits a form) saves it, with a brand-new context that has never seen the object. That object is **disconnected**. You tell the new context what to do: `Add` (new), `Update` (changed), `Attach` (unchanged) or `Remove` (delete).",
+      "analogy": "You fill in a paper form at home and post it back. The office clerk who opens it never saw you write it, so the form must say \"new application\" or \"change of address\".",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "Product pen;",
+        "using (var first = ShopContext.Fresh())         // request 1: load",
+        "    pen = first.Products.AsNoTracking().Single(p => p.ProductId == 2);",
+        "",
+        "pen.Price = 30m;                                // the user edits a form",
+        "",
+        "using var second = new ShopContext { ShowSql = true };  // request 2",
+        "Console.WriteLine(second.Entry(pen).State);     // a stranger here",
+        "second.Update(pen);                             // \"this one changed\"",
+        "Console.WriteLine(second.Entry(pen).State);",
+        "second.SaveChanges();"
+      ],
+      "output": [
+        "Detached",
+        "Modified",
+        "UPDATE \"Products\" SET \"CategoryId\" = @p0, \"Name\" = @p1, \"Price\" = @p2, \"Stock\" = @p3",
+        "WHERE \"ProductId\" = @p4",
+        "RETURNING 1;"
+      ],
+      "codeNote": "`Update` doesn't know which property changed, so it marks **every** column as modified and the `UPDATE` sets them all. The next topic shows how to update only the price.",
+      "why": "Every ASP.NET Core app that edits data works this way: the context that saves is never the one that loaded."
+    },
+    {
+      "slug": "attach-and-modify",
+      "what": "`Attach` starts tracking an object as **Unchanged**. You then mark only the properties that changed with `Entry(x).Property(...).IsModified = true`, so the `UPDATE` sets just those columns. You don't even need to load the row: an object with only its key and the new value is enough.",
+      "analogy": "Sending the office a note that says \"customer 3: new city is Bengaluru\", instead of filling in the whole application form again.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "using var db = ShopContext.Fresh(showSql: true);",
+        "",
+        "// only the key and the new value, nothing loaded",
+        "var meera = new Customer { CustomerId = 3, City = \"Bengaluru\" };",
+        "db.Attach(meera);                                // Unchanged",
+        "db.Entry(meera).Property(c => c.City).IsModified = true;",
+        "db.SaveChanges();                                // only City",
+        "",
+        "db.ShowSql = false;",
+        "var check = db.Customers.AsNoTracking().Single(c => c.CustomerId == 3);",
+        "Console.WriteLine($\"{check.Name} lives in {check.City}\");"
+      ],
+      "output": [
+        "UPDATE \"Customers\" SET \"City\" = @p0",
+        "WHERE \"CustomerId\" = @p1",
+        "RETURNING 1;",
+        "",
+        "Meera Shah lives in Bengaluru"
+      ],
+      "codeNote": "The other columns keep their values in the database, even though `meera.Name` is empty in this object, because only `City` was marked as modified. This is also how to save just the fields a form showed.",
+      "why": "Updating only changed columns avoids overwriting someone else's edits to other fields, and saves a database read."
+    },
+    {
+      "slug": "batch-processing",
+      "what": "**Batch processing** works through a big table a slice at a time: load 1,000 rows, update them, `SaveChanges()`, then clear the change tracker with `ChangeTracker.Clear()` before the next slice. Tracking millions of objects at once would fill the memory and make every save slower. On SQL Server, `MaxBatchSize` also controls how many rows go into each command.",
+      "analogy": "Washing a mountain of dishes one rack at a time: fill the rack, run the dishwasher, empty it, then the next rack.",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "const int size = 4;                             // rows per batch",
+        "",
+        "for (int start = 0; ; start += size)",
+        "{",
+        "    var batch = db.Products.OrderBy(p => p.ProductId)",
+        "                           .Skip(start).Take(size).ToList();",
+        "    if (batch.Count == 0) break;                // nothing left",
+        "    foreach (var p in batch) p.Stock += 10;    // the work",
+        "    db.SaveChanges();",
+        "    Console.WriteLine($\"Batch from {start + 1}: {batch.Count} rows, \" +",
+        "        $\"tracking {db.ChangeTracker.Entries().Count()}\");",
+        "    db.ChangeTracker.Clear();                   // forget them",
+        "}"
+      ],
+      "output": [
+        "Batch from 1: 4 rows, tracking 4",
+        "Batch from 5: 4 rows, tracking 4",
+        "Batch from 9: 2 rows, tracking 2"
+      ],
+      "codeNote": "Always sort (`OrderBy`) before `Skip`/`Take` so the slices don't overlap. Because of `Clear()`, the context never tracks more than one batch. On SQL Server you set the command size with `UseSqlServer(..., o => o.MaxBatchSize(100))`.",
+      "why": "Nightly jobs, data fixes and imports touch thousands of rows, and batching keeps them fast and stable."
+    },
+    {
+      "slug": "disconnected-graph",
+      "what": "A **graph** is an object with its related objects, like an order with its items. When a whole graph comes back from a form, `Update(order)` walks through it: objects that have a key value are marked **Modified**, and objects whose key is still 0 are marked **Added**. Items the user deleted are simply missing, so you must remove those yourself.",
+      "analogy": "A returned shopping list: the shop compares it with its copy. Lines with a number are edits, lines without a number are new, and crossed-out lines must be pointed out separately.",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "Order order;",
+        "using (var load = ShopContext.Fresh())",
+        "    order = load.Orders.Include(o => o.Items).AsNoTracking()",
+        "                .Single(o => o.OrderId == 1);",
+        "",
+        "order.Items[0].Quantity = 4;                          // changed",
+        "order.Items.Add(new OrderItem { ProductId = 3, Quantity = 1,",
+        "                                UnitPrice = 90m });   // new: key 0",
+        "",
+        "using var save = new ShopContext();",
+        "save.Update(order);                                   // walk the graph",
+        "foreach (var e in save.ChangeTracker.Entries())",
+        "    Console.WriteLine($\"{e.Entity.GetType().Name}: {e.State}\");",
+        "save.SaveChanges();",
+        "int count = save.OrderItems.Count(i => i.OrderId == 1);",
+        "Console.WriteLine($\"Items in order 1: {count}\");"
+      ],
+      "output": [
+        "OrderItem: Added",
+        "Order: Modified",
+        "OrderItem: Modified",
+        "OrderItem: Modified",
+        "Items in order 1: 3"
+      ],
+      "codeNote": "EF Core lists the new item first. `Update` marks the unchanged second item as Modified too, so its columns are written again with the same values. For full control over each object, EF Core has `ChangeTracker.TrackGraph`, which lets you choose the state of every object in the graph.",
+      "why": "Order forms, invoices and shopping baskets send a parent and its lines back together, and the app must save all of them correctly."
+    }
+  ],
+  "practice": {
+    "title": "Save a customer form",
+    "task": "Simulate a web app saving a customer form. One context loads a customer, the \"form\" changes the email, and a second context saves only the email. Then a \"new customer\" form is saved, and you print the customers who live in Jaipur.",
+    "steps": [
+      "Load customer 6 (Kabir Das) with `ShopContext.Fresh()` and `AsNoTracking()`, inside a `using` block so the context is closed afterwards.",
+      "Change the email to \"kabir.das@example.com\" and the city to \"Jaipur\", as if the form changed both.",
+      "With a new context (`ShowSql = true`), `Attach` the customer and mark only `Email` and `City` as modified. Save.",
+      "Add a new customer \"Tara Bose\" from Jaipur, joined today, with `Add` and save.",
+      "Print every customer in Jaipur, sorted by name, with their email."
+    ],
+    "starter": [
+      "// Save a customer form",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "// 1. Load customer 6 without tracking",
+      "// 2. The form changes the email and city",
+      "// 3. A new context saves only those two columns",
+      "// 4. A new customer from another form",
+      "// 5. Everyone in Jaipur"
+    ],
+    "expected": [
+      "UPDATE \"Customers\" SET \"City\" = @p0, \"Email\" = @p1",
+      "WHERE \"CustomerId\" = @p2",
+      "RETURNING 1;",
+      "",
+      "Kabir Das: kabir.das@example.com",
+      "Sameer Khan: sameer@example.com",
+      "Tara Bose: (no email)"
+    ],
+    "hint": "Mark each column with `db.Entry(kabir).Property(c => c.Email).IsModified = true;`. For the new customer, set `JoinedOn = DateOnly.FromDateTime(DateTime.Today)`. Turn `ShowSql` off before the final query so only the `UPDATE` is printed.",
+    "solution": [
+      "// Save a customer form",
+      "using Microsoft.EntityFrameworkCore;",
+      "",
+      "Customer kabir;",
+      "using (var load = ShopContext.Fresh())",
+      "    kabir = load.Customers.AsNoTracking().Single(c => c.CustomerId == 6);",
+      "",
+      "kabir.Email = \"kabir.das@example.com\";",
+      "kabir.City = \"Jaipur\";",
+      "",
+      "using var db = new ShopContext { ShowSql = true };",
+      "db.Attach(kabir);",
+      "db.Entry(kabir).Property(c => c.Email).IsModified = true;",
+      "db.Entry(kabir).Property(c => c.City).IsModified = true;",
+      "db.SaveChanges();",
+      "",
+      "db.ShowSql = false;",
+      "db.Add(new Customer { Name = \"Tara Bose\", City = \"Jaipur\",",
+      "                      JoinedOn = DateOnly.FromDateTime(DateTime.Today) });",
+      "db.SaveChanges();",
+      "",
+      "var jaipur = db.Customers.Where(c => c.City == \"Jaipur\")",
+      "                         .OrderBy(c => c.Name);",
+      "foreach (var c in jaipur)",
+      "    Console.WriteLine($\"{c.Name}: {c.Email ?? \"(no email)\"}\");"
+    ],
+    "output": [
+      "UPDATE \"Customers\" SET \"City\" = @p0, \"Email\" = @p1",
+      "WHERE \"CustomerId\" = @p2",
+      "RETURNING 1;",
+      "",
+      "Kabir Das: kabir.das@example.com",
+      "Sameer Khan: sameer@example.com",
+      "Tara Bose: (no email)"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is a disconnected entity, and where do you meet one?",
+      "a": "An object that is not tracked by the DbContext that will save it, usually because a different context loaded it. Web apps and APIs are the main example: one request loads and shows the data, and a later request, with a new context, saves the edited version.",
+      "interview": true
+    },
+    {
+      "q": "What is the difference between `Update` and `Attach` for a disconnected object?",
+      "a": "`Update` marks the object (and its graph) as Modified, so every column is written. `Attach` marks it as Unchanged, so nothing is written until you mark particular properties as modified. Both treat an object with no key value (0) as Added.",
+      "interview": true
+    },
+    {
+      "q": "Why call `ChangeTracker.Clear()` between batches?",
+      "a": "The context keeps tracking every object it loaded. Over thousands of rows that uses more and more memory and slows down every `SaveChanges()`, which has to check all tracked objects. Clearing after each batch keeps the context small."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "In a web app, why is an object usually \"disconnected\" when it comes back to be saved?",
+      "options": [
+        "The context that loaded it was thrown away at the end of the first request",
+        "The database connection broke",
+        "The object was deleted",
+        "AsNoTracking can't be turned off"
+      ],
+      "answer": 0,
+      "why": "Each request gets its own short-lived DbContext, so the one that saves has never tracked the object.",
+      "topic": "disconnected-entities"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "var p = new Product { ProductId = 1, Name = \"Notebook\" };",
+        "db.Attach(p);",
+        "Console.WriteLine(db.Entry(p).State);"
+      ],
+      "options": [
+        "Unchanged",
+        "Modified",
+        "Added",
+        "Detached"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "`Attach` tells the context \"this row already exists, and nothing has changed yet\".",
+      "topic": "attach-and-modify"
+    },
+    {
+      "q": "What does this print?",
+      "code": [
+        "using var db = ShopContext.Fresh();",
+        "var p = new Product { Name = \"Eraser\", Price = 5m };",
+        "db.Update(p);",
+        "Console.WriteLine(db.Entry(p).State);"
+      ],
+      "options": [
+        "Added",
+        "Modified",
+        "Unchanged",
+        "Deleted"
+      ],
+      "answer": 0,
+      "runs": true,
+      "why": "The key is still 0, so `Update` knows the product is new and marks it as Added.",
+      "topic": "disconnected-graph"
+    },
+    {
+      "q": "You attach a customer and set only `Property(c => c.City).IsModified = true`. Which columns does the UPDATE change?",
+      "options": [
+        "Only City",
+        "Every column",
+        "City and Name",
+        "None until you call Update"
+      ],
+      "answer": 0,
+      "why": "Only properties marked as modified go into the `UPDATE`, so the other columns are left as they are.",
+      "topic": "attach-and-modify"
+    },
+    {
+      "q": "Why must you sort before `Skip` and `Take` when processing in batches?",
+      "options": [
+        "Without a fixed order, the database may return rows in a different order each time, so batches could overlap or miss rows",
+        "Skip and Take don't compile without OrderBy",
+        "Sorting makes the batches smaller",
+        "It isn't needed"
+      ],
+      "answer": 0,
+      "why": "A table has no guaranteed order. `OrderBy` on the key makes every slice predictable.",
+      "topic": "batch-processing"
+    },
+    {
+      "q": "An order comes back from a form with one item removed by the user. What does `Update(order)` do about that item?",
+      "options": [
+        "Nothing: it isn't in the graph, so you must delete it yourself",
+        "It deletes it automatically",
+        "It marks the order as Deleted",
+        "It throws an error"
+      ],
+      "answer": 0,
+      "why": "`Update` only sees the objects that are in the graph. A missing item looks the same as one that was never loaded.",
+      "topic": "disconnected-graph"
+    }
+  ]
+}

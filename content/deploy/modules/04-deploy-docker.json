@@ -1,0 +1,378 @@
+{
+  "goals": [
+    "By the end you can explain images and containers, and why teams ship apps in containers",
+    "By the end you can write a Dockerfile for an API, build an image and run it with settings",
+    "By the end you can run an API and SQL Server together with Docker Compose, and push an image to a registry"
+  ],
+  "topics": [
+    {
+      "slug": "what-is-docker",
+      "what": "An **image** is a sealed box holding your published app *and* everything around it: a small Linux system and the .NET runtime. A **container** is that box running. Docker builds images and runs containers. Because the box carries its own runtime, it runs the same on your laptop, a test server and the cloud.",
+      "analogy": "A shipping container: the ship, train and lorry don't care what is inside, they just move standard boxes.",
+      "lang": "text",
+      "filename": "Image and containers",
+      "fragment": true,
+      "code": [
+        "Image \"shopapi\"                    Containers (running copies)",
+        "┌─────────────────────────┐        ┌──────────┐  ┌──────────┐",
+        "│ your published app      │  run   │ shopapi  │  │ shopapi  │",
+        "│ ASP.NET Core runtime    │ ─────▶ │ port 8080│  │ port 8081│",
+        "│ a small Linux system    │        └──────────┘  └──────────┘",
+        "└─────────────────────────┘"
+      ],
+      "codeNote": "One image can start many containers, like one cake recipe can make many cakes. Containers are thrown away and replaced, never patched by hand.",
+      "why": "\"It works on my machine\" stops being a problem: the machine travels with the app."
+    },
+    {
+      "slug": "docker-first-steps",
+      "what": "Install **Docker Desktop** from docker.com (free for learning and small companies). On Windows it runs Linux containers using WSL 2, which the installer sets up. Then try `docker run hello-world`: Docker downloads a tiny image from **Docker Hub** (a public library of images) and runs it.",
+      "analogy": "Installing a games console, then playing the demo disc that came with it to check everything works.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "docker --version         # is Docker installed?",
+        "docker run hello-world   # download a test image and run it"
+      ],
+      "output": [
+        "Docker version 29.8.0, build 88096ef",
+        "Unable to find image 'hello-world:latest' locally",
+        "latest: Pulling from library/hello-world",
+        "4f55086f7dd0: Pull complete",
+        "Digest: sha256:8c1bdbe92e92a6c632bd8ece95b3547a40c7607df1e44fd91f649a030a4abdd1",
+        "Status: Downloaded newer image for hello-world:latest",
+        "",
+        "Hello from Docker!",
+        "This message shows that your installation appears to be working correctly.",
+        "",
+        "To generate this message, Docker took the following steps:",
+        " 1. The Docker client contacted the Docker daemon.",
+        " 2. The Docker daemon pulled the \"hello-world\" image from the Docker Hub.",
+        "    (amd64)",
+        " 3. The Docker daemon created a new container from that image which runs the",
+        "    executable that produces the output you are currently reading.",
+        " 4. The Docker daemon streamed that output to the Docker client, which sent it",
+        "    to your terminal.",
+        "",
+        "(a few more lines with links follow)"
+      ],
+      "codeNote": "Docker Desktop must be running (look for the whale icon) before `docker` commands work. The second time you run hello-world, the download lines are gone: the image is already on your computer.",
+      "why": "Every container topic from here on needs these two things working."
+    },
+    {
+      "slug": "dockerfile",
+      "what": "A **Dockerfile** is the recipe for an image. This one has two **stages**. The first uses the big .NET **SDK** image to restore and publish. The second starts from the small **ASP.NET Core runtime** image and copies in only the published files. `USER $APP_UID` runs the app as a normal user, not the all-powerful root.",
+      "analogy": "Cook in a full kitchen, then pack only the finished meal into the lunch box. The pots and pans stay behind.",
+      "lang": "dockerfile",
+      "filename": "Dockerfile",
+      "fragment": true,
+      "code": [
+        "# Stage 1: build and publish with the full .NET SDK",
+        "FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build",
+        "WORKDIR /src",
+        "# Restore first: this step is reused until the .csproj changes",
+        "COPY ShopApi.csproj .",
+        "RUN dotnet restore",
+        "COPY . .",
+        "RUN dotnet publish -o /app",
+        "",
+        "# Stage 2: just the runtime and the published app",
+        "FROM mcr.microsoft.com/dotnet/aspnet:10.0",
+        "WORKDIR /app",
+        "COPY --from=build /app .",
+        "# Run as a normal user, not the all-powerful root",
+        "USER $APP_UID",
+        "ENTRYPOINT [\"dotnet\", \"ShopApi.dll\"]"
+      ],
+      "codeNote": "In a Dockerfile, a comment must be on its own line. Put a `.dockerignore` file next to it with `bin/` and `obj/` on separate lines, so your local build folders aren't copied in. Copying the `.csproj` and restoring *before* copying the rest means a code change doesn't download the libraries again.",
+      "why": "This short file is how almost every .NET API gets into a container."
+    },
+    {
+      "slug": "docker-build-run",
+      "what": "`docker build -t shopapi .` follows the Dockerfile in this folder (the `.`) and names the image `shopapi`. `docker run` starts a container: `-d` runs it in the background, `-p 8080:8080` connects port 8080 on your computer to port 8080 in the container, and `--name` gives it a name. `docker ps` lists running containers.",
+      "analogy": "Building the flat-pack wardrobe from its instructions, then putting it in a room and opening the door.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "docker build -q -t shopapi .      # build quietly; prints the image id",
+        "docker run -d -p 8080:8080 --name shop shopapi",
+        "docker ps                         # which containers are running?"
+      ],
+      "output": [
+        "sha256:bf38c30bfbbcbda571e57142e3c75f6c64aac4b96bf8434bf06198f90d633c3e",
+        "c49693b23a28cfdf2a1b4d1322b12fbdd325a6e887fa33f42615a5452803bbd2",
+        "CONTAINER ID   IMAGE     COMMAND                CREATED         STATUS         PORTS                                         NAMES",
+        "c49693b23a28   shopapi   \"dotnet ShopApi.dll\"   4 seconds ago   Up 4 seconds   0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp   shop"
+      ],
+      "codeNote": "The second line is the new container's id. Now open `http://localhost:8080` in your browser: it says \"Welcome to Test Shop\". Without `-q`, `docker build` prints every step as it works. The first build downloads the two .NET images, so it takes a few minutes.",
+      "why": "Build once, run anywhere: this image can now go to any computer or cloud that runs containers."
+    },
+    {
+      "slug": "container-settings",
+      "what": "An image should be the same everywhere, so settings come from outside, as **environment variables** with `-e`. The `__` rule from Module 1 still works: `Shop__Name` sets `Shop:Name`. `docker logs` shows what the app printed. `docker stop` stops a container and `docker rm` removes it.",
+      "analogy": "The same rental car for every customer, but each one adjusts the seat and mirrors when they get in.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "docker run -d -p 8081:8080 -e Shop__Name=\"Pop-up Shop\" --name popup shopapi",
+        "docker logs popup      # what did the app print?",
+        "docker stop popup      # stop it",
+        "docker rm popup        # and remove it"
+      ],
+      "output": [
+        "9bb64b47f8f279c6fe5858e756612cb41d83720c57c4f53742d5763cec4dad6b",
+        "info: Microsoft.Hosting.Lifetime[14]",
+        "      Now listening on: http://[::]:8080",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Application started. Press Ctrl+C to shut down.",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Hosting environment: Production",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Content root path: /app",
+        "popup",
+        "popup"
+      ],
+      "codeNote": "`http://localhost:8081` now says \"Welcome to Pop-up Shop\", from the same image as before. Note `http://[::]:8080` in the log: .NET's images listen on port 8080 on every network card, so `-p` can reach it. Never bake passwords into an image; pass them in like this, or from a secret store.",
+      "why": "One image, many environments: test, staging and production each pass in their own settings."
+    },
+    {
+      "slug": "publish-container",
+      "what": "The .NET SDK can build an image **without a Dockerfile**: `dotnet publish /t:PublishContainer` publishes the app, picks the right ASP.NET Core base image, runs it as a normal user on port 8080, and hands the image to Docker. You can set its name and tag in the `.csproj`.",
+      "analogy": "A bakery that boxes the cake for you, instead of you folding the box yourself.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "dotnet publish /t:PublishContainer   # build the image, no Dockerfile",
+        "docker images shopapi                # it is there"
+      ],
+      "output": [
+        "Restore complete (1.2s)",
+        "  ShopApi net10.0 succeeded (49.1s) → bin\\Release\\net10.0\\publish\\",
+        "",
+        "Build succeeded in 51.9s",
+        "IMAGE            ID             DISK USAGE   CONTENT SIZE   EXTRA",
+        "shopapi:latest   4612bcf8606e        351MB          100MB        "
+      ],
+      "codeNote": "Behind the scenes it printed \"Building image 'shopapi' with tags 'latest' on top of base image 'mcr.microsoft.com/dotnet/aspnet:10.0'\". Add `<ContainerRepository>shopapi</ContainerRepository>` and `<ContainerImageTag>1.0</ContainerImageTag>` to the `.csproj` to choose the name and tag.",
+      "why": "For a plain API it is the quickest way to an image, with sensible safe defaults. Use a Dockerfile when you need extra steps."
+    },
+    {
+      "slug": "docker-compose",
+      "what": "Real apps need more than one container, such as the API *and* a database. **Docker Compose** describes them all in one `compose.yaml` file. Containers in it find each other by service name (`Server=db`). `depends_on` waits until the database is healthy. A **volume** keeps the database files when containers are replaced.",
+      "analogy": "A band's setlist: one sheet tells everyone what to play and in which order, instead of shouting at each musician.",
+      "lang": "yaml",
+      "filename": "compose.yaml",
+      "fragment": true,
+      "code": [
+        "services:",
+        "  db:                                     # SQL Server in a container",
+        "    image: mcr.microsoft.com/mssql/server:2025-latest",
+        "    environment:",
+        "      ACCEPT_EULA: \"Y\"",
+        "      MSSQL_SA_PASSWORD: ${SA_PASSWORD}   # read from the .env file",
+        "    volumes:",
+        "      - shopdata:/var/opt/mssql           # keep the data between runs",
+        "    healthcheck:                          # \"ready\" = it answers SQL",
+        "      test: >-",
+        "        /opt/mssql-tools18/bin/sqlcmd -C -U sa",
+        "        -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\"",
+        "      interval: 5s",
+        "      retries: 20",
+        "",
+        "  api:                                    # your API, built from here",
+        "    build: .",
+        "    ports:",
+        "      - \"8080:8080\"",
+        "    environment:",
+        "      ASPNETCORE_ENVIRONMENT: Development",
+        "      ConnectionStrings__Shop: >-",
+        "        Server=db;Database=Shop;User Id=sa;",
+        "        Password=${SA_PASSWORD};TrustServerCertificate=True",
+        "    depends_on:",
+        "      db:",
+        "        condition: service_healthy        # wait until the db is ready",
+        "",
+        "volumes:",
+        "  shopdata:"
+      ],
+      "output": [
+        " Network shopapi_default Created ",
+        " Volume shopapi_shopdata Created ",
+        " Container shopapi-db-1 Created ",
+        " Container shopapi-api-1 Created ",
+        " Container shopapi-db-1 Started ",
+        " Container shopapi-db-1 Waiting ",
+        " Container shopapi-db-1 Healthy ",
+        " Container shopapi-api-1 Started "
+      ],
+      "codeNote": "The output is from `docker compose up -d` in the folder (some \"Creating\" and \"Starting\" lines left out). The `.env` file next to it holds `SA_PASSWORD=...` and is never committed. `docker compose down` stops and removes the containers; add `-v` to delete the volume too. Without the volume, a product added before `down` was gone after the next `up`.",
+      "why": "One command starts your whole app with its database, the same on every developer's computer."
+    },
+    {
+      "slug": "container-registries",
+      "what": "A **registry** is an online store for images, so servers can download them. Docker Hub, GitHub Container Registry (`ghcr.io`) and Azure Container Registry are common ones. You **tag** an image with the registry's address and a version, then **push** it. A server **pulls** that exact version to run it.",
+      "analogy": "An app store: the developer uploads version 1.0, and every phone downloads exactly that version.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "docker login ghcr.io -u asha                  # sign in once",
+        "docker tag shopapi ghcr.io/asha/shopapi:1.0   # name it for the registry",
+        "docker push ghcr.io/asha/shopapi:1.0          # upload it",
+        "docker pull ghcr.io/asha/shopapi:1.0          # (on the server) download it"
+      ],
+      "codeNote": "For GitHub, the password is a **personal access token** with the `write:packages` permission, not your GitHub password. Use a clear version tag like `1.0` (or the commit id) for every release; `latest` changes all the time, so you can't tell what is running.",
+      "why": "Cloud hosts like Azure Container Apps (Module 5) and CI/CD pipelines (Module 6) all start from an image in a registry."
+    }
+  ],
+  "practice": {
+    "title": "Put the menu API in a container",
+    "task": "MenuApi is a small Web API (`MenuApi.csproj`) with one endpoint, `/menu`. Write its Dockerfile, build the image `menuapi`, and run it on port 8090 in the **Staging** environment. Check the logs and open `http://localhost:8090/menu`.",
+    "steps": [
+      "Stage 1: start from the .NET 10 SDK image, copy `MenuApi.csproj`, restore, copy the rest and publish to `/app`.",
+      "Stage 2: start from the ASP.NET Core 10 runtime image, copy the published files from stage 1, and switch to the app user.",
+      "Set the entry point to `dotnet MenuApi.dll`, and add a `.dockerignore` with `bin/` and `obj/`.",
+      "Run `docker build -t menuapi .`, then `docker run -d -p 8090:8080 -e ASPNETCORE_ENVIRONMENT=Staging --name menu menuapi`, then `docker logs menu`."
+    ],
+    "lang": "dockerfile",
+    "filename": "Dockerfile",
+    "fragment": true,
+    "starter": [
+      "# Stage 1: build and publish",
+      "# TODO: FROM ... AS build, WORKDIR, COPY, RUN restore, COPY, RUN publish",
+      "",
+      "# Stage 2: run",
+      "# TODO: FROM ..., WORKDIR, COPY --from=build, USER, ENTRYPOINT"
+    ],
+    "hint": "Use the Dockerfile topic as your model and change the two file names. The SDK image is `mcr.microsoft.com/dotnet/sdk:10.0` and the runtime image is `mcr.microsoft.com/dotnet/aspnet:10.0`.",
+    "solution": [
+      "# Stage 1: build and publish",
+      "FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build",
+      "WORKDIR /src",
+      "COPY MenuApi.csproj .",
+      "RUN dotnet restore",
+      "COPY . .",
+      "RUN dotnet publish -o /app",
+      "",
+      "# Stage 2: run",
+      "FROM mcr.microsoft.com/dotnet/aspnet:10.0",
+      "WORKDIR /app",
+      "COPY --from=build /app .",
+      "USER $APP_UID",
+      "ENTRYPOINT [\"dotnet\", \"MenuApi.dll\"]"
+    ],
+    "output": [
+      "2672d37b2003bb6be43df34d9c63d0c582eaec38b9c637ab4d7822fbad576dc8",
+      "info: Microsoft.Hosting.Lifetime[14]",
+      "      Now listening on: http://[::]:8080",
+      "info: Microsoft.Hosting.Lifetime[0]",
+      "      Application started. Press Ctrl+C to shut down.",
+      "info: Microsoft.Hosting.Lifetime[0]",
+      "      Hosting environment: Staging",
+      "info: Microsoft.Hosting.Lifetime[0]",
+      "      Content root path: /app"
+    ],
+    "expected": [
+      "2672d37b2003bb6be43df34d9c63d0c582eaec38b9c637ab4d7822fbad576dc8",
+      "info: Microsoft.Hosting.Lifetime[14]",
+      "      Now listening on: http://[::]:8080",
+      "info: Microsoft.Hosting.Lifetime[0]",
+      "      Application started. Press Ctrl+C to shut down.",
+      "info: Microsoft.Hosting.Lifetime[0]",
+      "      Hosting environment: Staging",
+      "info: Microsoft.Hosting.Lifetime[0]",
+      "      Content root path: /app"
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between an image and a container?",
+      "a": "An **image** is a read-only package: your published app plus the runtime and a small operating system. A **container** is a running copy of an image, with its own process, network and files. One image can start many containers, and removing a container doesn't change the image.",
+      "interview": true
+    },
+    {
+      "q": "Why does a .NET Dockerfile usually have two stages?",
+      "a": "Building needs the big .NET SDK image (about 900 MB), but running only needs the ASP.NET Core runtime. The first stage builds and publishes, and the second copies just the published files onto the small runtime image. The final image is smaller, faster to download, and has fewer tools an attacker could use.",
+      "interview": true
+    },
+    {
+      "q": "You ran `docker compose down` and `docker compose up -d` again, and all the products in the database were gone. Why, and how do you fix it?",
+      "a": "A container's own files are thrown away when the container is removed, and `down` removes them. Give the database a **volume** (`shopdata:/var/opt/mssql`), which lives outside the container and is kept between runs. Only `docker compose down -v` deletes it."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "What does `-p 8080:8080` do in `docker run -p 8080:8080 shopapi`?",
+      "options": [
+        "Connects port 8080 on your computer to port 8080 inside the container",
+        "Starts 8080 copies of the container",
+        "Limits the container to 8080 MB of memory",
+        "Sets the app's environment to port 8080"
+      ],
+      "answer": 0,
+      "why": "The first number is the port on your computer, the second is the port inside the container. Without `-p`, nothing outside the container can reach the app.",
+      "topic": "docker-build-run"
+    },
+    {
+      "q": "Which base image should the final stage of a .NET Web API Dockerfile use?",
+      "options": [
+        "mcr.microsoft.com/dotnet/aspnet",
+        "mcr.microsoft.com/dotnet/sdk",
+        "hello-world",
+        "mcr.microsoft.com/mssql/server"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "The `aspnet` image has only the runtime an API needs. The `sdk` image is much bigger and is only needed to build.",
+      "topic": "dockerfile"
+    },
+    {
+      "q": "How should a container get its database password?",
+      "options": [
+        "From an environment variable or a secret store when it starts",
+        "Written into the Dockerfile",
+        "Saved in appsettings.json inside the image",
+        "Typed in by hand after the container starts"
+      ],
+      "answer": 0,
+      "why": "Anyone who can pull an image can read the files and settings inside it. Secrets are passed in at run time instead.",
+      "topic": "container-settings"
+    },
+    {
+      "q": "In compose.yaml, how does the API container find the SQL Server container?",
+      "options": [
+        "By its service name, as in Server=db",
+        "Through localhost",
+        "By the IP address of your computer",
+        "It can't, they must be in separate files"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "Compose puts the services on one private network where each service name works like a computer name. Inside a container, `localhost` means that same container.",
+      "topic": "docker-compose"
+    },
+    {
+      "q": "Why tag images with a version like `1.0` instead of only `latest`?",
+      "options": [
+        "So you know exactly which version is running and can go back to an older one",
+        "Because latest can't be pushed",
+        "Because version tags make the image smaller",
+        "Because Docker requires a number"
+      ],
+      "answer": 0,
+      "why": "`latest` is just a moving label. A version tag always points to the same image, which makes releases and roll-backs safe.",
+      "topic": "container-registries"
+    },
+    {
+      "q": "What does `dotnet publish /t:PublishContainer` do?",
+      "options": [
+        "Publishes the app and builds a container image from it, without a Dockerfile",
+        "Uploads the app to Docker Hub",
+        "Starts the app in a container",
+        "Creates a Dockerfile in the project"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "The .NET SDK builds the image itself, choosing the ASP.NET Core base image and safe defaults. Running and pushing are separate steps.",
+      "topic": "publish-container"
+    }
+  ]
+}

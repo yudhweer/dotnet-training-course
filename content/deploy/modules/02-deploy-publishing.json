@@ -1,0 +1,299 @@
+{
+  "goals": [
+    "By the end you can publish an app with dotnet publish and say what is in the publish folder",
+    "By the end you can run a published app and choose its address and port",
+    "By the end you can choose between framework-dependent, self-contained and single-file, and update a live database with migrations"
+  ],
+  "topics": [
+    {
+      "slug": "dotnet-publish",
+      "what": "`dotnet publish` builds your app in **Release** mode (faster, without the debugging extras) and copies everything it needs to run into one folder: your `.dll`, the libraries it uses and the settings files. That folder is what you deploy. By default it is `bin\\Release\\net10.0\\publish\\`, inside the project folder.",
+      "analogy": "Packing for a trip: you don't take your whole house, just one suitcase with exactly what you need.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "cd ShopApi          # the folder with ShopApi.csproj",
+        "dotnet publish      # build in Release and copy what is needed"
+      ],
+      "output": [
+        "Restore complete (1.2s)",
+        "  ShopApi net10.0 succeeded (2.9s) → bin\\Release\\net10.0\\publish\\",
+        "",
+        "Build succeeded in 5.8s"
+      ],
+      "codeNote": "The publish folder has 11 small files (about 1 MB): `ShopApi.dll` (your code), `ShopApi.exe` (a starter for Windows), two libraries, `appsettings.json` and `web.config` (for Windows IIS servers). Don't publish to a folder *inside* the project with `-o publish`: the next publish copies that folder into itself.",
+      "why": "Every way of deploying, to a server, a container or Azure, starts with this folder."
+    },
+    {
+      "slug": "running-published-app",
+      "what": "To run a published app, a computer needs the **.NET runtime** (the part that runs apps), not the whole SDK. Then one command starts it: `dotnet ShopApi.dll`. There is no `launchSettings.json` here, so the app uses the defaults: address `http://localhost:5000` and environment **Production**, exactly as on a real server.",
+      "analogy": "A DVD player plays any DVD. You don't need the film studio, just the player.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "cd bin\\Release\\net10.0\\publish",
+        "dotnet ShopApi.dll        # start the app (Ctrl+C stops it)"
+      ],
+      "output": [
+        "info: Microsoft.Hosting.Lifetime[14]",
+        "      Now listening on: http://localhost:5000",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Application started. Press Ctrl+C to shut down.",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Hosting environment: Production",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Content root path: C:\\Practice\\ShopApi\\bin\\Release\\net10.0\\publish"
+      ],
+      "codeNote": "\"Hosting environment: Production\": nothing set the environment, so it is the default. The content root is the publish folder, which is where the app looks for `appsettings.json`.",
+      "why": "This is exactly what a Linux server, a Docker container or Azure does for you: `dotnet YourApp.dll`."
+    },
+    {
+      "slug": "urls-and-ports",
+      "what": "A **port** is a numbered door on a computer, so `http://localhost:8080` means \"this computer, door 8080\". Choose it with `--urls`, or with the `ASPNETCORE_URLS` or `ASPNETCORE_HTTP_PORTS` environment variables. `localhost` only lets in visitors from the same computer. On a server, `http://0.0.0.0:8080` listens on every network card, so other computers can reach it.",
+      "analogy": "A large office building with numbered doors: parcels for the API always go to door 8080.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "dotnet ShopApi.dll --urls \"http://localhost:8080\""
+      ],
+      "output": [
+        "info: Microsoft.Hosting.Lifetime[14]",
+        "      Now listening on: http://localhost:8080",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Application started. Press Ctrl+C to shut down.",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Hosting environment: Production",
+        "info: Microsoft.Hosting.Lifetime[0]",
+        "      Content root path: C:\\Practice\\ShopApi\\bin\\Release\\net10.0\\publish"
+      ],
+      "codeNote": "`ASPNETCORE_HTTP_PORTS=8080` means \"port 8080 on every network card\", which is what .NET's Docker images use (Module 4). Two apps can't use the same port on one computer: the second one stops with \"address already in use\".",
+      "why": "\"It works on the server, but nobody can reach it\" is very often the wrong address or port."
+    },
+    {
+      "slug": "self-contained",
+      "what": "A normal publish is **framework-dependent**: small (1 MB here), but the server must have the right .NET runtime installed. A **self-contained** publish copies the runtime in too. It needs a **runtime identifier** (the kind of computer), like `win-x64` or `linux-x64`. Here it made 341 files and 108 MB, but they run on a computer with no .NET at all.",
+      "analogy": "A picnic where you bring your own plates and cutlery: more to carry, but you can eat anywhere.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "dotnet publish -r win-x64 --self-contained   # for 64-bit Windows"
+      ],
+      "output": [
+        "Restore complete (2.1s)",
+        "  ShopApi net10.0 win-x64 succeeded (5.4s) → bin\\Release\\net10.0\\win-x64\\publish\\",
+        "",
+        "Build succeeded in 9.1s"
+      ],
+      "codeNote": "The folder is now `bin\\Release\\net10.0\\win-x64\\publish\\`, and you start the app with `ShopApi.exe` instead of `dotnet ShopApi.dll`. For a Linux server, use `-r linux-x64` and start it with `./ShopApi`.",
+      "why": "A self-contained app doesn't care what is installed on the server, which avoids \"wrong .NET version\" surprises. Containers (Module 4) solve the same problem another way."
+    },
+    {
+      "slug": "single-file",
+      "what": "`-p:PublishSingleFile=true` packs your app, its libraries and (when self-contained) the runtime into one `.exe`. Only a few files stay next to it, like `appsettings.json`, so you can still change settings without publishing again. It is easier to copy around, but no smaller: still about 100 MB.",
+      "analogy": "A meal kit in one sealed bag instead of twenty little boxes. Same food, easier to carry.",
+      "lang": "shellscript",
+      "fragment": true,
+      "code": [
+        "dotnet publish -r win-x64 --self-contained -p:PublishSingleFile=true"
+      ],
+      "output": [
+        "Restore complete (1.2s)",
+        "  ShopApi net10.0 win-x64 succeeded (4.6s) → bin\\Release\\net10.0\\win-x64\\publish\\",
+        "",
+        "Build succeeded in 7.2s"
+      ],
+      "codeNote": "The folder now has 7 files instead of 341: `ShopApi.exe` (99 MB, with everything inside), the two settings files, `web.config` and three small helper files.",
+      "why": "Handy for small tools and services that people copy by hand. For web APIs on servers, a normal publish folder or a container is more common."
+    },
+    {
+      "slug": "database-changes",
+      "what": "When a new version brings an EF Core migration, the live database must change too. `dotnet ef migrations script --idempotent` writes a SQL file that someone can check before running. `dotnet ef migrations bundle` builds `efbundle.exe`, a small program that applies only the migrations the database doesn't have yet. Both are safe to run twice.",
+      "analogy": "A renovation checklist where every finished job is ticked off: going through the list again skips everything already done.",
+      "lang": "powershell",
+      "fragment": true,
+      "code": [
+        "dotnet ef migrations bundle                     # build efbundle.exe",
+        "$db = \"Server=(localdb)\\MSSQLLocalDB;Database=Shop;Trusted_Connection=True\"",
+        ".\\efbundle.exe --connection $db                 # update the database",
+        ".\\efbundle.exe --connection $db                 # again: nothing to do"
+      ],
+      "output": [
+        "Build started...",
+        "Build succeeded.",
+        "Building bundle...",
+        "Done. Migrations Bundle: C:\\Practice\\ShopApi\\efbundle.exe",
+        "Don't forget to copy appsettings.json alongside your bundle if you need it to apply migrations.",
+        "info: Microsoft.EntityFrameworkCore.Migrations[20411]",
+        "      Acquiring an exclusive lock for migration application. See https://aka.ms/efcore-docs-migrations-lock for more information if this takes too long.",
+        "Acquiring an exclusive lock for migration application. See https://aka.ms/efcore-docs-migrations-lock for more information if this takes too long.",
+        "info: Microsoft.EntityFrameworkCore.Migrations[20402]",
+        "      Applying migration '20261213124521_InitialCreate'.",
+        "Applying migration '20261213124521_InitialCreate'.",
+        "Done.",
+        "info: Microsoft.EntityFrameworkCore.Migrations[20411]",
+        "      Acquiring an exclusive lock for migration application. See https://aka.ms/efcore-docs-migrations-lock for more information if this takes too long.",
+        "Acquiring an exclusive lock for migration application. See https://aka.ms/efcore-docs-migrations-lock for more information if this takes too long.",
+        "info: Microsoft.EntityFrameworkCore.Migrations[20405]",
+        "      No migrations were applied. The database is already up to date.",
+        "No migrations were applied. The database is already up to date.",
+        "Done."
+      ],
+      "codeNote": "Each message shows twice: once as a log line and once from the bundle itself. This project's settings turn `Microsoft.EntityFrameworkCore.Database.Command` down to `Warning`; without that, you also see every SQL command it runs. Microsoft advises against calling `Database.Migrate()` when a live app starts: if the change fails, the app can't start.",
+      "why": "A deploy that updates the code but not the database breaks the live site. A separate, repeatable database step keeps the two in step."
+    }
+  ],
+  "practice": {
+    "title": "Publish the shop API and run it like a server",
+    "task": "On your own computer, make a new Web API called ShopApi (`dotnet new webapi -o ShopApi`), publish it, and run the published files the way a server would: from the publish folder, on port 8080. Then visit it once in a browser.",
+    "steps": [
+      "In the ShopApi folder, publish the app with the default settings.",
+      "Go into the publish folder that `dotnet publish` reported.",
+      "Start the app with `dotnet` on `http://localhost:8080`. Check that it says **Production**.",
+      "Open `http://localhost:8080/weatherforecast` in your browser, then look at the terminal again. Press Ctrl+C to stop it."
+    ],
+    "lang": "powershell",
+    "filename": "commands.ps1",
+    "fragment": true,
+    "starter": [
+      "# 1. Publish the app",
+      "",
+      "# 2. Go into the publish folder",
+      "",
+      "# 3. Start it on http://localhost:8080"
+    ],
+    "hint": "The publish folder is the path after the arrow in the publish output. Use `--urls \"http://localhost:8080\"` after `dotnet ShopApi.dll`.",
+    "solution": [
+      "# 1. Publish the app",
+      "dotnet publish",
+      "",
+      "# 2. Go into the publish folder",
+      "cd bin\\Release\\net10.0\\publish",
+      "",
+      "# 3. Start it on http://localhost:8080",
+      "dotnet ShopApi.dll --urls \"http://localhost:8080\""
+    ],
+    "output": [
+      "Restore complete (1.2s)",
+      "  ShopApi net10.0 succeeded (2.9s) → bin\\Release\\net10.0\\publish\\",
+      "",
+      "Build succeeded in 5.8s",
+      "info: Microsoft.Hosting.Lifetime[14]",
+      "      Now listening on: http://localhost:8080",
+      "info: Microsoft.Hosting.Lifetime[0]",
+      "      Application started. Press Ctrl+C to shut down.",
+      "info: Microsoft.Hosting.Lifetime[0]",
+      "      Hosting environment: Production",
+      "info: Microsoft.Hosting.Lifetime[0]",
+      "      Content root path: C:\\Practice\\ShopApi\\bin\\Release\\net10.0\\publish",
+      "warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]",
+      "      Failed to determine the https port for redirect."
+    ],
+    "expected": [
+      "Restore complete (1.2s)",
+      "  ShopApi net10.0 succeeded (2.9s) → bin\\Release\\net10.0\\publish\\",
+      "",
+      "Build succeeded in 5.8s",
+      "info: Microsoft.Hosting.Lifetime[14]",
+      "      Now listening on: http://localhost:8080",
+      "info: Microsoft.Hosting.Lifetime[0]",
+      "      Application started. Press Ctrl+C to shut down.",
+      "info: Microsoft.Hosting.Lifetime[0]",
+      "      Hosting environment: Production",
+      "info: Microsoft.Hosting.Lifetime[0]",
+      "      Content root path: C:\\Practice\\ShopApi\\bin\\Release\\net10.0\\publish",
+      "warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]",
+      "      Failed to determine the https port for redirect."
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What is the difference between a framework-dependent and a self-contained publish? When would you choose each?",
+      "a": "**Framework-dependent** (the default) holds only your app and its libraries, so it is small, but the server must have the matching .NET runtime installed. **Self-contained** also copies the runtime in, so it runs on a computer without .NET, but it is about 100 MB bigger and needs a runtime identifier like `linux-x64`. Choose framework-dependent when you control what's installed (or use a .NET container image), and self-contained when you can't install .NET on the target computer.",
+      "interview": true
+    },
+    {
+      "q": "The published app prints \"Failed to determine the https port for redirect\" after the first request. What does it mean?",
+      "a": "The app calls `UseHttpsRedirection()`, but it only listens on HTTP, so it doesn't know which HTTPS port to send visitors to. It carries on without redirecting. Module 3 shows how to set the HTTPS port, or how to leave HTTPS to a reverse proxy in front of the app."
+    },
+    {
+      "q": "Name two safe ways to apply EF Core migrations to a live database.",
+      "a": "An **idempotent SQL script** (`dotnet ef migrations script --idempotent`) that can be reviewed and run by a person or a pipeline, and a **migration bundle** (`dotnet ef migrations bundle`), a small program that applies the missing migrations. Both skip migrations that are already applied, so running them twice is safe.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Where does `dotnet publish` put its files when you don't say where?",
+      "options": [
+        "bin\\Release\\net10.0\\publish\\ inside the project folder",
+        "A publish folder next to the .csproj file",
+        "obj\\Debug\\net10.0\\",
+        "Straight onto the server"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "The default is `bin\\Release\\<framework>\\publish\\`. The command prints the folder after the arrow (→).",
+      "topic": "dotnet-publish"
+    },
+    {
+      "q": "What does a server need before it can run a normal (framework-dependent) published app?",
+      "options": [
+        "The .NET runtime, in the same major version",
+        "The whole .NET SDK",
+        "Visual Studio",
+        "Nothing, the publish folder has everything"
+      ],
+      "answer": 0,
+      "why": "Running needs only the runtime (for an API, the ASP.NET Core runtime). The SDK is for building, and a self-contained publish would bring its own runtime.",
+      "topic": "running-published-app"
+    },
+    {
+      "q": "You start a published app with just `dotnet ShopApi.dll`. Which environment and address does it use?",
+      "options": [
+        "Production, http://localhost:5000",
+        "Development, http://localhost:5000",
+        "Production, http://0.0.0.0:80",
+        "Development, the port in launchSettings.json"
+      ],
+      "answer": 0,
+      "why": "Nothing sets the environment, so it is Production, and with no URL setting Kestrel listens on http://localhost:5000. launchSettings.json is only used by `dotnet run` and Visual Studio.",
+      "topic": "running-published-app"
+    },
+    {
+      "q": "An API on a server is started with `--urls \"http://localhost:8080\"`. It works on the server itself, but other computers can't reach it. Why?",
+      "options": [
+        "localhost only accepts visitors from the same computer; http://0.0.0.0:8080 would listen on the network",
+        "Port 8080 is not allowed for web apps",
+        "The app must be self-contained to accept visitors",
+        "Other computers need the .NET runtime installed"
+      ],
+      "answer": 0,
+      "why": "`localhost` means \"this computer only\". Listening on `0.0.0.0` (or `*`) accepts connections arriving on any network card.",
+      "topic": "urls-and-ports"
+    },
+    {
+      "q": "What is true about a self-contained publish?",
+      "options": [
+        "It brings the .NET runtime with it, so it runs where .NET isn't installed, but it is much bigger",
+        "It is smaller than a normal publish",
+        "It runs on every operating system from one folder",
+        "It doesn't need a runtime identifier"
+      ],
+      "answer": 0,
+      "why": "Self-contained copies the runtime for one kind of computer (like win-x64), so it is about 100 MB and only runs on that kind.",
+      "topic": "self-contained"
+    },
+    {
+      "q": "Why can a migration bundle (efbundle.exe) safely run on every deploy?",
+      "options": [
+        "It only applies the migrations the database doesn't have yet",
+        "It deletes the database and creates it again each time",
+        "It asks for confirmation before each change",
+        "It only works on empty databases"
+      ],
+      "answer": 0,
+      "why": "The database's `__EFMigrationsHistory` table records which migrations ran. The bundle skips those and says \"already up to date\" when there is nothing to do.",
+      "topic": "database-changes"
+    }
+  ]
+}

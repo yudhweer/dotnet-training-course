@@ -1,0 +1,316 @@
+{
+  "title": "Deploying Your API: From Your Laptop to the Cloud",
+  "short": "Deploy",
+  "logo": "OPS",
+  "language": "csharp",
+  "web": true,
+  "subtitle": "Take the API you built and put it on the internet: production settings, publishing, HTTPS, Docker containers, a Linux server, Azure, and automatic deployments with GitHub Actions.",
+  "schedule": {
+    "length": "About 5 weeks",
+    "hoursPerDay": 1.5,
+    "daysPerWeek": 5,
+    "tools": "The .NET 10 SDK, VS Code or Visual Studio, and Docker Desktop (free for learning). An Azure account and a GitHub account are only needed in Modules 5 and 6, and both have free options."
+  },
+  "audience": {
+    "summary": "This course is for people who have finished the ASP.NET Core Web API course, or can build a small API with settings, logging and EF Core. You don't need any server, Linux or cloud experience: every new word is explained the first time it appears.",
+    "points": [
+      "Your API works on your laptop, and now you want other people (or a phone app) to use it",
+      "You keep hearing \"Docker\", \"CI/CD\" and \"Azure\" at work and want to know what they really do",
+      "You want a .NET job: deploying and supporting apps in production is part of almost every role"
+    ]
+  },
+  "outcomes": [
+    "Prepare an API for production: environments, settings per environment, secrets and safe error pages",
+    "Publish an app with dotnet publish and run it on any computer, with the right address and port",
+    "Serve an API over HTTPS, behind a reverse proxy, with forwarded headers and sensible limits",
+    "Package an API as a Docker image, run it in a container, and run it with its database using Docker Compose",
+    "Host an API on a Linux server and on Azure (App Service and Container Apps), with secrets in Key Vault",
+    "Build, test and deploy automatically on every push with GitHub Actions"
+  ],
+  "levels": [
+    {
+      "id": "beginner",
+      "name": "Get ready",
+      "summary": "Make the app ready to leave your laptop: environments, settings, secrets, publishing, HTTPS and proxies."
+    },
+    {
+      "id": "intermediate",
+      "name": "Ship it",
+      "summary": "Put it somewhere people can reach it: Docker containers, a Linux server and Azure."
+    },
+    {
+      "id": "advanced",
+      "name": "Automate it",
+      "summary": "Let a robot build, test and deploy every change, safely: CI/CD with GitHub Actions."
+    }
+  ],
+  "lessonFormat": {
+    "intro": "Every topic is short (about 2 minutes of reading) and always has the same four parts, so you always know where to look. Each module then ends with a hands-on practice, a self-check and a quiz.",
+    "parts": [
+      {
+        "key": "what",
+        "title": "What it is",
+        "text": "The idea in two or three plain sentences."
+      },
+      {
+        "key": "analogy",
+        "title": "Real-life comparison",
+        "text": "The same idea from everyday life."
+      },
+      {
+        "key": "code",
+        "title": "Tiny example",
+        "text": "A small Web API you can Run right here, or the real commands and files (a Dockerfile, a workflow) with the output they gave when we ran them."
+      },
+      {
+        "key": "why",
+        "title": "Why it matters",
+        "text": "When a real developer uses it."
+      }
+    ],
+    "example": {
+      "title": "Which environment am I in?",
+      "what": "The same app runs on your laptop (**Development**) and on the server (**Production**). ASP.NET Core always knows which one it is in, so it can behave a little differently in each.",
+      "analogy": "A chef cooks the same recipe at home and in the restaurant, but only in the restaurant does the food go out to paying guests.",
+      "code": [
+        "var app = WebApplication.Create(args);",
+        "",
+        "// \"Development\" on your laptop, \"Production\" on the server",
+        "app.MapGet(\"/\", () => $\"Running in {app.Environment.EnvironmentName}\");",
+        "",
+        "app.Run();"
+      ],
+      "why": "Detailed error pages, test data and extra logging belong in Development only. Knowing the environment keeps them off the live server."
+    }
+  },
+  "modules": [
+    {
+      "number": 1,
+      "slug": "deploy-production-ready",
+      "title": "Getting Ready for Production",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "what-is-deployment",
+          "title": "What deploying means"
+        },
+        {
+          "slug": "environments",
+          "title": "Environments: Development, Staging and Production"
+        },
+        {
+          "slug": "settings-per-environment",
+          "title": "Settings that change per environment"
+        },
+        {
+          "slug": "environment-variables",
+          "title": "Environment variables: settings from the server"
+        },
+        {
+          "slug": "keeping-secrets",
+          "title": "Keeping secrets out of your code"
+        },
+        {
+          "slug": "production-errors",
+          "title": "Errors in production: no details for strangers"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "slug": "deploy-publishing",
+      "title": "Publishing Your App",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "dotnet-publish",
+          "title": "dotnet publish: making the files to deploy"
+        },
+        {
+          "slug": "running-published-app",
+          "title": "Running the published app"
+        },
+        {
+          "slug": "urls-and-ports",
+          "title": "Choosing the address and port"
+        },
+        {
+          "slug": "self-contained",
+          "title": "Framework-dependent or self-contained"
+        },
+        {
+          "slug": "single-file",
+          "title": "Single-file apps"
+        },
+        {
+          "slug": "database-changes",
+          "title": "Database changes when you deploy"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "slug": "deploy-https-proxies",
+      "title": "HTTPS, Proxies and Limits",
+      "level": "beginner",
+      "days": 3,
+      "topics": [
+        {
+          "slug": "https-basics",
+          "title": "HTTPS and certificates"
+        },
+        {
+          "slug": "https-redirection",
+          "title": "Sending visitors to HTTPS"
+        },
+        {
+          "slug": "hsts",
+          "title": "HSTS: \"always use HTTPS\""
+        },
+        {
+          "slug": "reverse-proxy",
+          "title": "Reverse proxies"
+        },
+        {
+          "slug": "forwarded-headers",
+          "title": "Forwarded headers: who really sent the request"
+        },
+        {
+          "slug": "kestrel-limits",
+          "title": "Kestrel limits: protecting your server"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "slug": "deploy-docker",
+      "title": "Containers with Docker",
+      "level": "intermediate",
+      "days": 5,
+      "topics": [
+        {
+          "slug": "what-is-docker",
+          "title": "Containers and Docker"
+        },
+        {
+          "slug": "docker-first-steps",
+          "title": "Installing Docker and running your first container"
+        },
+        {
+          "slug": "dockerfile",
+          "title": "A Dockerfile for your API"
+        },
+        {
+          "slug": "docker-build-run",
+          "title": "Building the image and running the container"
+        },
+        {
+          "slug": "container-settings",
+          "title": "Settings, ports and secrets in containers"
+        },
+        {
+          "slug": "publish-container",
+          "title": "Containers without a Dockerfile"
+        },
+        {
+          "slug": "docker-compose",
+          "title": "The API and its database together: Docker Compose"
+        },
+        {
+          "slug": "container-registries",
+          "title": "Sharing images: registries and tags"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "slug": "deploy-servers-cloud",
+      "title": "Hosting on a Linux Server and on Azure",
+      "level": "intermediate",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "hosting-choices",
+          "title": "Where to host: your own server or the cloud"
+        },
+        {
+          "slug": "linux-server",
+          "title": "Running your API on a Linux server"
+        },
+        {
+          "slug": "nginx",
+          "title": "Nginx in front of your API"
+        },
+        {
+          "slug": "azure-app-service",
+          "title": "Azure App Service"
+        },
+        {
+          "slug": "azure-settings",
+          "title": "Settings and connection strings in Azure"
+        },
+        {
+          "slug": "azure-key-vault",
+          "title": "Secrets in Azure Key Vault"
+        },
+        {
+          "slug": "azure-container-apps",
+          "title": "Azure Container Apps"
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "slug": "deploy-cicd",
+      "title": "Automatic Deployments with GitHub Actions",
+      "level": "advanced",
+      "days": 4,
+      "topics": [
+        {
+          "slug": "what-is-cicd",
+          "title": "CI/CD: build, test and deploy automatically"
+        },
+        {
+          "slug": "first-workflow",
+          "title": "Your first workflow: build and test on every push"
+        },
+        {
+          "slug": "workflow-secrets",
+          "title": "Secrets and variables in GitHub"
+        },
+        {
+          "slug": "deploy-from-actions",
+          "title": "Deploying to Azure from a workflow"
+        },
+        {
+          "slug": "container-pipeline",
+          "title": "Building and pushing a Docker image"
+        },
+        {
+          "slug": "environments-approvals",
+          "title": "Environments and approvals"
+        },
+        {
+          "slug": "safe-releases",
+          "title": "Safe releases: health checks, slots and rolling back"
+        }
+      ]
+    }
+  ],
+  "finish": {
+    "title": "The Finish Line",
+    "days": 3,
+    "items": [
+      {
+        "slug": "deploy-capstone",
+        "title": "Capstone project: ship the hotel booking API"
+      },
+      {
+        "slug": "deploy-next-steps",
+        "title": "What to learn next"
+      }
+    ]
+  }
+}

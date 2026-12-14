@@ -1,0 +1,28 @@
+{
+  "tracks": [
+    {
+      "title": "Start here",
+      "summary": "The main path, from your first line of C# to a complete Web API with a database. Take them in this order, or start with SQL Server if you need databases first.",
+      "courses": [
+        "csharp",
+        "sql",
+        "efcore",
+        "webapi"
+      ]
+    },
+    {
+      "title": "After the Web API course",
+      "summary": "Short courses that take a working API further: deploy it, structure it, watch it, and add real-time updates, real logins and a front end. Each one stands on its own, so take them in any order. The order below is a good one.",
+      "courses": [
+        "deploy",
+        "cleanarch",
+        "observability",
+        "background",
+        "identity",
+        "signalr",
+        "apis",
+        "frontend"
+      ]
+    }
+  ]
+}

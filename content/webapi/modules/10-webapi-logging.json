@@ -1,0 +1,538 @@
+{
+  "goals": [
+    "By the end you can write useful log messages with ILogger, at the right level, and choose what is shown in appsettings.json",
+    "By the end you can write your own logging provider and plug it in",
+    "By the end you can set up Serilog or NLog and explain where logs go in production"
+  ],
+  "topics": [
+    {
+      "slug": "logging",
+      "what": "A **log** is a diary your app writes while it runs, so you can see later what happened. Ask for an `ILogger<T>` (it arrives by DI) and call `LogInformation`, `LogWarning`, `LogError` and so on. Each message has a **level**, from `Trace` and `Debug` (details) up to `Critical`. appsettings.json decides which levels are shown, for each **category** (the class name).",
+      "analogy": "A ship's logbook: the crew notes what happened and when, so the captain can piece things together after a storm.",
+      "code": [
+        "using Microsoft.AspNetCore.Mvc;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddControllers();",
+        "builder.Services.AddSingleton<ProductStore>();",
+        "var app = builder.Build();",
+        "app.MapControllers();",
+        "app.Run();",
+        "",
+        "[ApiController]",
+        "[Route(\"orders\")]",
+        "public class OrdersController(",
+        "    ProductStore store, ILogger<OrdersController> logger) : ControllerBase",
+        "{",
+        "    [HttpPost]                          // /orders?productId=1&quantity=3",
+        "    public IActionResult Place(int productId, int quantity)",
+        "    {",
+        "        // Debug is below the level shown, so this line is hidden",
+        "        logger.LogDebug(\"Checking product {ProductId}\", productId);",
+        "        var product = store.Find(productId);",
+        "        if (product is null)",
+        "        {",
+        "            logger.LogWarning(\"Order for a missing product {ProductId}\",",
+        "                productId);",
+        "            return NotFound();",
+        "        }",
+        "        logger.LogInformation(\"Sold {Quantity} x {Name}\",",
+        "            quantity, product.Name);",
+        "        return Ok(\"Order placed\");",
+        "    }",
+        "}"
+      ],
+      "requests": [
+        "POST http://localhost:5000/orders?productId=1&quantity=3",
+        "",
+        "###",
+        "",
+        "POST http://localhost:5000/orders?productId=99&quantity=1"
+      ],
+      "output": [
+        "> POST http://localhost:5000/orders?productId=1&quantity=3",
+        "info: OrdersController[0]",
+        "      Sold 3 x Notebook",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Order placed",
+        "",
+        "> POST http://localhost:5000/orders?productId=99&quantity=1",
+        "warn: OrdersController[0]",
+        "      Order for a missing product 99",
+        "HTTP/1.1 404 Not Found",
+        "Content-Type: application/problem+json; charset=utf-8",
+        "",
+        "{",
+        "  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.5\",",
+        "  \"title\": \"Not Found\",",
+        "  \"status\": 404,",
+        "  \"traceId\": \"00-b094d65c7cac341de606997e7c78fbf3-5db940627d5f5f09-00\"",
+        "}"
+      ],
+      "codeNote": "The **appsettings.json** tab sets `\"Default\": \"Information\"`, so the `Debug` line is hidden. `{ProductId}` is a **placeholder**: the value is filled in, and also kept as a separate field, which log tools can search on (**structured logging**). Don't build log messages with `$\"...\"`.",
+      "why": "When something goes wrong on a live server, logs are often the only way to find out what happened."
+    },
+    {
+      "slug": "custom-logging-provider",
+      "what": "A **logging provider** decides where log messages go: the console, a file, a database, a cloud service. You can add several, and each message goes to all of them. To write your own, implement `ILoggerProvider` (it makes loggers) and `ILogger` (it receives each message). This one keeps messages in a list, and an endpoint shows them.",
+      "analogy": "One announcement in a station, heard through several speakers: each speaker (provider) is in a different hall.",
+      "shared": false,
+      "code": [
+        "var builder = WebApplication.CreateBuilder(args);",
+        "var memory = new MemoryLogProvider();",
+        "builder.Logging.AddProvider(memory);    // the console logger stays too",
+        "builder.Services.AddSingleton(memory);",
+        "var app = builder.Build();",
+        "",
+        "app.MapPost(\"/orders\", (ILogger<Program> logger) =>",
+        "{",
+        "    logger.LogInformation(\"Order placed\");",
+        "    return \"Thanks!\";",
+        "});",
+        "app.MapGet(\"/logs\", (MemoryLogProvider memory) => memory.Lines);",
+        "app.Run();",
+        "",
+        "public class MemoryLogProvider : ILoggerProvider",
+        "{",
+        "    public List<string> Lines { get; } = [];",
+        "    public ILogger CreateLogger(string category) => new MemoryLogger(Lines);",
+        "    public void Dispose() { }",
+        "}",
+        "",
+        "public class MemoryLogger(List<string> lines) : ILogger",
+        "{",
+        "    public IDisposable? BeginScope<TState>(TState state)",
+        "        where TState : notnull => null;",
+        "    public bool IsEnabled(LogLevel level) => level >= LogLevel.Information;",
+        "    public void Log<TState>(LogLevel level, EventId id, TState state,",
+        "        Exception? error, Func<TState, Exception?, string> format)",
+        "    {",
+        "        if (!IsEnabled(level)) return;",
+        "        lock (lines) lines.Add($\"{level}: {format(state, error)}\");",
+        "    }",
+        "}"
+      ],
+      "requests": [
+        "POST http://localhost:5000/orders",
+        "",
+        "###",
+        "",
+        "GET http://localhost:5000/logs"
+      ],
+      "output": [
+        "> POST http://localhost:5000/orders",
+        "info: Program[0]",
+        "      Order placed",
+        "HTTP/1.1 200 OK",
+        "Content-Type: text/plain; charset=utf-8",
+        "",
+        "Thanks!",
+        "",
+        "> GET http://localhost:5000/logs",
+        "HTTP/1.1 200 OK",
+        "Content-Type: application/json; charset=utf-8",
+        "",
+        "[",
+        "  \"Information: Order placed\"",
+        "]"
+      ],
+      "codeNote": "The `info:` line comes from the built-in console provider, and the `/logs` list from yours: the same message went to both. `format(state, error)` turns the message and its placeholders into the final text.",
+      "why": "Companies often send logs to their own systems. A provider is how any app's `ILogger` calls get there, without changing a single log line."
+    },
+    {
+      "slug": "serilog",
+      "what": "**Serilog** is the most popular logging library for .NET. It is strong at **structured logging**, and has \"sinks\" that send logs to files, databases and log servers. `builder.Host.UseSerilog(...)` makes it handle every `ILogger` message, so your code doesn't change. You choose the levels and the **output template** (how each line looks).",
+      "analogy": "Swapping the office's paper notebook for a smart diary that files every entry under its date, person and topic.",
+      "packages": [
+        "Serilog.AspNetCore@10.0.0"
+      ],
+      "code": [
+        "using Serilog;",
+        "using Serilog.Events;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddSingleton<ProductStore>();",
+        "builder.Host.UseSerilog((context, log) => log",
+        "    .MinimumLevel.Information()",
+        "    .MinimumLevel.Override(\"Microsoft\", LogEventLevel.Warning)  // quieter",
+        "    .WriteTo.Console(outputTemplate:",
+        "        \"[{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}\"));",
+        "var app = builder.Build();",
+        "",
+        "app.MapGet(\"/products/{id:int}\", (int id, ProductStore store,",
+        "                                  ILogger<Program> logger) =>",
+        "{",
+        "    logger.LogInformation(\"Looking up product {ProductId}\", id);",
+        "    return store.Find(id) is Product p",
+        "        ? Results.Ok(p.Name)",
+        "        : Results.NotFound();",
+        "});",
+        "app.Run();"
+      ],
+      "requests": [
+        "GET http://localhost:5000/products/2"
+      ],
+      "output": [
+        "> GET http://localhost:5000/products/2",
+        "[INF] Program: Looking up product 2",
+        "HTTP/1.1 200 OK",
+        "Content-Type: application/json; charset=utf-8",
+        "",
+        "\"Gel Pen\""
+      ],
+      "codeNote": "Real templates usually start with the time, `{Timestamp:HH:mm:ss}`; it is left out here so the output is the same every run. Teams usually put this setup in appsettings.json instead and call `log.ReadFrom.Configuration(context.Configuration)`. `app.UseSerilogRequestLogging()` adds one tidy line per request.",
+      "why": "Serilog appears in a large share of company .NET projects; most job interviews about logging expect you to know it."
+    },
+    {
+      "slug": "serilog-elasticsearch-kibana",
+      "what": "On live servers, logs from many apps go to one central place where you can search them. A common setup is **Elasticsearch** (a search database that stores the logs) and **Kibana** (a website to search and chart them). With Serilog, you add the Elasticsearch **sink** package and one `WriteTo` line; every log message then arrives in Elasticsearch with its fields, like `ProductId`.",
+      "analogy": "All the branch offices sending their daily reports to head office, where one search finds any report from any branch.",
+      "lang": "csharp",
+      "fragment": true,
+      "code": [
+        "// Package: Elastic.Serilog.Sinks (needs an Elasticsearch server)",
+        "using Elastic.Serilog.Sinks;",
+        "",
+        "builder.Host.UseSerilog((context, log) => log",
+        "    .MinimumLevel.Information()",
+        "    .Enrich.WithProperty(\"App\", \"ShopApi\")       // a field on every log",
+        "    .WriteTo.Console()",
+        "    .WriteTo.Elasticsearch([new Uri(\"http://localhost:9200\")]));"
+      ],
+      "codeNote": "This needs Elasticsearch and Kibana running, usually in Docker, so it can't run on this site. In Kibana you could then search for `ProductId: 2` across every app. Cloud services (Azure Application Insights, Seq, Datadog) are popular alternatives.",
+      "why": "With ten servers and five apps, you can't read log files one by one. Central logging is standard in production."
+    },
+    {
+      "slug": "nlog",
+      "what": "**NLog** is another well-known logging library, older than Serilog and very fast. It sends messages to **targets** (console, file, database...) using **rules** that match logger names and levels, and a **layout** sets how each line looks. Its settings can live in appsettings.json under `\"NLog\"`, as in this example's settings tab.",
+      "analogy": "A post room with sorting rules: letters from Accounts go to the finance tray, anything urgent also gets photocopied.",
+      "packages": [
+        "NLog.Web.AspNetCore@6.3.0"
+      ],
+      "code": [
+        "using NLog.Extensions.Logging;",
+        "",
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddSingleton<ProductStore>();",
+        "builder.Logging.ClearProviders();       // NLog replaces the console",
+        "builder.Logging.AddNLog(builder.Configuration); // the \"NLog\" section",
+        "var app = builder.Build();",
+        "",
+        "app.MapDelete(\"/products/{id:int}\", (int id, ProductStore store,",
+        "                                     ILogger<Program> logger) =>",
+        "{",
+        "    if (!store.Remove(id))",
+        "    {",
+        "        logger.LogWarning(\"No product {ProductId} to remove\", id);",
+        "        return Results.NotFound();",
+        "    }",
+        "    logger.LogInformation(\"Removed product {ProductId}\", id);",
+        "    return Results.NoContent();",
+        "});",
+        "app.Run();"
+      ],
+      "appsettings": [
+        "{",
+        "  \"NLog\": {",
+        "    \"targets\": {",
+        "      \"screen\": {",
+        "        \"type\": \"Console\",",
+        "        \"layout\": \"${level:uppercase=true} | ${logger} | ${message}\"",
+        "      }",
+        "    },",
+        "    \"rules\": [",
+        "      { \"logger\": \"Microsoft.*\", \"maxLevel\": \"Info\", \"final\": true },",
+        "      { \"logger\": \"*\", \"minLevel\": \"Info\", \"writeTo\": \"screen\" }",
+        "    ]",
+        "  },",
+        "  \"AllowedHosts\": \"*\"",
+        "}"
+      ],
+      "requests": [
+        "DELETE http://localhost:5000/products/4",
+        "",
+        "###",
+        "",
+        "DELETE http://localhost:5000/products/4"
+      ],
+      "output": [
+        "> DELETE http://localhost:5000/products/4",
+        "INFO | Program | Removed product 4",
+        "HTTP/1.1 204 No Content",
+        "",
+        "> DELETE http://localhost:5000/products/4",
+        "WARN | Program | No product 4 to remove",
+        "HTTP/1.1 404 Not Found"
+      ],
+      "codeNote": "The first rule swallows Microsoft's own information messages (`final` stops there); the second sends everything else from Info up to the `screen` target. Many projects keep NLog's settings in a separate **nlog.config** XML file instead.",
+      "why": "Many established company projects use NLog, so you will meet its targets and rules sooner or later."
+    },
+    {
+      "slug": "nlog-database",
+      "what": "NLog can write each log message as a **row in a database table**, using its **Database** target (from the NLog.Database package). You give it a connection string, an `INSERT` command, and which layout fills each column. Then you can query your logs with SQL, like any other data.",
+      "analogy": "Copying each logbook entry onto an index card and filing it, so you can later pull out every card from a given day.",
+      "lang": "json",
+      "filename": "appsettings.json (part)",
+      "code": [
+        "\"NLog\": {",
+        "  \"extensions\": [ { \"assembly\": \"NLog.Database\" } ],",
+        "  \"targets\": {",
+        "    \"db\": {",
+        "      \"type\": \"Database\",",
+        "      \"dbProvider\": \"Microsoft.Data.SqlClient.SqlConnection, Microsoft.Data.SqlClient\",",
+        "      \"connectionString\": \"Server=.;Database=ShopDB;Trusted_Connection=True;TrustServerCertificate=True\",",
+        "      \"commandText\": \"INSERT INTO AppLog (Logged, Level, Message) VALUES (@logged, @level, @message)\",",
+        "      \"parameters\": [",
+        "        { \"name\": \"@logged\",  \"layout\": \"${date}\" },",
+        "        { \"name\": \"@level\",   \"layout\": \"${level}\" },",
+        "        { \"name\": \"@message\", \"layout\": \"${message}\" }",
+        "      ]",
+        "    }",
+        "  },",
+        "  \"rules\": [ { \"logger\": \"*\", \"minLevel\": \"Warn\", \"writeTo\": \"db\" } ]",
+        "}"
+      ],
+      "longLinesOk": true,
+      "codeNote": "You create the `AppLog` table yourself first (the SQL course shows how). Logging only warnings and errors to the database, as here, keeps the table small. This needs SQL Server, so it doesn't run on this site.",
+      "why": "Logs in a table can be filtered, counted and joined with your business data using the SQL you already know."
+    },
+    {
+      "slug": "serilog-vs-nlog",
+      "what": "Both are mature, free and fast, and both plug into `ILogger`, so your log lines look the same with either. **Serilog** was built around structured logging, is set up mostly in C# or appsettings, and has a huge choice of sinks. **NLog** has rich text layouts and is often set up in an XML file. New projects tend to pick Serilog; older ones often use NLog. If in doubt, match what your team already uses.",
+      "analogy": "Two good brands of car: both get you there, and the best one is usually the one your mechanic already knows.",
+      "why": "Because both work through `ILogger`, switching later only changes Program.cs and the settings, never your log calls."
+    }
+  ],
+  "practice": {
+    "title": "Logging the shop's sales",
+    "task": "Write `POST /products/{id}/sell?quantity=2` that sells stock and logs what happened: Information for each sale, a Warning when fewer than 5 are left afterwards, and a Warning (with a 400 answer) when there isn't enough stock.",
+    "steps": [
+      "Ask for `ILogger<SalesController>` in the controller's constructor, next to `ProductStore`.",
+      "If the product doesn't exist, return 404.",
+      "If `quantity` is more than the stock, log a warning with the product name and the stock, and return `BadRequest`.",
+      "Otherwise take the stock off, log `Sold {Quantity} x {Name}` at Information, and return the product.",
+      "If fewer than 5 are left, also log a warning like `Only {Left} {Name} left`."
+    ],
+    "starter": [
+      "using Microsoft.AspNetCore.Mvc;",
+      "",
+      "var builder = WebApplication.CreateBuilder(args);",
+      "builder.Services.AddControllers();",
+      "builder.Services.AddSingleton<ProductStore>();",
+      "var app = builder.Build();",
+      "app.MapControllers();",
+      "app.Run();",
+      "",
+      "// Write SalesController here, at products/{id}/sell"
+    ],
+    "requests": [
+      "@host = http://localhost:5000",
+      "",
+      "POST {{host}}/products/5/sell?quantity=3",
+      "",
+      "###",
+      "",
+      "POST {{host}}/products/5/sell?quantity=10"
+    ],
+    "expected": [
+      "> POST http://localhost:5000/products/5/sell?quantity=3",
+      "info: SalesController[0]",
+      "      Sold 3 x Headphones",
+      "warn: SalesController[0]",
+      "      Only 4 Headphones left",
+      "HTTP/1.1 200 OK",
+      "Content-Type: application/json; charset=utf-8",
+      "",
+      "{",
+      "  \"id\": 5,",
+      "  \"name\": \"Headphones\",",
+      "  \"price\": 1499,",
+      "  \"stock\": 4",
+      "}",
+      "",
+      "> POST http://localhost:5000/products/5/sell?quantity=10",
+      "warn: SalesController[0]",
+      "      Can't sell 10 Headphones: only 4",
+      "HTTP/1.1 400 Bad Request",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "Not enough stock."
+    ],
+    "hint": "Use placeholders, not `$\"...\"`: `logger.LogWarning(\"Only {Left} {Name} left\", product.Stock, product.Name)`. Headphones start with 7, so selling 3 leaves 4 and triggers the low-stock warning.",
+    "solution": [
+      "using Microsoft.AspNetCore.Mvc;",
+      "",
+      "var builder = WebApplication.CreateBuilder(args);",
+      "builder.Services.AddControllers();",
+      "builder.Services.AddSingleton<ProductStore>();",
+      "var app = builder.Build();",
+      "app.MapControllers();",
+      "app.Run();",
+      "",
+      "[ApiController]",
+      "[Route(\"products\")]",
+      "public class SalesController(",
+      "    ProductStore store, ILogger<SalesController> logger) : ControllerBase",
+      "{",
+      "    [HttpPost(\"{id:int}/sell\")]",
+      "    public ActionResult<Product> Sell(int id, int quantity)",
+      "    {",
+      "        var product = store.Find(id);",
+      "        if (product is null) return NotFound();",
+      "        if (quantity > product.Stock)",
+      "        {",
+      "            logger.LogWarning(\"Can't sell {Quantity} {Name}: only {Stock}\",",
+      "                quantity, product.Name, product.Stock);",
+      "            return BadRequest(\"Not enough stock.\");",
+      "        }",
+      "        product.Stock -= quantity;",
+      "        store.Update(product);",
+      "        logger.LogInformation(\"Sold {Quantity} x {Name}\",",
+      "            quantity, product.Name);",
+      "        if (product.Stock < 5)",
+      "            logger.LogWarning(\"Only {Left} {Name} left\",",
+      "                product.Stock, product.Name);",
+      "        return product;",
+      "    }",
+      "}"
+    ],
+    "output": [
+      "> POST http://localhost:5000/products/5/sell?quantity=3",
+      "info: SalesController[0]",
+      "      Sold 3 x Headphones",
+      "warn: SalesController[0]",
+      "      Only 4 Headphones left",
+      "HTTP/1.1 200 OK",
+      "Content-Type: application/json; charset=utf-8",
+      "",
+      "{",
+      "  \"id\": 5,",
+      "  \"name\": \"Headphones\",",
+      "  \"price\": 1499,",
+      "  \"stock\": 4",
+      "}",
+      "",
+      "> POST http://localhost:5000/products/5/sell?quantity=10",
+      "warn: SalesController[0]",
+      "      Can't sell 10 Headphones: only 4",
+      "HTTP/1.1 400 Bad Request",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "Not enough stock."
+    ]
+  },
+  "selfCheck": [
+    {
+      "q": "What are the log levels in .NET, from lowest to highest, and how do you choose which ones are written?",
+      "a": "Trace, Debug, Information, Warning, Error, Critical (and None to switch logging off). In appsettings.json, \"Logging:LogLevel\" sets the lowest level shown for each category (usually the class name), with \"Default\" for everything else. Messages below that level are skipped.",
+      "interview": true
+    },
+    {
+      "q": "What is structured logging, and why use placeholders instead of string interpolation?",
+      "a": "Structured logging keeps each value in a message as a named field, not just as text. With `logger.LogInformation(\"Sold {Quantity}\", quantity)` the log tool stores Quantity separately, so you can search and filter on it. With `$\"Sold {quantity}\"`, the value is baked into the text and the field is lost; the string is also built even when the level is switched off.",
+      "interview": true
+    },
+    {
+      "q": "What is a logging provider? Name a few.",
+      "a": "A provider receives log messages from ILogger and writes them somewhere. Built in: Console, Debug, EventSource, and EventLog (Windows). Others come from libraries: Serilog and NLog (files, databases, log servers), Azure Application Insights, and your own by implementing ILoggerProvider and ILogger.",
+      "interview": true
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Which log level is higher (more serious): Warning or Information?",
+      "options": [
+        "Warning",
+        "Information",
+        "They are the same",
+        "It depends on appsettings.json"
+      ],
+      "answer": 0,
+      "why": "The order is Trace, Debug, Information, Warning, Error, Critical.",
+      "topic": "logging"
+    },
+    {
+      "q": "What does this app print for the request?",
+      "code": [
+        "var app = WebApplication.Create(args);",
+        "",
+        "app.MapGet(\"/\", (ILogger<Program> logger) =>",
+        "{",
+        "    logger.LogDebug(\"Debug line\");",
+        "    logger.LogInformation(\"Info line\");",
+        "    logger.LogError(\"Error line\");",
+        "    return \"ok\";",
+        "});",
+        "",
+        "app.Run();"
+      ],
+      "requests": [
+        "GET http://localhost:5000/"
+      ],
+      "options": [
+        "> GET http://localhost:5000/\ninfo: Program[0]\n      Info line\nfail: Program[0]\n      Error line\nHTTP/1.1 200 OK\nContent-Type: text/plain; charset=utf-8\n\nok",
+        "> GET http://localhost:5000/\ndbug: Program[0]\n      Debug line\ninfo: Program[0]\n      Info line\nfail: Program[0]\n      Error line\nHTTP/1.1 200 OK\nContent-Type: text/plain; charset=utf-8\n\nok",
+        "> GET http://localhost:5000/\nfail: Program[0]\n      Error line\nHTTP/1.1 200 OK\nContent-Type: text/plain; charset=utf-8\n\nok",
+        "> GET http://localhost:5000/\nHTTP/1.1 200 OK\nContent-Type: text/plain; charset=utf-8\n\nok"
+      ],
+      "answer": 0,
+      "runs": true,
+      "shared": false,
+      "mono": true,
+      "why": "The default settings show Information and above, so the Debug line is skipped. Errors are shown as `fail:`.",
+      "topic": "logging"
+    },
+    {
+      "q": "Which is the right way to log a value?",
+      "options": [
+        "logger.LogInformation(\"Sold {Quantity}\", quantity);",
+        "logger.LogInformation($\"Sold {quantity}\");",
+        "logger.LogInformation(\"Sold \" + quantity);",
+        "Console.WriteLine($\"Sold {quantity}\");"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "A placeholder keeps `Quantity` as a searchable field (structured logging), and the text is only built if the level is switched on.",
+      "topic": "logging"
+    },
+    {
+      "q": "What do you implement to send log messages somewhere new?",
+      "options": [
+        "ILoggerProvider and ILogger",
+        "IExceptionHandler",
+        "IActionFilter",
+        "A middleware class"
+      ],
+      "answer": 0,
+      "mono": true,
+      "why": "A provider makes loggers, and each logger receives the messages. `builder.Logging.AddProvider(...)` plugs it in.",
+      "topic": "custom-logging-provider"
+    },
+    {
+      "q": "What are Elasticsearch and Kibana used for with Serilog?",
+      "options": [
+        "Storing logs from many apps in one place, and searching them in a website",
+        "Writing logs to the console",
+        "Checking request data",
+        "Running the app on Linux"
+      ],
+      "answer": 0,
+      "why": "Elasticsearch stores and indexes the logs; Kibana is the website for searching and charting them.",
+      "topic": "serilog-elasticsearch-kibana"
+    },
+    {
+      "q": "You switch from NLog to Serilog. What happens to the `logger.LogInformation(...)` calls in your controllers?",
+      "options": [
+        "Nothing: both work through ILogger, so only the setup changes",
+        "Every call must be rewritten",
+        "They stop working until you add [Serilog]",
+        "They only work in Development"
+      ],
+      "answer": 0,
+      "why": "Your code talks to `ILogger`; the library behind it is chosen in Program.cs and the settings.",
+      "topic": "serilog-vs-nlog"
+    }
+  ]
+}
