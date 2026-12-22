@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!-- The C# runner for the site without the course server (the public copy on GitHub Pages): .NET and the
+       C# compiler, compiled to WebAssembly, build and run learners' programs inside their own browser.
+       Build it with "npm run build:runner" in frontend/ (or "dotnet publish -c Release" here): it lands in
+       frontend/public/csharp-runner/, and the site's Run button uses it whenever the course server isn't there. -->
+  <PropertyGroup>
+    <!-- .NET 10, like the course server and the courses. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>BrowserRunner</RootNamespace>
+    <!-- Learners' programs can use any part of .NET, so nothing may be trimmed away. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <!-- Real error messages ("The input string 'abc' was not in a correct format."), not resource names. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <!-- The compiler's messages in English, like the lessons, whatever language the browser uses. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The C# compiler (Roslyn): the same version as the course server's. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+    <!-- .NET 10's reference assemblies, which programs are built against (a browser has no SDK folder to read them from). -->
+    <PackageReference Include="Basic.Reference.Assemblies.Net100" Version="1.8.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Built into each learner's program, not into the runner (see Compiler.cs). -->
+    <Compile Remove="Support/**" />
+    <EmbeddedResource Include="Support/BrowserConsole.cs" LogicalName="BrowserConsole.cs" />
+  </ItemGroup>
+
+  <!-- After "dotnet publish": copy the runner into the website (frontend/public/csharp-runner/), without the
+       Brotli copies (the worker unpacks the .gz ones itself; GitHub Pages can't serve .br as compressed). -->
+  <Target Name="CopyToCourseSite" AfterTargets="Publish">
+    <PropertyGroup>
+      <CourseSiteRunnerDir>$(MSBuildProjectDirectory)/../frontend/public/csharp-runner/</CourseSiteRunnerDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <RunnerSiteFiles Include="$(PublishDir)wwwroot/**/*" Exclude="$(PublishDir)wwwroot/**/*.br" />
+    </ItemGroup>
+    <RemoveDir Directories="$(CourseSiteRunnerDir)" />
+    <Copy SourceFiles="@(RunnerSiteFiles)" DestinationFiles="@(RunnerSiteFiles->'$(CourseSiteRunnerDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Message Importance="high" Text="The C# runner is in $(CourseSiteRunnerDir)" />
+  </Target>
+
+</Project>

@@ -39,7 +39,8 @@ npm run dev
 
 Open **http://localhost:5173**. The website talks to the course server through Vite, so both must be running
 for accounts, the admin screen and **Run** (real running of C# code and SQL queries). Without the server, the website still
-works from the files in `content/`: progress is kept in the browser, and Run shows the recorded output.
+works from the files in `content/`: progress is kept in the browser, and Run shows the recorded output, or runs C#
+programs in the browser itself once the C# runner is built (see below).
 
 ### One command (no Vite needed)
 
@@ -51,6 +52,34 @@ dotnet run       # everything on http://localhost:5080
 ```
 
 The course server serves the built website itself when `frontend/dist` exists.
+
+### Run without the course server: the C# runner for the browser (optional)
+
+Without the course server, **Run** can still build and run C# programs, in the learner's own browser. The C# runner
+(`browser-runner/`) is .NET and the C# compiler (Roslyn), compiled to WebAssembly. Build it once (it needs the .NET
+SDK, like the server), and again after changing anything in `browser-runner/`:
+
+```bash
+cd frontend
+npm run build:runner   # into frontend/public/csharp-runner/ (not kept in git); restart npm run dev afterwards
+```
+
+- It runs console programs on their own: printing, colours, `Console.ReadLine` and `ReadKey` (the learner types in the
+  terminal, as with the server), files (kept in memory), `async`/`await`, compiler errors in the Problems list and
+  crashes with line numbers. Programs that need NuGet libraries, a course's shared files or a web server still need the
+  course server, or **Download project**.
+- A browser runs .NET on one thread, so a program that starts threads, or waits for a task with `.Wait()` or
+  `.Result`, stops with a note saying to run it with `dotnet run` instead.
+- The first Run downloads about 15 MB, once (the browser keeps it). Lesson examples still show their recorded output
+  until the learner changes them; then Run runs their version.
+- With the course server running, Run always uses the server.
+- How it fits together: `src/lib/browserRunner.js` starts `csharp-runner/worker.js` (a web worker, so a program stuck
+  in a loop can be stopped without freezing the page), which loads .NET and calls `Runner.Compile` and
+  `Runner.RunAsync` (`browser-runner/Program.cs`). What the learner types reaches a waiting `Console.ReadLine` through
+  `input-sw.js`, a small service worker whose scope is only the runner's folder.
+
+Every editor panel (practice, playground, SQL) also has **Full screen**: the editor fills the browser window, for more
+room to type. **Esc** goes back.
 
 ### Your account
 
@@ -91,6 +120,7 @@ dot-net-training-course/
 │   ├── Running/             ← compiles learners' C# (Roslyn) and runs it in a real console; runs SQL on LocalDB;
 │   │                           Web/ starts web examples and sends their requests
 │   └── Migrations/          ← how the database is created (dotnet ef)
+├── browser-runner/          ← the C# runner for the browser (.NET and Roslyn in WebAssembly): Run without the server
 ├── data/                    ← made by the server: course.db (accounts, progress, a copy of the lessons),
 │                               sign-in keys and the code runner's work folders. Not part of the course.
 ├── frontend/                ← Vue 3 + Vite website
@@ -98,7 +128,8 @@ dot-net-training-course/
 │       ├── services/        ← api.js (talks to the server), contentService.js (server or files)
 │       ├── stores/          ← course outline, progress, sign-in, theme
 │       ├── components/      ← sidebar, code block, code editor (Monaco), live terminal (xterm.js), admin fields…
-│       ├── lib/             ← runner.js (live runs over SignalR), project.js ("Download project" zips)
+│       ├── lib/             ← runner.js (live runs over SignalR), browserRunner.js (runs in the browser),
+│       │                       project.js ("Download project" zips)
 │       └── pages/           ← overview, lessons, playground, account, admin, lesson editor
 ├── docs/                    ← notes, e.g. the review of the source SQL course
 ├── tools/verify-examples.mjs  ← runs every code example (C# and SQL) and checks its output
@@ -128,11 +159,13 @@ A public copy of the site is published to GitHub Pages from the repository `yudh
 **https://yudhweer.github.io/dotnet-training-course/**. GitHub Pages only serves files, so this copy has no course
 server:
 
-- **Works:** every course, lesson, quiz, practice page and capstone; **Run** plays back the recorded, checked output;
-  the code editor, **Download project** and the recorded browser screens; progress and quiz scores, saved in the
-  learner's browser, and saved online too when they sign in (see below).
-- **Doesn't work:** running code a learner changed (they download the project and run it in VS Code instead), live
-  SQL (they copy the query into SSMS), and the admin screens.
+- **Works:** every course, lesson, quiz, practice page and capstone; **Run** plays back the recorded, checked output,
+  and builds and runs the C# programs learners write or change, in their own browser (the C# runner, above); the code
+  editor, **Download project** and the recorded browser screens; progress and quiz scores, saved in the learner's
+  browser, and saved online too when they sign in (see below).
+- **Doesn't work:** running programs that need NuGet libraries, a course's shared files or a web server (learners
+  download the project and run it in VS Code instead), live SQL (they copy the query into SSMS), and the admin
+  screens.
 
 ### Signing in on the public copy (Firebase)
 
@@ -181,6 +214,9 @@ time, 5 minutes in total, 512 MB of memory and 200,000 characters of output, and
 - **Before putting the server on the internet**, run learners' code inside a proper sandbox (for example a
   locked-down container), because their code can do anything your Windows account can.
 - Running code needs Windows 10 (version 1809) or newer.
+- **Without the server**, programs run in the learner's own browser (the C# runner), inside its sandbox, in a web
+  worker apart from the page. The same limits apply: 10 seconds busy without a break, 5 minutes in total and 200,000
+  characters of output.
 - **SQL** runs on the server's own LocalDB instance, never on your other databases. Every run gets a fresh copy of
   ShopDB and runs as `course_learner`, a login that owns ShopDB but isn't a server administrator. A run may take at
   most 40 seconds (15 per batch) and shows up to 200 rows per result; runs take turns, one at a time.

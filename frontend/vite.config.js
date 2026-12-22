@@ -1,6 +1,6 @@
 import { fileURLToPath, URL } from 'node:url'
 import { relative, isAbsolute, join } from 'node:path'
-import { copyFileSync } from 'node:fs'
+import { copyFileSync, existsSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
@@ -39,6 +39,12 @@ function watchCourseContent() {
   }
 }
 
+// The C# runner that works inside the browser (the browser-runner folder, built into public/csharp-runner/ by
+// "npm run build:runner"): without the course server, Run uses it, if it has been built. Restart "npm run dev" after building it.
+const browserRunnerBuilt = ['worker.js', 'input-sw.js', '_framework/dotnet.js'].every((f) =>
+  existsSync(fileURLToPath(new URL(`./public/csharp-runner/${f}`, import.meta.url))),
+)
+
 // GitHub Pages sends any address it has no file for to 404.html. A copy of index.html there makes direct links like
 // /dotnet-training-course/learn/csharp-basics open the right page, because the app reads the address itself.
 function pagesFallback() {
@@ -56,6 +62,7 @@ function pagesFallback() {
 export default defineConfig(({ mode }) => ({
   base: mode === 'pages' ? (process.env.PAGES_BASE ?? '/dotnet-training-course/') : '/',
   plugins: [vue(), watchCourseContent(), ...(mode === 'pages' ? [pagesFallback()] : [])],
+  define: { __BROWSER_RUNNER__: JSON.stringify(browserRunnerBuilt) },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

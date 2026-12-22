@@ -8,9 +8,12 @@ import SqlEditorPanel from '@/components/SqlEditorPanel.vue'
 import { backend } from '@/services/api'
 import { courseState } from '@/stores/course'
 import { downloadPracticeDatabase } from '@/lib/practiceDatabase'
+import { canRunInBrowser } from '@/lib/browserRunner'
 
 const route = useRoute()
 const isSql = computed(() => route.params.lang === 'sql')
+// Without the course server, C# runs in this browser instead (lib/browserRunner.js).
+const runsInBrowser = computed(() => !backend.canRun && canRunInBrowser())
 
 const sqlStarter = `-- Your SQL playground: try any query here!
 -- It's saved in this browser. Press Run (or F5) to run it on a fresh copy of ShopDB.
@@ -69,16 +72,19 @@ const tips = [
     <header v-else class="head">
       <div class="eyebrow"><AppIcon name="code" :size="15" /> Practise freely</div>
       <h1>Code playground</h1>
-      <p v-if="backend.canRun" class="lead">
+      <p v-if="backend.canRun || runsInBrowser" class="lead">
         A scratch pad for your own experiments. It's the same editor as VS Code. Write any C# program; it's saved in this
         browser as you type. Click <strong>Run</strong> (or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>) to build and run it
-        right here. If it asks a question, click the terminal and type your answer.
+        right here. If it asks a question, click the terminal and type your answer.<template v-if="runsInBrowser"> It runs
+        in your browser: the first Run loads C# into it, which takes a little while, and after that it's quick.</template>
+        Need more room? Click <strong>Full screen</strong>.
       </p>
       <p v-else class="lead">
         A scratch pad for your own experiments. It's the same editor as VS Code. Write any C# program; it's saved in this
         browser as you type. When you want to see it run, click <strong>Download project</strong>, unzip it, open the
         folder in VS Code and type <code>dotnet run</code>.<template v-if="!backend.staticSite"> (Start the course server
         with <code>dotnet run</code> in the <code>backend</code> folder, and a <strong>Run</strong> button appears here.)</template>
+        Need more room? Click <strong>Full screen</strong>.
       </p>
     </header>
 

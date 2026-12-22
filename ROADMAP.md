@@ -209,6 +209,20 @@ checked the same way as the others: practice, self-check and quiz in every modul
 - [x] `firestore.rules`: each learner reads and changes only their own document; everything else is closed.
 - [ ] Fill in `firebaseConfig`, then test signing in, saving and signing out on the published site.
 
+## Phase 12: Run without the course server, and more room to type ✅
+- [x] **The C# runner for the browser** (`browser-runner/`, built with `npm run build:runner`): .NET 10 and Roslyn in
+  WebAssembly, in a web worker. Without the course server, Run in the practice editor and the playground builds and
+  runs the program in the learner's browser, and so does Run on a lesson example the learner changed. It builds like
+  the server (the same usings, nullable warnings, Problems list), types into `Console.ReadLine` and `ReadKey` through a
+  service worker, turns console colours into terminal colours, and adds line numbers to crashes from the debug
+  information. Endless loops stop after 10 seconds; threads explain themselves.
+- [x] The GitHub Pages workflow builds the runner, so the public copy runs learners' code too.
+- [x] **Full screen** on the practice, playground and SQL editors: the editor fills the window; Esc goes back.
+- [x] Tested in Edge: input, colours, compile errors, crashes with line numbers, async code, endless loops, the
+  public copy's folder, a phone-sized window, and the course server still running code when it's there.
+- [ ] Try it in Firefox and Safari (typing into a program depends on the service worker reaching the runner's worker).
+- [ ] Maybe: download only the parts of .NET a program uses, to make the first Run's 15 MB smaller.
+
 ## Ideas for later
 - Run learners' code in a sandbox, then open the server to other computers (see Phase 4).
 - More courses: testing in depth (xUnit, Playwright, bUnit), Blazor WebAssembly, or a React or Angular front end.

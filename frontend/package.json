@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:pages": "vite build --mode pages",
+    "build:runner": "dotnet publish ../browser-runner -c Release",
     "preview": "vite preview"
   },
   "dependencies": {

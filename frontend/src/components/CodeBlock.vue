@@ -3,7 +3,8 @@
 //  • VS Code "Dark+" colours and line numbers
 //  • Copy button (paste straight into Program.cs)
 //  • Run button: with the course server running (cd backend; dotnet run), really builds and runs
-//    the code in a live terminal you can type into. Without it, it plays the recorded output.
+//    the code in a live terminal you can type into. Without it, it plays the recorded output; code the
+//    learner changed runs for real in this browser (lib/browserRunner.js), if it needs no NuGet libraries.
 //  • Edit button (editable): opens the code in a real editor right here
 //  • Download button (downloadable): the code as a ready-to-run project zip
 //  • kit: a course's shared files (like Shop.cs) get their own read-only tabs; Run and Download include them
@@ -17,6 +18,7 @@ import { codeText, splitTyped } from '@/lib/format'
 import { downloadProject } from '@/lib/project'
 import { copyText } from '@/lib/clipboard'
 import { backend } from '@/services/api'
+import { canRunInBrowser } from '@/lib/browserRunner'
 
 // The editor (Monaco) is big, so it only loads when someone clicks Edit.
 const CodeEditor = defineAsyncComponent(() => import('./CodeEditor.vue'))
@@ -110,20 +112,31 @@ let timers = []
 const clearTimers = () => (timers.forEach(clearTimeout), (timers = []))
 const at = (ms, fn) => timers.push(setTimeout(fn, ms))
 
-// ── Run for real (when the course server is running) ──
+// ── Run for real: on the course server when it's running, or else in this browser ──
 const live = computed(() => backend.canRun && isCsharp.value && !props.fragment && (props.output !== null || props.runnable))
+// In this browser: the learner's own version (the recorded output only fits the original), or a program with no recording.
+const browserLive = computed(
+  () =>
+    !backend.canRun &&
+    isCsharp.value &&
+    !props.fragment &&
+    (props.output !== null || props.runnable) &&
+    canRunInBrowser({ packages: props.packages, kit: props.kit }),
+)
+const runsLive = computed(() => live.value || (browserLive.value && (edited.value || !props.output)))
 const liveOpen = ref(false)
 const runKey = ref(0)
 const editor = ref(null)
 const markers = ref([])
 
 function run() {
-  if (live.value) {
+  if (runsLive.value) {
     runState.value = 'idle'
     if (liveOpen.value) runKey.value++ // already open: run again
     else liveOpen.value = true // opening it starts the run
     return
   }
+  liveOpen.value = false
   preview()
 }
 
@@ -233,7 +246,7 @@ async function download() {
           <button v-if="downloadable && isCsharp" class="tool" title="Download as a project you can run with dotnet run" @click="download">
             <AppIcon name="download" :size="14" /><span class="label">Download</span>
           </button>
-          <button v-if="output || live" class="tool run" :disabled="runState === 'building' || runState === 'running'" :title="live ? 'Build and run it (Ctrl+Enter in the editor)' : 'Show what it prints'" @click="run">
+          <button v-if="output || live || browserLive" class="tool run" :disabled="runState === 'building' || runState === 'running'" :title="runsLive ? 'Build and run it (Ctrl+Enter in the editor)' : 'Show what it prints'" @click="run">
             <AppIcon :name="runState === 'done' ? 'refresh' : 'play'" :size="13" />
             <span class="label">{{ runState === 'done' ? 'Run again' : 'Run' }}</span>
           </button>
@@ -268,6 +281,7 @@ async function download() {
       :shared="kit?.shared ?? null"
       :requests="kit?.requests ?? null"
       :appsettings="kit?.appsettings ?? null"
+      :in-browser="!live"
       @messages="markers = $event.filter((m) => (m.file ?? 'Program.cs') === 'Program.cs')"
       @goto="goTo"
       @close="(liveOpen = false), (markers = [])"

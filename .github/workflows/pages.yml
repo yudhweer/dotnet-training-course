@@ -1,6 +1,8 @@
 # Builds the public copy of the course site and puts it on GitHub Pages, on every push to main.
-# The public copy has no course server: lessons, quizzes, downloads and the recorded Run output all work, and
-# learners sign in with Google or email (Firebase); running code that a learner changed and live SQL need the server (see README.md).
+# The public copy has no course server: lessons, quizzes, downloads and the recorded Run output all work,
+# learners sign in with Google or email (Firebase), and Run builds and runs C# programs in the learner's own
+# browser (the C# runner, built from browser-runner/). Programs with NuGet libraries, web apps and live SQL
+# need the server (see README.md).
 #
 # One-time setup in the repository on GitHub: Settings > Pages > Source: "GitHub Actions".
 name: Publish the site
@@ -29,6 +31,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the C# runner (runs learners' programs in their browser)
+        working-directory: frontend
+        run: npm run build:runner
       - name: Build the public site
         working-directory: frontend
         env:

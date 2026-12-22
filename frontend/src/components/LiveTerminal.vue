@@ -1,6 +1,7 @@
 <script setup>
-// A real terminal (xterm.js, the same one VS Code uses) connected to a program running on the
-// course server. What the program prints appears here; what you type goes to the program.
+// A real terminal (xterm.js, the same one VS Code uses) connected to a running program: on the
+// course server, or (inBrowser) in this browser when there is no course server (lib/browserRunner.js).
+// What the program prints appears here; what you type goes to the program.
 // Compiler errors and warnings are listed above it, like VS Code's Problems panel.
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { Terminal } from '@xterm/xterm'
@@ -8,6 +9,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import AppIcon from './AppIcon.vue'
 import { startRun, describeExit } from '@/lib/runner'
+import { startBrowserRun } from '@/lib/browserRunner'
 
 const props = defineProps({
   code: { type: String, required: true },
@@ -19,6 +21,7 @@ const props = defineProps({
   appsettings: { type: String, default: null }, // web course: the example's own appsettings.json
   rows: { type: Number, default: 12 },
   runKey: { type: Number, default: 0 }, // a new number starts a new run (the first one starts when the terminal opens)
+  inBrowser: { type: Boolean, default: false }, // run it in this browser, not on the course server
 })
 const emit = defineEmits(['close', 'messages', 'goto'])
 
@@ -50,6 +53,7 @@ const note = computed(() => {
   if (state.value === 'done') return describeExit(exit.value)
   return (
     {
+      loading: 'Loading C# into this browser (only slow the first time)…',
       libraries: 'Getting the NuGet libraries (only slow the first time)…',
       waiting: 'Waiting for a free spot on the server…',
       compiling: 'Building…',
@@ -116,7 +120,7 @@ async function start() {
   await nextTick()
   fitWidth()
   try {
-    run = await startRun(
+    run = await (props.inBrowser ? startBrowserRun : startRun)(
       {
         code: props.code,
         args: props.args,
@@ -131,7 +135,8 @@ async function start() {
       (e) => mine === current && onEvent(e),
     )
   } catch {
-    if (mine === current) onEvent({ kind: 'exit', reason: 'error', message: "Can't reach the course server. Is the backend running?" })
+    const message = props.inBrowser ? "Couldn't start C# in this browser" : "Can't reach the course server. Is the backend running?"
+    if (mine === current) onEvent({ kind: 'exit', reason: 'error', message })
   }
 }
 

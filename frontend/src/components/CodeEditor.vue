@@ -1,6 +1,6 @@
 <script setup>
 // An editable code editor (C# or SQL): Monaco, the editor inside VS Code, with VS Code's dark theme.
-// Use it with v-model. It grows with the code between minLines and maxLines.
+// Use it with v-model. It grows with the code between minLines and maxLines, or (fill) fills its box.
 // While Monaco loads (or if it can't load), the code shows as plain text.
 import { ref, shallowRef, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { loadMonaco } from '@/lib/monaco'
@@ -15,6 +15,7 @@ const props = defineProps({
   ariaLabel: { type: String, default: 'C# code editor' },
   language: { type: String, default: 'csharp' }, // 'csharp', 'sql', or a lesson language like 'dockerfile' (see MONACO_LANGS)
   autofocus: { type: Boolean, default: false },
+  fill: { type: Boolean, default: false }, // as tall as the box it's in (a full-screen panel), not as the code
   // Compiler errors and warnings to underline, from a run: [{ severity, id, message, line, column, endLine, endColumn }]
   markers: { type: Array, default: () => [] },
 })
@@ -152,7 +153,7 @@ defineExpose({ focus: () => editor.value?.focus(), goTo })
 </script>
 
 <template>
-  <div class="code-editor" :style="{ height: height + 'px' }">
+  <div class="code-editor" :class="{ fill }" :style="fill ? null : { height: height + 'px' }">
     <div ref="host" class="host" :class="{ hidden: !editor }" />
     <pre v-if="!editor" class="placeholder"><code>{{ modelValue }}</code></pre>
     <span v-if="!editor && !failed" class="loading">Loading editor…</span>
@@ -169,6 +170,7 @@ defineExpose({ focus: () => editor.value?.focus(), goTo })
 
 <style scoped>
 .code-editor { position: relative; background: var(--code-bg); }
+.code-editor.fill { flex: 1 1 auto; min-height: 120px; }
 .host { position: absolute; inset: 0; }
 .host.hidden { visibility: hidden; }
 .placeholder {

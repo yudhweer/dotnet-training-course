@@ -2,10 +2,12 @@
 // A full "Program.cs" editor for practice pages and the playground.
 // The code is saved in this browser as you type (localStorage), so it's still
 // there after a refresh. Download turns it into a project you can run with dotnet run.
-// With the course server running, Run (or Ctrl+Enter) builds and runs it in a live terminal.
+// Run (or Ctrl+Enter) builds and runs it in a live terminal: on the course server when it's running,
+// otherwise in this browser (lib/browserRunner.js), if the program needs no NuGet libraries or shared files.
 // kit: a course's shared files (like Shop.cs) get read-only tabs, and Run and Download include them.
+// Full screen fills the browser window with the editor, for more room to type.
 import { LANG_NAMES } from '@/lib/languages'
-import { ref, computed, watch, onBeforeUnmount, defineAsyncComponent } from 'vue'
+import { ref, computed, watch, nextTick, onBeforeUnmount, defineAsyncComponent } from 'vue'
 import AppIcon from './AppIcon.vue'
 import CodeEditor from './CodeEditor.vue'
 import SharedFileView from './SharedFileView.vue'
@@ -13,6 +15,8 @@ import { downloadProject } from '@/lib/project'
 import { kitPackages, loadKitFiles, webTabs } from '@/lib/courseKit'
 import { copyText } from '@/lib/clipboard'
 import { backend } from '@/services/api'
+import { canRunInBrowser } from '@/lib/browserRunner'
+import { useFullScreen } from '@/lib/fullScreen'
 
 const LiveTerminal = defineAsyncComponent(() => import('./LiveTerminal.vue'))
 
@@ -101,13 +105,17 @@ const tab = ref(null)
 const fileTabs = computed(() => (props.runnable ? webTabs(props.kit) : []))
 const fileTab = computed(() => fileTabs.value.find((f) => f.name === tab.value) ?? null)
 
-// ── Run for real ──
+// ── Run for real: on the course server, or else in this browser ──
+const inBrowser = computed(() => !backend.canRun)
+const canRun = computed(
+  () => props.runnable && (backend.canRun || (isCsharp.value && canRunInBrowser({ packages: props.packages, kit: props.kit }))),
+)
 const editor = ref(null)
 const terminalOpen = ref(false)
 const runKey = ref(0)
 const markers = ref([])
 function run() {
-  if (!backend.canRun || !props.runnable) return
+  if (!canRun.value) return
   saveNow()
   if (terminalOpen.value) runKey.value++ // already open: run again
   else terminalOpen.value = true // opening it starts the run
@@ -117,6 +125,10 @@ function goTo(p) {
   tab.value = null
   editor.value?.goTo(p.line, p.column)
 }
+
+// ── Full screen ──
+const { full, toggle: toggleFull } = useFullScreen()
+watch(full, () => nextTick(() => !tab.value && editor.value?.focus()))
 
 // ── Status bar ──
 const cursor = ref({ line: 1, column: 1 })
@@ -132,7 +144,7 @@ const statusText = computed(
 </script>
 
 <template>
-  <div class="code-wrap panel">
+  <div class="code-wrap panel" :class="{ full }">
     <div class="tabbar">
       <div class="tabs">
         <component :is="kit?.files.length || fileTabs.length ? 'button' : 'div'" class="tab" :class="{ active: !tab }" @click="tab = null">
@@ -170,17 +182,20 @@ const statusText = computed(
           <AppIcon :name="copied ? 'check' : 'copy'" :size="14" />
           <span class="label">{{ copied ? 'Copied!' : 'Copy' }}</span>
         </button>
-        <button v-if="runnable" class="tool" :class="{ run: !backend.canRun }" title="Download as a project you can run with dotnet run" @click="download">
+        <button v-if="runnable" class="tool" :class="{ run: !canRun }" title="Download as a project you can run with dotnet run" @click="download">
           <AppIcon name="download" :size="14" /><span class="label">Download project</span>
         </button>
-        <button v-if="runnable && backend.canRun" class="tool run" title="Build and run your code (Ctrl+Enter)" @click="run">
+        <button v-if="canRun" class="tool run" title="Build and run your code (Ctrl+Enter)" @click="run">
           <AppIcon name="play" :size="13" /><span class="label">Run</span>
+        </button>
+        <button class="tool" :title="full ? 'Back to the page (Esc)' : 'Fill the window with the editor, for more room to type'" @click="toggleFull">
+          <AppIcon :name="full ? 'minimize' : 'maximize'" :size="14" /><span class="label">{{ full ? 'Exit full screen' : 'Full screen' }}</span>
         </button>
       </div>
     </div>
 
-    <SharedFileView v-if="fileTab" :name="fileTab.name" :text="fileTab.text" :lang="fileTab.lang" />
-    <SharedFileView v-else-if="tab" :course="kit.course" :name="tab" />
+    <SharedFileView v-if="fileTab" class="fill-room" :name="fileTab.name" :text="fileTab.text" :lang="fileTab.lang" />
+    <SharedFileView v-else-if="tab" class="fill-room" :course="kit.course" :name="tab" />
     <CodeEditor
       v-show="!tab"
       ref="editor"
@@ -189,6 +204,7 @@ const statusText = computed(
       @run="run"
       :min-lines="minLines"
       :max-lines="maxLines"
+      :fill="full"
       :aria-label="`Your ${fileName}`"
       :language="lang"
       @save="onSave"
@@ -204,6 +220,7 @@ const statusText = computed(
       :shared="kit?.shared ?? null"
       :requests="kit?.requests ?? null"
       :appsettings="kit?.appsettings ?? null"
+      :in-browser="inBrowser"
       :rows="14"
       @messages="markers = $event.filter((m) => (m.file ?? 'Program.cs') === 'Program.cs')"
       @goto="goTo"

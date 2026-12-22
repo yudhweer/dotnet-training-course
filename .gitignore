@@ -8,6 +8,11 @@ dist-pages/
 backend/bin/
 backend/obj/
 
+# the C# runner for the browser, made from browser-runner/ by "npm run build:runner" in frontend/
+browser-runner/bin/
+browser-runner/obj/
+frontend/public/csharp-runner/
+
 # editor and Windows files
 .vs/
 *.user
