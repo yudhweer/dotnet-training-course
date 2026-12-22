@@ -1,6 +1,7 @@
 // Learner progress: which lessons are done, best quiz scores, and the last lesson opened.
 // It's always kept in this browser (localStorage), so it survives a refresh.
-// When you're signed in, it's also saved on the course server, so it follows you to any browser.
+// When you're signed in, it's also saved to your account, so it follows you to any browser: on the course server, or
+// on the public copy of the site, in Firebase (see services/firebase.js).
 import { reactive, ref, computed } from 'vue'
 import { allLessons, courseLessons, courseOfPath } from './course'
 import { api } from '@/services/api'
@@ -20,9 +21,19 @@ function read() {
 const done = reactive(new Set(read()))
 const save = () => localStorage.setItem(DONE_KEY, JSON.stringify([...done]))
 
-// True while signed in: every change is also sent to the server.
-let synced = false
-const toServer = (path, method, body) => synced && api(path, { method, body }).catch(() => {}) // the browser copy still has it
+/** Progress kept by the course server. Firebase's version (services/firebase.js, cloudProgress) has the same shape. */
+export const serverProgress = {
+  merge: (local) => api('/api/progress/merge', { method: 'POST', body: local }),
+  lesson: (lessonId, isDone) => api('/api/progress/lesson', { method: 'PUT', body: { lessonId, done: isDone } }),
+  quiz: (module, { correct, total }) => api('/api/progress/quiz', { method: 'PUT', body: { module, correct, total } }),
+  last: (path) => api('/api/progress/last', { method: 'PUT', body: { path } }),
+  reset: () => api('/api/progress', { method: 'DELETE' }),
+}
+
+// While you're signed in: where your account keeps your progress (serverProgress or Firebase's). Every change is
+// also sent there.
+let account = null
+const toAccount = (send) => account && send(account).catch(() => {}) // the browser copy still has it
 
 export const isDone = (id) => done.has(id)
 
@@ -30,7 +41,7 @@ export function setDone(id, value = true) {
   if (done.has(id) === value) return
   value ? done.add(id) : done.delete(id)
   save()
-  toServer('/api/progress/lesson', 'PUT', { lessonId: id, done: value })
+  toAccount((a) => a.lesson(id, value))
 }
 
 export const toggleDone = (id) => setDone(id, !done.has(id))
@@ -73,7 +84,7 @@ export function rememberLesson(path) {
   if (lastLesson.value === path) return
   lastLesson.value = path
   localStorage.setItem(LAST_KEY, path)
-  toServer('/api/progress/last', 'PUT', { path })
+  toAccount((a) => a.last(path))
 }
 
 // ── Quiz scores ──
@@ -94,7 +105,7 @@ export function saveQuizScore(moduleSlug, correct, total) {
   if (best && best.correct / best.total >= correct / total) return best
   const score = { correct, total }
   localStorage.setItem(QUIZ_PREFIX + moduleSlug, JSON.stringify(score))
-  toServer('/api/progress/quiz', 'PUT', { module: moduleSlug, correct, total })
+  toAccount((a) => a.quiz(moduleSlug, score))
   return score
 }
 
@@ -102,18 +113,16 @@ export function resetProgress() {
   done.clear()
   save()
   quizKeys().forEach((k) => localStorage.removeItem(k))
-  toServer('/api/progress', 'DELETE')
+  toAccount((a) => a.reset())
 }
 
 // ── Accounts ──
 
-/** After signing in: adds what you did in this browser to your account, then shows your account's progress. */
-export async function connectAccount() {
+/** After signing in: adds what you did in this browser to your account, then shows your account's progress.
+ *  `target`: where the account keeps progress, serverProgress or Firebase's (see stores/auth.js). */
+export async function connectAccount(target) {
   const quizzes = Object.fromEntries(quizKeys().map((k) => [k.slice(QUIZ_PREFIX.length), quizBest(k.slice(QUIZ_PREFIX.length))]))
-  const merged = await api('/api/progress/merge', {
-    method: 'POST',
-    body: { done: [...done], quizzes, lastLesson: lastLesson.value },
-  })
+  const merged = await target.merge({ done: [...done], quizzes, lastLesson: lastLesson.value })
   done.clear()
   merged.done.forEach((id) => done.add(id))
   save()
@@ -123,12 +132,12 @@ export async function connectAccount() {
     lastLesson.value = merged.lastLesson
     localStorage.setItem(LAST_KEY, merged.lastLesson)
   }
-  synced = true
+  account = target
 }
 
 /** After signing out: clears this browser's copy, so the next person on this computer starts fresh. */
 export function disconnectAccount() {
-  synced = false
+  account = null
   done.clear()
   save()
   quizKeys().forEach((k) => localStorage.removeItem(k))

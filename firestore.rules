@@ -1,0 +1,16 @@
+// Firestore security rules for the public copy of the site (see frontend/src/services/firebase.js).
+// They live in the Firebase console (Firestore Database > Rules): after changing this file, paste it there and Publish.
+//
+// Each learner has one document, progress/{their sign-in id}, and only they can read or change it.
+// Everything else in the database is closed.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // One record per learner, named after their sign-in id. Only that learner can read or change it.
+    match /progress/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['done', 'quizzes', 'lastLesson', 'updatedAt']);
+    }
+  }
+}

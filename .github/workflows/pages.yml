@@ -1,6 +1,6 @@
 # Builds the public copy of the course site and puts it on GitHub Pages, on every push to main.
-# The public copy has no course server: lessons, quizzes, downloads and the recorded Run output all work;
-# running code that a learner changed, live SQL and accounts need the server (see README.md).
+# The public copy has no course server: lessons, quizzes, downloads and the recorded Run output all work, and
+# learners sign in with Google or email (Firebase); running code that a learner changed and live SQL need the server (see README.md).
 #
 # One-time setup in the repository on GitHub: Settings > Pages > Source: "GitHub Actions".
 name: Publish the site

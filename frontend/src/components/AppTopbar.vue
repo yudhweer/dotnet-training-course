@@ -5,7 +5,6 @@ import AppIcon from './AppIcon.vue'
 import { courseState, getModule, getLevel } from '@/stores/course'
 import { overall } from '@/stores/progress'
 import { isDark, toggleTheme } from '@/stores/theme'
-import { backend } from '@/services/api'
 import { auth, isAdmin } from '@/stores/auth'
 
 const initials = computed(() =>
@@ -79,7 +78,7 @@ const crumbs = computed(() => {
         </svg>
         {{ overall.percent }}% done
       </span>
-      <template v-if="backend.available && auth.ready">
+      <template v-if="auth.ready && auth.mode">
         <RouterLink v-if="isAdmin" to="/admin" class="icon-btn" title="Admin: learners and lesson editor" aria-label="Admin">
           <AppIcon name="shield" />
         </RouterLink>

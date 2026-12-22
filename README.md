@@ -130,9 +130,28 @@ server:
 
 - **Works:** every course, lesson, quiz, practice page and capstone; **Run** plays back the recorded, checked output;
   the code editor, **Download project** and the recorded browser screens; progress and quiz scores, saved in the
-  learner's browser.
+  learner's browser, and saved online too when they sign in (see below).
 - **Doesn't work:** running code a learner changed (they download the project and run it in VS Code instead), live
-  SQL (they copy the query into SSMS), and accounts and the admin screens.
+  SQL (they copy the query into SSMS), and the admin screens.
+
+### Signing in on the public copy (Firebase)
+
+On the public copy, learners sign in with their Google account or with an email and password, and their progress and
+quiz scores follow them to any browser. **Forgot your password?** emails them a link to choose a new one. Firebase (Google's free Spark plan) keeps the sign-ins, and a Firestore database keeps one small
+record per learner, `progress/{sign-in id}`. Whatever they did before signing in is added to their account, just as
+on the course server. With the course server running, the site uses the server's own accounts instead.
+
+- The Firebase project is set in `frontend/src/services/firebase.js` (`firebaseConfig`). Those values only name the
+  project; they aren't secrets. Set it to `null` and the public copy has no accounts again.
+- `firestore.rules` holds the security rules: each learner can read and change only their own record. They live in
+  the Firebase console (**Firestore Database > Rules**): after changing the file, paste it there and click
+  **Publish**.
+- The site's address must be listed in the Firebase console under **Authentication > Settings > Authorized
+  domains** (`yudhweer.github.io`; `localhost` is there already). To try it on your computer, run the website
+  without the course server (`npm run dev`, or the `build:pages` preview below).
+- Who has signed in: **Authentication > Users** in the Firebase console. Their progress: **Firestore Database >
+  Data > progress**. Both ways of signing in are turned on under **Authentication > Sign-in method**; the wording of
+  the password-reset email is under **Authentication > Templates**.
 
 How it's published: every push to `main` runs `.github/workflows/pages.yml`, which builds the site with
 `npm run build:pages` and puts it online in a minute or two (watch it under **Actions** on GitHub). One-time setup

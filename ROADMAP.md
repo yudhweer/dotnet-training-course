@@ -199,6 +199,16 @@ checked the same way as the others: practice, self-check and quiz in every modul
   GitHub no-reply email, and the remote address names the `yudhweer` account, so this computer's other GitHub login
   isn't used.
 
+## Phase 11: Accounts on the public copy (Firebase)
+- [x] **Sign in with Google, or with an email and password**, on the account page when there's no course server, with
+  **Forgot your password?** (Firebase emails a link). Firebase Authentication does the sign-in, and one Firestore document per learner (`progress/{sign-in id}`) for lessons done, best quiz scores and the
+  last lesson. What a learner did before signing in is added to their account, as on the course server.
+- [x] `stores/progress.js` sends changes to "the account", which is either the course server or Firebase
+  (`services/firebase.js`), so both kinds of account behave the same. The Firebase library only downloads when it's
+  used.
+- [x] `firestore.rules`: each learner reads and changes only their own document; everything else is closed.
+- [ ] Fill in `firebaseConfig`, then test signing in, saving and signing out on the published site.
+
 ## Ideas for later
 - Run learners' code in a sandbox, then open the server to other computers (see Phase 4).
 - More courses: testing in depth (xUnit, Playwright, bUnit), Blazor WebAssembly, or a React or Angular front end.
